@@ -1,0 +1,8 @@
+id: m-john-outfit-work
+name: 'John portrait: work'
+file: m-john-outfit-work.jpg
+description: John portrait, outfit work (3:4 original).
+links:
+- john
+outfit: work
+show: portrait

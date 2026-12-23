@@ -1,0 +1,9 @@
+id: food-court
+name: Food court
+kind: room
+parent: shopping-mall
+connections:
+- shopping-mall
+map:
+  x: 50
+  y: 55

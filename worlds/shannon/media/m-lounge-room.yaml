@@ -1,0 +1,7 @@
+id: m-lounge-room
+name: Lounge Room (backdrop)
+file: m-lounge-room.jpg
+description: Painterly rainy-night backdrop of the lounge room.
+links:
+- lounge-room
+show: backdrop

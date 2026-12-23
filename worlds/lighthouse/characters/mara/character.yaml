@@ -1,0 +1,43 @@
+id: mara
+name: Mara Wren
+aliases:
+- Mara
+pronouns: she/her
+age: 34
+summary: The keeper's daughter. Came home to bury her father and doesn't believe he fell.
+traits:
+- guarded
+- sharp
+- stubborn
+- dry humour
+likes:
+- the sea at night
+- her father's logbooks
+appearance: Salt-stiff dark coat, hair tied back, hands that never stop moving.
+home: mara-cottage
+location: mara-cottage
+schedule:
+- days:
+  - mon
+  - tue
+  - wed
+  - thu
+  - fri
+  - sat
+  - sun
+  start: '19:00'
+  end: '23:00'
+  at: lamp-room
+  doing: keeping the lamp lit, the way he did
+relationships:
+  pike:
+    label: the constable
+    warmth: 35
+    trust: 30
+    familiarity: 60
+    view: Means well. Wants it to be an accident.
+  tom:
+    label: her father's friend
+    warmth: 70
+    trust: 55
+    familiarity: 85

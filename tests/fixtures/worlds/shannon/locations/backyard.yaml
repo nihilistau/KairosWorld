@@ -1,0 +1,11 @@
+id: backyard
+name: Backyard
+kind: outdoor
+parent: home
+connections:
+- patio
+- laundry
+- pool
+map:
+  x: 76
+  y: 78

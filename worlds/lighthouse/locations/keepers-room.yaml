@@ -1,0 +1,10 @@
+id: keepers-room
+name: The keeper's room
+parent: lighthouse
+description: 'Elias Wren''s room at the base of the tower: logbooks, a kettle, a chair turned to the window.'
+connections:
+- lighthouse
+- lamp-room
+map:
+  x: 35.0
+  y: 60.0

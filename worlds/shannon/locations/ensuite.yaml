@@ -1,0 +1,10 @@
+id: ensuite
+name: Ensuite
+kind: room
+parent: home
+description: The bathroom off the master bedroom.
+connections:
+- master-bedroom
+map:
+  x: 6
+  y: 6

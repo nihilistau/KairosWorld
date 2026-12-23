@@ -1,0 +1,23 @@
+<!doctype html><body style="margin:0;background:#223"><script type="module">
+import * as THREE from 'three'
+import { mannequin } from '/src/play/mannequin.js'
+import { Body, pose } from '/src/play/body.js'
+import * as M from '/src/play/moves.js'
+const W=1600,H=1300,r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(W,H);document.body.append(r.domElement)
+const s=new THREE.Scene();s.background=new THREE.Color(0x4a5060);s.add(new THREE.HemisphereLight(0xffffff,0x555566,2));const d=new THREE.DirectionalLight(0xffffff,2);d.position.set(2,4,5);s.add(d)
+const cells=[]
+for(let i=0;i<8;i++)cells.push(['walk'+i,{...M.walk(i/8,1.25)}])
+for(let i=0;i<4;i++)cells.push(['run'+i,{...M.walk(i/4,3)}])
+cells.push(['stand',{}],['sit',M.POSTURES.sit(.45)],['sit1',M.POSTURES.sit(.45,1)],['stool',M.POSTURES.stool(.68)],['lie',M.POSTURES.lie(.5,1)],['lean',M.POSTURES.lean()])
+const over=(b,g,t)=>{const o={...pose(b)};Object.assign(o,g.to?g.to(t):{});const a=g.on?g.on(t):{};for(const k in a)o[k]+=a[k];return o}
+for(const k in M.GESTURES)cells.push([k,over({},M.GESTURES[k],M.GESTURES[k].len*.4)])
+for(const k of ['cook','drink','read','dance'])cells.push([k,over(k=='read'?M.POSTURES.sit(.45):{},M.DOINGS[k],1.1)])
+const cols=10,rows=Math.ceil(cells.length/cols)
+r.setScissorTest(true);r.autoClear=false
+const cam=new THREE.PerspectiveCamera(28,(W/cols)/(H/rows),.1,50)
+cells.forEach(([n,p],i)=>{const g=mannequin('x'+(i%3),i%2?'male':'female');const b=new Body(g);b.apply(pose(p));const S=s.clone();S.add(g)
+ const a=n.startsWith('walk')||n.startsWith('run')?1.3:.6;cam.position.set(Math.sin(a)*4.6,1.5,Math.cos(a)*4.6);cam.lookAt(0,.95,0)
+ const x=(i%cols)*W/cols,y=H-(Math.floor(i/cols)+1)*H/rows;r.setViewport(x,y,W/cols,H/rows);r.setScissor(x,y,W/cols,H/rows);r.clear();r.render(S,cam)
+ const l=document.createElement('div');l.textContent=n;l.style=`position:absolute;color:#fff;font:12px sans-serif;left:${x+4}px;top:${Math.floor(i/cols)*H/rows+4}px`;document.body.append(l)})
+window.done=1
+</script>

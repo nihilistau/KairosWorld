@@ -1,0 +1,14 @@
+# A RunPod pod running llama-server (for example the Gemma 4 31B pod from Kairos'
+# shannon-runpod-31b profile). Paste the pod's proxy URL into base_url when it is rented.
+# The token goes in var/secrets/runpod.token (gitignored), never in this file.
+[engine]
+base_url = "https://pod-not-rented-yet-8080.proxy.runpod.net"
+model = ""
+dialect = "llamacpp"
+api_key_file = "var/secrets/runpod.token"
+timeout_s = 180
+
+[generation]
+temperature = 0.8
+max_tokens = 700
+context_tokens = 32768

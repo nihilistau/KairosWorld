@@ -1,0 +1,7 @@
+id: m-garage
+name: Garage (backdrop)
+file: m-garage.jpg
+description: Painterly rainy-night backdrop of the garage.
+links:
+- garage
+show: backdrop

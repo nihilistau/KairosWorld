@@ -1,0 +1,19 @@
+id: hallway
+name: Hallway
+kind: room
+parent: home
+description: Connects the rooms of the house.
+connections:
+- home
+- master-bedroom
+- guest-room
+- massage-room
+- fourth-bedroom
+- main-bathroom
+- lounge-room
+- kitchen
+- laundry
+- garage
+map:
+  x: 45
+  y: 38

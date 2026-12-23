@@ -1,0 +1,25 @@
+id: player
+name: Alex
+pronouns: he/him
+role: user
+controlled_by: player
+own_time: 'off'
+summary: Shannon's partner.
+home: home
+location: master-bedroom
+relationships:
+  shannon:
+    label: partner
+    warmth: 95
+    trust: 95
+    familiarity: 95
+  john:
+    label: friend
+    warmth: 70
+    trust: 65
+    familiarity: 60
+  lucia:
+    label: friend
+    warmth: 70
+    trust: 65
+    familiarity: 60

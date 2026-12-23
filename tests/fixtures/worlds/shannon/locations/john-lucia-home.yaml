@@ -1,0 +1,17 @@
+id: john-lucia-home
+name: John and Lucia's place
+kind: building
+parent: shannon-world
+description: Where John and Lucia live.
+connections:
+- home
+- john-lucia-lounge
+- shopping-mall
+- university
+travel_minutes:
+  home: 10
+  shopping-mall: 10
+  university: 15
+map:
+  x: 74
+  y: 52

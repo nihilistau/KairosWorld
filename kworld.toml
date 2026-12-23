@@ -1,0 +1,17 @@
+# Kairos-World gateway settings. Model endpoints are in profiles/models/, people in profiles/users/.
+
+[gateway]
+host = "127.0.0.1"
+port = 8830          # beside Shannon (8800), Kairos (8810) and her RunPod test stack (8820)
+
+[paths]
+worlds_dir = "worlds"
+profiles_dir = "profiles"
+
+[users]
+default = "player"
+
+# A fresh copy walks you through setting up. What it makes is kept in data/, with its own
+# data/kworld.toml that wins over this file, so an update never touches your world.
+[setup]
+first_run = true

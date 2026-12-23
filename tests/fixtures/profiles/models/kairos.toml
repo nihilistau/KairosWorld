@@ -1,0 +1,11 @@
+# The Kairos engine (github.com/nihilistau/kairos-engine), as the tests dial it.
+[engine]
+base_url = "http://127.0.0.1:3000"
+dialect = "sp"
+stream = true
+timeout_s = 300
+
+[generation]
+temperature = 0.8
+max_tokens = 600
+context_tokens = 16384      # her daemon runs with pmax = 20000

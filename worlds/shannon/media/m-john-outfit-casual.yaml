@@ -1,0 +1,8 @@
+id: m-john-outfit-casual
+name: 'John portrait: casual'
+file: m-john-outfit-casual.jpg
+description: John portrait, outfit casual (3:4 original).
+links:
+- john
+outfit: casual
+show: portrait

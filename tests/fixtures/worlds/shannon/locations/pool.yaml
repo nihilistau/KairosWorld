@@ -1,0 +1,10 @@
+id: pool
+name: Pool
+kind: outdoor
+parent: home
+connections:
+- backyard
+- bbq-area
+map:
+  x: 90
+  y: 94

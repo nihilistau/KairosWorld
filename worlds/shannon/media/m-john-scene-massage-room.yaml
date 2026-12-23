@@ -1,0 +1,8 @@
+id: m-john-scene-massage-room
+name: John - Massage Room
+file: m-john-scene-massage-room.jpg
+description: John at the massage room.
+links:
+- john
+- massage-room
+show: popup

@@ -1,0 +1,12 @@
+id: shannon
+name: Shannon
+description: Shannon and Alex's home and the people around them. The story is their life together, not
+  a plot. Rename anyone, change anything.
+kind: companion
+clock:
+  mode: real
+  timezone: UTC
+  offset_seconds: 0.0
+start_location: master-bedroom
+main_companion: shannon
+format: 1

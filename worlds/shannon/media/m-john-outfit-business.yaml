@@ -1,0 +1,8 @@
+id: m-john-outfit-business
+name: 'John portrait: business'
+file: m-john-outfit-business.jpg
+description: John portrait, outfit business (3:4 original).
+links:
+- john
+outfit: business
+show: portrait

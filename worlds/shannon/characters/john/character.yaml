@@ -1,0 +1,66 @@
+id: john
+name: John
+pronouns: he/him
+age: 24
+traits:
+- easy-going
+- practical
+- charming
+likes:
+- barbecues
+- his guitar
+- a cold beer by the pool
+appearance: Mid-twenties. Tall and lean, short tousled dark-blond hair, light stubble, blue-grey eyes.
+summary: In his twenties. Lucia's partner, and a friend of Shannon and Alex.
+home: john-lucia-home
+location: john-lucia-lounge
+schedule:
+- days:
+  - mon
+  - tue
+  - wed
+  - thu
+  - fri
+  start: 09:00
+  end: '13:00'
+  at: university
+  doing: in lectures
+- days:
+  - wed
+  - fri
+  start: '13:30'
+  end: '17:00'
+  at: campus-cafe
+  doing: working a shift behind the counter
+- days:
+  - sat
+  start: '11:30'
+  end: '13:00'
+  at: food-court
+  doing: getting lunch
+relationships:
+  lucia:
+    label: partner
+    warmth: 90
+    trust: 60
+    familiarity: 90
+  shannon:
+    label: friend
+    warmth: 70
+    trust: 65
+    familiarity: 60
+  player:
+    label: friend
+    warmth: 70
+    trust: 65
+    familiarity: 60
+stance:
+  wants:
+  - to finish his degree and keep his shifts at the cafe
+  opinions:
+  - you turn up when a friend needs a hand
+  wont:
+  - cheat on Lucia
+  - let a friend down
+  friction:
+  - work and study are both asking for more than he has

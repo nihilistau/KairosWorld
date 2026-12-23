@@ -1,0 +1,7 @@
+id: m-kitchen
+name: Kitchen (backdrop)
+file: m-kitchen.jpg
+description: Painterly rainy-night backdrop of the kitchen.
+links:
+- kitchen
+show: backdrop

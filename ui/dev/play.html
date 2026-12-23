@@ -1,0 +1,18 @@
+<!doctype html><body style="margin:0;background:#111"><div style="position:fixed;inset:0"><canvas id=c></canvas></div><script type="module">
+import * as THREE from 'three'
+import { Game } from '/src/play/game.js'
+import { plainPlace } from '/src/play/place.js'
+import { mannequin } from '/src/play/mannequin.js'
+const G={lounge:['kitchen','hall','patio'],kitchen:['lounge','hall'],hall:['lounge','kitchen','garage'],garage:['hall'],patio:['lounge']}
+const K={'lounge-patio':'slide','garage-hall':'hinge'}
+let r
+const source={renderer(canvas){r=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});r.toneMapping=THREE.ACESFilmicToneMapping;return r},
+ has:id=>!!G[id],async place(id){const p=plainPlace({id,name:id,kind:id=='patio'?'outdoor':'room',exits:G[id].map(to=>({to,label:to,kind:K[id+'-'+to]||'hinge',travel:0}))});p.scene=new THREE.Scene();p.scene.background=new THREE.Color(0x101522);p.scene.add(p.root);return p},
+ async person(id,t){return mannequin(id,t.build)},
+ draw(p,cam,rt){r.setRenderTarget(rt);r.render(p.scene,cam);r.setRenderTarget(null)}}
+const g=window.game=new Game(document.getElementById('c'),source,{});window.THREE=THREE
+await g.sync([{id:'player',you:true,place:'lounge',build:'male',name:'Alex'},{id:'shannon',place:'lounge',build:'female',name:'Shannon',doing:'reading'},{id:'john',place:'kitchen',build:'male',name:'John'}])
+await g.enter('lounge')
+window.run=(s)=>{for(let i=0;i<s*30;i++)g.step(1/30);g.render(1/30)}
+window.run(1);window.done=1
+</script>

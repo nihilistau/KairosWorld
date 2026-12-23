@@ -1,0 +1,8 @@
+id: m-john-base
+name: 'John portrait: default'
+file: m-john-base.jpg
+description: John portrait, outfit default (3:4 original).
+links:
+- john
+outfit: default
+show: portrait

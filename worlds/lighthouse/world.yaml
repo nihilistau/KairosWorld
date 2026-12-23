@@ -1,0 +1,12 @@
+id: lighthouse
+name: The Lighthouse
+description: A small coastal town. The lighthouse keeper is dead, and the lamp is flashing a pattern nobody
+  can read. A story world to try arcs.
+kind: story
+clock:
+  mode: paused
+  timezone: Australia/Hobart
+  offset_seconds: 0.0
+  paused_at: '2026-11-14T18:30:00+11:00'
+start_location: anchor-bar
+format: 1

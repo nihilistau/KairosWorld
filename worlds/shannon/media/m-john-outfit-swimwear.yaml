@@ -1,0 +1,8 @@
+id: m-john-outfit-swimwear
+name: 'John portrait: swimwear'
+file: m-john-outfit-swimwear.jpg
+description: John portrait, outfit swimwear (3:4 original).
+links:
+- john
+outfit: swimwear
+show: portrait

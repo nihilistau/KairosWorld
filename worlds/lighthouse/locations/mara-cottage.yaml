@@ -1,0 +1,10 @@
+id: mara-cottage
+name: Mara's cottage
+kind: building
+parent: wrenhaven
+description: A stone cottage by the slipway, too many locks for a town like this.
+connections:
+- harbour
+map:
+  x: 60.0
+  y: 78.0

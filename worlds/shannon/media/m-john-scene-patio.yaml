@@ -1,0 +1,8 @@
+id: m-john-scene-patio
+name: John - Patio
+file: m-john-scene-patio.jpg
+description: John at the patio.
+links:
+- john
+- patio
+show: popup

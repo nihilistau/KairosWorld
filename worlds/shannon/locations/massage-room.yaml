@@ -1,0 +1,12 @@
+id: massage-room
+name: Massage and spare room
+kind: room
+aliases:
+- spare room
+parent: home
+description: A massage table and space for whatever else is needed.
+connections:
+- hallway
+map:
+  x: 58
+  y: 14

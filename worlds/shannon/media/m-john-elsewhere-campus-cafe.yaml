@@ -1,0 +1,8 @@
+id: m-john-elsewhere-campus-cafe
+name: John - Campus Cafe
+file: m-john-elsewhere-campus-cafe.jpg
+description: John at the campus cafe.
+links:
+- john
+- campus-cafe
+show: popup

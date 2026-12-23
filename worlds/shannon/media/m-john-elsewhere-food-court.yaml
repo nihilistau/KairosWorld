@@ -1,0 +1,8 @@
+id: m-john-elsewhere-food-court
+name: John - Food Court
+file: m-john-elsewhere-food-court.jpg
+description: John at the food court.
+links:
+- john
+- food-court
+show: popup

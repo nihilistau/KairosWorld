@@ -1,0 +1,4 @@
+{"s": "shannon", "p": "lives_with", "o": "player", "source": "seed"}
+{"s": "john", "p": "partner_of", "o": "lucia", "source": "seed"}
+{"s": "john", "p": "lives_at", "o": "john-lucia-home", "source": "seed"}
+{"s": "lucia", "p": "lives_at", "o": "john-lucia-home", "source": "seed"}

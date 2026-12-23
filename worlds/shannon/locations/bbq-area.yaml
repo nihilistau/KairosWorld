@@ -1,0 +1,14 @@
+id: bbq-area
+name: Barbecue area
+kind: outdoor
+aliases:
+- barbie
+- bbq
+parent: home
+connections:
+- patio
+- pool
+map:
+  x: 56
+  y: 94
+affords: [cook, eat, outdoors]

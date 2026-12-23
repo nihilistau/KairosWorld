@@ -1,0 +1,12 @@
+id: lamp-room
+name: The lamp room
+parent: lighthouse
+description: The top of the tower. The great lens turns; the stairs below are where he was found.
+connections:
+- lighthouse
+- keepers-room
+travel_minutes:
+  keepers-room: 2
+map:
+  x: 65.0
+  y: 30.0

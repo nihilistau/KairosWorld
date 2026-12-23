@@ -1,0 +1,18 @@
+id: home
+name: Home
+kind: building
+parent: shannon-world
+description: Shannon and Alex's house.
+connections:
+- hallway
+- john-lucia-home
+- shopping-mall
+- university
+travel_minutes:
+  john-lucia-home: 10
+  shopping-mall: 15
+  university: 20
+notes: Travel minutes are placeholders until the map is set.
+map:
+  x: 22
+  y: 52

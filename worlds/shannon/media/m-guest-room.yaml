@@ -1,0 +1,7 @@
+id: m-guest-room
+name: Guest Room (backdrop)
+file: m-guest-room.jpg
+description: Painterly rainy-night backdrop of the guest room.
+links:
+- guest-room
+show: backdrop

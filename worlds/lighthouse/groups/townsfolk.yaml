@@ -1,0 +1,8 @@
+id: townsfolk
+name: Wrenhaven
+kind: town
+members:
+- mara
+- pike
+- tom
+home: wrenhaven

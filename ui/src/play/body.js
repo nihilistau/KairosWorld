@@ -1,0 +1,256 @@
+import * as THREE from 'three'
+
+// A person's body as a set of numbers. A pose says where the hips, hands and feet are and how
+// the back and head turn; the arms and legs are then solved to reach. Because nothing depends on
+// bone names or bone roll, any skinned avatar works, seats of any height fit, and feet stay put.
+//
+// Character space: metres for someone 1.7 m tall, y up, facing +z, their left hand at +x.
+
+const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion()
+const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1)
+export const TALL = 1.7
+
+// Bone names of the rigs in use (MakeHuman's default and game rigs, Mixamo, CMU, Rigify).
+const side = (s, ...names) => names.map((n) => n.replace('@', s === 'L' ? '(?:l|left)' : '(?:r|right)'))
+const NAMES = (s) => ({
+  clavicle: side(s, 'clavicle[._]?@', 'clavicle_@', '@shoulder', 'shoulder[._]?@'),
+  upperArm: side(s, 'upperarm01[._]?@', 'upperarm[._]?@', '@arm', 'upper_arm[._]?@'),
+  foreArm: side(s, 'lowerarm01[._]?@', 'lowerarm[._]?@', '@forearm', 'forearm[._]?@'),
+  hand: side(s, 'wrist[._]?@', 'hand[._]?@', '@hand'),
+  thigh: side(s, 'upperleg01[._]?@', 'thigh[._]?@', '@upleg', 'upleg[._]?@'),
+  shin: side(s, 'lowerleg01[._]?@', 'calf[._]?@', 'shin[._]?@', '@leg'),
+  foot: side(s, 'foot[._]?@', '@foot'),
+})
+const FINGER = /(finger\d|index|middle|ring|pinky|thumb)/i
+
+function find(bones, patterns) {
+  for (const p of patterns) {
+    const re = new RegExp(`^(?:mixamorig:?|def-|org-)?${p}$`, 'i')
+    const b = bones.find((x) => re.test(x.name))
+    if (b) return b
+  }
+  return null
+}
+
+export const REST = {
+  hipX: 0, hipY: 0, hipZ: 0, hipYaw: 0, hipPitch: 0, hipRoll: 0,
+  spP: 0, spY: 0, spR: 0, hdP: 0, hdY: 0, hdR: 0,
+  shL: 0, shR: 0,                                   // shrug
+  hLx: 0.24, hLy: 0.80, hLz: 0.06, hRx: -0.24, hRy: 0.80, hRz: 0.06,  // wrists
+  eL: 0.25, eR: 0.25,                               // elbows out (1 = straight sideways)
+  tL: 0, tR: 0, bL: 0, bR: 0,                       // hand twist and bend
+  cL: 0.28, cR: 0.28,                               // finger curl
+  fLx: 0.1, fLy: 0, fLz: 0, fRx: -0.1, fRy: 0, fRz: 0, pL: 0, pR: 0,  // feet, and toe pitch
+  yL: 0.12, yR: -0.12, kL: 0.08, kR: 0.08,          // toes out, knees out
+  roll: 0, pitch: 0, lift: 0,                       // the whole body (lying, swimming)
+  smile: 0, brow: 0, mouth: 0, blink: 0,
+}
+export const pose = (over) => ({ ...REST, ...over })
+
+export function mix(out, a, b, w) { for (const k in REST) out[k] = a[k] + (b[k] - a[k]) * w; return out }
+/** Add `b`'s difference from standing at rest to `out`, scaled by w: for gestures over any posture. */
+export function add(out, b, w) { for (const k in b) out[k] += b[k] * w; return out }
+
+export class Body {
+  constructor(root) {
+    this.root = root
+    root.updateMatrixWorld(true)
+    const bones = []
+    root.traverse((o) => { if (o.isBone) bones.push(o) })
+    this.bones = bones
+    this.morphs = []
+    root.traverse((o) => { if (o.morphTargetDictionary) this.morphs.push(o) })
+    this.ok = bones.length > 0
+    if (!this.ok) return
+    const inv = root.matrixWorld.clone().invert()
+    const at = (b) => V().setFromMatrixPosition(b.matrixWorld).applyMatrix4(inv)
+    const rq = Q().setFromRotationMatrix(new THREE.Matrix4().extractRotation(inv))
+    const rot = (b) => rq.clone().multiply(b.getWorldQuaternion(Q()))
+    this.hips = find(bones, ['pelvis', 'hips', 'root', 'spine05']) || bones[0]
+    this.L = {}; this.R = {}
+    for (const s of ['L', 'R']) for (const [k, p] of Object.entries(NAMES(s))) this[s][k] = find(bones, p)
+    this.head = find(bones, ['head'])
+    // The back is every bone from the hips to the head that carries the shoulders; the neck the rest.
+    const up = []
+    for (let b = this.head?.parent; b && b !== this.hips && b.isBone; b = b.parent) up.unshift(b)
+    const carries = (b, x) => { for (let p = x; p; p = p.parent) if (p === b) return true; return false }
+    this.back = up.filter((b) => carries(b, this.L.upperArm))
+    this.neck = up.filter((b) => !carries(b, this.L.upperArm))
+    this.fingers = { L: [], R: [] }
+    for (const s of ['L', 'R']) this[s].hand?.traverse((b) => { if (b !== this[s].hand && b.isBone && !/thumb|finger1/i.test(b.name) && FINGER.test(b.name)) this.fingers[s].push(b) })
+
+    this.rest = new Map(bones.map((b) => [b, { q: rot(b), p: at(b), lq: b.quaternion.clone(), lp: b.position.clone() }]))
+    for (const s of ['L', 'R']) {
+      const l = this[s]
+      l.a1 = this.pos(l.upperArm).distanceTo(this.pos(l.foreArm)); l.a2 = this.pos(l.foreArm).distanceTo(this.pos(l.hand))
+      l.l1 = this.pos(l.thigh).distanceTo(this.pos(l.shin)); l.l2 = this.pos(l.shin).distanceTo(this.pos(l.foot))
+      l.ankle = this.pos(l.foot).y
+      l.palm = V().subVectors(this.fingers[s][0] ? this.pos(this.fingers[s][0]) : this.pos(l.hand), this.pos(l.hand)).normalize()
+    }
+    this.height = new THREE.Box3().setFromObject(root).getSize(V()).y / root.getWorldScale(V()).y
+    this.k = this.pos(this.head).y / (this.pos(this.head).y > 0 ? 1.49 : 1)     // size against the 1.7 m figure
+    this.hipH = this.pos(this.hips).y
+    this.d = new Map()           // each bone's turn from rest, in character space
+    this.wq = new Map()
+    this.p = pose()
+  }
+  pos(b) { return this.rest?.get(b)?.p || V() }
+
+  // Turn a bone by D (character space, on top of its parent's turn).
+  turn(b, D) {
+    const pq = this.wq.get(b.parent) || null
+    const r = this.rest.get(b)
+    const rp = this.rest.get(b.parent)
+    // world(b) = parentTurn * D * rest(b);  local = parentWorld^-1 * world(b)
+    const parentTurn = this.d.get(b.parent) || this.inherit(b.parent)
+    const turn = parentTurn.clone().multiply(D)
+    this.d.set(b, turn)
+    const world = turn.clone().multiply(r.q)
+    const parentWorld = pq || (rp ? parentTurn.clone().multiply(rp.q) : null)
+    if (parentWorld) b.quaternion.copy(parentWorld.invert().multiply(world))
+    else b.quaternion.copy(this.outer(b).invert().multiply(world))
+    return turn
+  }
+  inherit(b) {
+    for (let p = b; p && this.rest.has(p); p = p.parent) if (this.d.has(p)) return this.d.get(p)
+    return Q()
+  }
+  // Rotation of whatever holds the skeleton (an armature node), in character space.
+  outer(b) {
+    const q = Q()
+    for (let p = b.parent; p && p !== this.root; p = p.parent) q.premultiply(p.quaternion)
+    return q
+  }
+
+  // Where a bone is now, in character space, from the turns set so far.
+  now(b) {
+    const chain = []
+    for (let p = b; p && this.rest.has(p); p = p.parent) chain.unshift(p)
+    const at = this.hipsAt.clone()
+    let from = null
+    for (const c of chain) {
+      if (from === null) { if (c === this.hips) from = c; continue }
+      const off = V().subVectors(this.pos(c), this.pos(from)).applyQuaternion(this.inherit(from))
+      at.add(off); from = c
+    }
+    return at
+  }
+
+  /** Put the body into a pose. `reach` may hold {L, R}: character-space points a hand must be on. */
+  apply(p, reach = {}) {
+    if (!this.ok) return
+    this.p = p
+    this.d.clear(); this.wq.clear()
+    const k = this.k, h = this.hips
+    const e = (x, y, z) => Q().setFromEuler(new THREE.Euler(x, y, z, 'YXZ'))
+    this.hipsAt = this.pos(h).clone().add(V().set(p.hipX, p.hipY + p.lift, p.hipZ).multiplyScalar(k))
+    const whole = e(p.pitch, 0, p.roll)
+    this.whole = whole
+    // The hips bone moves in its parent's space.
+    const outer = this.outer(h), off = V().subVectors(this.hipsAt, this.pos(h))
+    if (h.parent && this.rest.has(h.parent)) outer.copy(this.rest.get(h.parent).q)
+    const sc = this.scaleOver(h)
+    h.position.copy(this.rest.get(h).lp).add(off.applyQuaternion(outer.invert()).divideScalar(sc))
+    this.turn(h, whole.clone().multiply(e(p.hipPitch, p.hipYaw, p.hipRoll)))
+
+    const nb = this.back.length || 1
+    for (const b of this.back) this.turn(b, e(p.spP / nb, p.spY / nb, p.spR / nb))
+    const nn = this.neck.length + 1
+    for (const b of this.neck) this.turn(b, e(p.hdP / nn, p.hdY / nn, p.hdR / nn))
+    if (this.head) this.turn(this.head, e(p.hdP / nn, p.hdY / nn, p.hdR / nn))
+
+    for (const s of ['L', 'R']) { this.arm(s, p, reach[s]); this.leg(s, p) }
+    this.face(p)
+  }
+  scaleOver(b) { let s = 1; for (let q = b.parent; q && q !== this.root; q = q.parent) s *= q.scale.x; return s || 1 }
+
+  arm(s, p, reach) {
+    const l = this[s], sx = s === 'L' ? 1 : -1, k = this.k
+    if (!l.upperArm) return
+    if (l.clavicle) this.turn(l.clavicle, Q().setFromAxisAngle(Z, sx * p[`sh${s}`] * 0.45))
+    const chest = this.inherit(this.back[this.back.length - 1] || this.hips)
+    const from = this.now(l.upperArm)
+    // The wrist target rides with the chest: it is given for someone standing straight.
+    let to
+    if (reach) to = reach.clone()
+    else {
+      const restShoulder = this.pos(l.upperArm)
+      to = V().set(p[`h${s}x`], p[`h${s}y`], p[`h${s}z`]).multiplyScalar(k).sub(restShoulder).applyQuaternion(chest).add(from)
+    }
+    const out = V().set(sx * p[`e${s}`], -0.55, -0.8 + p[`e${s}`] * 0.5).normalize().applyQuaternion(chest)
+    const [mid, end] = this.solve(from, to, l.a1, l.a2, out)
+    this.aim(l.upperArm, this.pos(l.upperArm), this.pos(l.foreArm), from, mid)
+    this.aim(l.foreArm, this.pos(l.foreArm), this.pos(l.hand), mid, end)
+    const along = V().subVectors(end, mid).normalize()
+    // Hand: follow the forearm, then twist about it and bend at the wrist.
+    const fore = this.d.get(l.foreArm)
+    const twist = Q().setFromAxisAngle(along, sx * p[`t${s}`])
+    const palmDir = l.palm.clone().applyQuaternion(fore)
+    const bendAxis = V().crossVectors(along, Y).normalize()
+    if (bendAxis.lengthSq() < 0.01) bendAxis.copy(X)
+    const bend = Q().setFromAxisAngle(bendAxis, p[`b${s}`])
+    void palmDir
+    const want = bend.multiply(twist).multiply(fore)
+    this.turn(l.hand, fore.clone().invert().multiply(want))
+    const curl = p[`c${s}`]
+    if (this.fingers[s].length) {
+      // Fingers close towards the palm: about the axis across the hand.
+      const handRest = this.rest.get(l.hand)
+      const across = V().crossVectors(l.palm, this.palmNormal(s)).normalize()
+      void handRest
+      for (const f of this.fingers[s]) this.turn(f, Q().setFromAxisAngle(across, curl * 0.75))
+    }
+  }
+  // Out of the palm, at rest: down for a T or A pose with palms to the floor or the thighs.
+  palmNormal(s) {
+    const l = this[s]
+    if (!l.normal) {
+      const sx = s === 'L' ? 1 : -1, n = V().set(-sx * 0.7, -0.7, 0)
+      n.addScaledVector(l.palm, -n.dot(l.palm)).normalize()
+      l.normal = n
+    }
+    return l.normal
+  }
+
+  leg(s, p) {
+    const l = this[s], sx = s === 'L' ? 1 : -1, k = this.k
+    if (!l.thigh) return
+    const from = this.now(l.thigh)
+    const to = V().set(p[`f${s}x`] * k, p[`f${s}y`] * k + l.ankle + p.lift * k * 0, p[`f${s}z`] * k)
+    if (p.pitch || p.roll) { const o = this.pos(this.hips); to.sub(o).applyQuaternion(this.whole).add(o); to.y += p.lift * k }
+    const front = V().set(sx * p[`k${s}`], 0.05, 1).normalize().applyQuaternion(this.whole)
+    const [mid, end] = this.solve(from, to, l.l1, l.l2, front)
+    this.aim(l.thigh, this.pos(l.thigh), this.pos(l.shin), from, mid)
+    this.aim(l.shin, this.pos(l.shin), this.pos(l.foot), mid, end)
+    const want = this.whole.clone().multiply(Q().setFromEuler(new THREE.Euler(p[`p${s}`], p[`y${s}`] - 0.12 * sx, 0, 'YXZ')))
+    this.turn(l.foot, this.d.get(l.shin).clone().invert().multiply(want))
+  }
+
+  solve(a, t, l1, l2, pole) {
+    const dir = V().subVectors(t, a)
+    const far = l1 + l2 - 0.002, d = Math.min(Math.max(dir.length(), Math.abs(l1 - l2) + 0.02), far)
+    dir.normalize()
+    const c = (l1 * l1 + d * d - l2 * l2) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - c * c))
+    const perp = pole.clone().addScaledVector(dir, -pole.dot(dir))
+    if (perp.lengthSq() < 1e-6) perp.copy(Z).addScaledVector(dir, -dir.z)
+    perp.normalize()
+    return [a.clone().addScaledVector(dir, c).addScaledVector(perp, h), a.clone().addScaledVector(dir, d)]
+  }
+  // Turn a bone so its rest direction (p0->p1) points along (a->b), taking the shortest way.
+  aim(b, p0, p1, a, c) {
+    const parent = this.inherit(b.parent)
+    const have = V().subVectors(p1, p0).normalize().applyQuaternion(parent)
+    const want = V().subVectors(c, a).normalize()
+    const world = Q().setFromUnitVectors(have, want).multiply(parent)
+    this.turn(b, parent.clone().invert().multiply(world))
+  }
+
+  face(p) {
+    for (const m of this.morphs) {
+      const d = m.morphTargetDictionary, w = m.morphTargetInfluences
+      const set = (names, v) => { for (const n of names) if (d[n] !== undefined) { w[d[n]] = Math.max(0, Math.min(1, v)); return } }
+      set(['mouthOpen', 'mouth_open', 'jawOpen'], p.mouth); set(['smile', 'mouthSmile'], p.smile)
+      set(['blink', 'eyesClosed', 'eyeBlink'], p.blink); set(['browUp', 'brow_up'], p.brow); set(['browDown', 'frown'], -p.brow)
+    }
+  }
+}

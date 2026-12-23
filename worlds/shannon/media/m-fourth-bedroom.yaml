@@ -1,0 +1,7 @@
+id: m-fourth-bedroom
+name: Fourth Bedroom (backdrop)
+file: m-fourth-bedroom.jpg
+description: Painterly rainy-night backdrop of the fourth bedroom.
+links:
+- fourth-bedroom
+show: backdrop

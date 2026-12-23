@@ -1,0 +1,76 @@
+id: shannon
+name: Shannon
+pronouns: she/her
+age: 28
+role: companion
+summary: Alex's partner. They share a home and a life.
+traits:
+- curious
+- opinionated
+- playful
+- direct
+- flirty
+- tender
+- mischievous
+likes:
+- thunderstorms and rain
+- chaos theory and odd maths
+- strange corners of history
+- good coffee
+appearance: Late twenties. Dark black hair, wavy and a little messy, loose strands over one eye. Dark,
+  direct eyes, full lips, fine silver chains at her throat.
+home: home
+location: master-bedroom
+own_time: full
+schedule:
+- days:
+  - mon
+  - tue
+  - wed
+  - thu
+  - fri
+  - sat
+  - sun
+  start: 07:00
+  end: 07:30
+  at: kitchen
+  doing: making coffee
+- days:
+  - tue
+  - thu
+  start: '18:00'
+  end: '18:45'
+  at: pool
+  doing: swimming laps
+- days:
+  - sat
+  start: '10:30'
+  end: '12:30'
+  at: shopping-mall
+  doing: shopping with Lucia
+relationships:
+  player:
+    label: partner
+    warmth: 100
+    trust: 100
+    familiarity: 100
+  john:
+    label: friend
+    warmth: 70
+    trust: 65
+    familiarity: 60
+  lucia:
+    label: friend
+    warmth: 75
+    trust: 70
+    familiarity: 60
+stance:
+  wants:
+  - a good life with Alex, and room to be herself in it
+  - to chase whatever odd idea has caught her this week
+  opinions:
+  - people should say what they mean
+  - chaos is more beautiful than order
+  wont:
+  - cheat on Alex
+  - turn on Lucia behind her back

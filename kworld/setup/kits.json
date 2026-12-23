@@ -1,0 +1,406 @@
+{
+ "_about": "What setup offers. Models and engines are named by source (a Hugging Face repo and file patterns, a GitHub repo and asset patterns); exact files, sizes and hashes are read live when setup shows them, so this file does not go stale. The first pattern that matches wins.",
+ "version": 1,
+ "uncensored_warning": "Uncensored means uncensored: this model has had its refusals removed. It will say and write things the standard one will not. Pick it only if that is what you want.",
+ "models": [
+  {
+   "id": "g4-moe",
+   "title": "Gemma 4 26B-A4B",
+   "about": "The one Kairos-World is tuned on. Only a small part of it works on each word, so it stays quick on an 8 to 12 GB card and keeps the rest in system memory.",
+   "repo": "google/gemma-4-26B-A4B-it-qat-q4_0-gguf",
+   "model": [
+    "*q4_0*.gguf"
+   ],
+   "approx_gb": 14.4,
+   "min_vram_gb": 8,
+   "min_ram_gb": 24,
+   "ctx": 16384,
+   "licence": "apache-2.0",
+   "uncensored": false,
+   "native": true
+  },
+  {
+   "id": "g4-31b",
+   "title": "Gemma 4 31B",
+   "about": "The strongest of the set. Needs a big card: 24 GB or more.",
+   "repo": "google/gemma-4-31B-it-qat-q4_0-gguf",
+   "model": [
+    "*q4_0*.gguf"
+   ],
+   "approx_gb": 17.7,
+   "min_vram_gb": 24,
+   "min_ram_gb": 32,
+   "ctx": 16384,
+   "licence": "apache-2.0",
+   "uncensored": false,
+   "native": false
+  },
+  {
+   "id": "g4-12b",
+   "title": "Gemma 4 12B",
+   "about": "A good middle choice when the 26B is too much for your system memory.",
+   "repo": "google/gemma-4-12B-it-qat-q4_0-gguf",
+   "model": [
+    "*q4_0*.gguf"
+   ],
+   "approx_gb": 7.0,
+   "min_vram_gb": 8,
+   "min_ram_gb": 12,
+   "ctx": 16384,
+   "licence": "apache-2.0",
+   "uncensored": false,
+   "native": false
+  },
+  {
+   "id": "g4-e4b",
+   "title": "Gemma 4 E4B",
+   "about": "Small and quick. Characters are simpler and lose the thread sooner.",
+   "repo": "google/gemma-4-E4B-it-qat-q4_0-gguf",
+   "model": [
+    "*q4_0*.gguf"
+   ],
+   "approx_gb": 5.2,
+   "min_vram_gb": 4,
+   "min_ram_gb": 12,
+   "ctx": 16384,
+   "licence": "apache-2.0",
+   "uncensored": false,
+   "native": false
+  },
+  {
+   "id": "g4-e2b",
+   "title": "Gemma 4 E2B",
+   "about": "The smallest. For trying things out on a laptop with no graphics card.",
+   "repo": "google/gemma-4-E2B-it-qat-q4_0-gguf",
+   "model": [
+    "*q4_0*.gguf"
+   ],
+   "approx_gb": 3.4,
+   "min_vram_gb": 0,
+   "min_ram_gb": 8,
+   "ctx": 8192,
+   "licence": "apache-2.0",
+   "uncensored": false,
+   "native": false
+  },
+  {
+   "id": "g4-moe-uncensored",
+   "title": "Gemma 4 26B-A4B, uncensored",
+   "about": "The 26B with its refusals removed (HauhauCS Balanced), plus a small helper model for faster replies.",
+   "repo": "HauhauCS/Gemma4-26B-A4B-QAT-Uncensored-HauhauCS-Balanced-MTP",
+   "model": [
+    "*Balanced-Q4_K_M.gguf",
+    "*Q4_K_M*.gguf"
+   ],
+   "draft": [
+    "mtp*.gguf"
+   ],
+   "approx_gb": 17.0,
+   "min_vram_gb": 8,
+   "min_ram_gb": 24,
+   "ctx": 16384,
+   "licence": "gemma",
+   "uncensored": true,
+   "native": true
+  },
+  {
+   "id": "g4-31b-uncensored",
+   "title": "Gemma 4 31B, uncensored",
+   "about": "The 31B with its refusals removed (HauhauCS Balanced), plus its helper model. 24 GB card or more.",
+   "repo": "HauhauCS/Gemma4-31B-QAT-Uncensored-HauhauCS-Balanced-MTP",
+   "model": [
+    "*Balanced-Q4_K_M.gguf",
+    "*Q4_K_M*.gguf"
+   ],
+   "draft": [
+    "mtp*.gguf"
+   ],
+   "approx_gb": 19.0,
+   "min_vram_gb": 24,
+   "min_ram_gb": 32,
+   "ctx": 16384,
+   "licence": "gemma",
+   "uncensored": true,
+   "native": false
+  }
+ ],
+ "licences": {
+  "apache-2.0": {
+   "name": "Apache License 2.0",
+   "url": "https://www.apache.org/licenses/LICENSE-2.0"
+  },
+  "gemma": {
+   "name": "Gemma Terms of Use",
+   "url": "https://ai.google.dev/gemma/terms"
+  }
+ },
+ "engines": [
+  {
+   "id": "llamacpp-cuda",
+   "title": "llama.cpp for NVIDIA",
+   "about": "The standard local engine, built for NVIDIA cards.",
+   "github": "ggml-org/llama.cpp",
+   "assets": [
+    [
+     "llama-*-bin-win-cuda-12*-x64.zip"
+    ],
+    [
+     "cudart-llama-bin-win-cuda-12*-x64.zip"
+    ]
+   ],
+   "assets_cuda13": [
+    [
+     "llama-*-bin-win-cuda-13*-x64.zip"
+    ],
+    [
+     "cudart-llama-bin-win-cuda-13*-x64.zip"
+    ]
+   ],
+   "exe": "llama-server.exe",
+   "os": "windows",
+   "needs": "nvidia"
+  },
+  {
+   "id": "llamacpp-vulkan",
+   "title": "llama.cpp for any graphics card",
+   "about": "For AMD and Intel cards, through Vulkan. Works on NVIDIA too, a little slower.",
+   "github": "ggml-org/llama.cpp",
+   "assets": [
+    [
+     "llama-*-bin-win-vulkan-x64.zip"
+    ]
+   ],
+   "exe": "llama-server.exe",
+   "os": "windows",
+   "needs": "gpu"
+  },
+  {
+   "id": "llamacpp-cpu",
+   "title": "llama.cpp without a graphics card",
+   "about": "Runs on the processor alone. Slow with the bigger models.",
+   "github": "ggml-org/llama.cpp",
+   "assets": [
+    [
+     "llama-*-bin-win-cpu-x64.zip"
+    ]
+   ],
+   "exe": "llama-server.exe",
+   "os": "windows",
+   "needs": ""
+  },
+  {
+   "id": "llamacpp-linux",
+   "title": "llama.cpp for Linux",
+   "about": "The processor build.",
+   "github": "ggml-org/llama.cpp",
+   "assets": [
+    [
+     "llama-*-bin-ubuntu-x64.tar.gz"
+    ]
+   ],
+   "exe": "llama-server",
+   "os": "linux",
+   "needs": ""
+  },
+  {
+   "id": "llamacpp-linux-vulkan",
+   "title": "llama.cpp for Linux, with a graphics card",
+   "about": "Uses your card through Vulkan.",
+   "github": "ggml-org/llama.cpp",
+   "assets": [
+    [
+     "llama-*-bin-ubuntu-vulkan-x64.tar.gz"
+    ]
+   ],
+   "exe": "llama-server",
+   "os": "linux",
+   "needs": "gpu"
+  },
+  {
+   "id": "llamacpp-mac",
+   "title": "llama.cpp for Mac",
+   "about": "For Apple silicon Macs.",
+   "github": "ggml-org/llama.cpp",
+   "assets": [
+    [
+     "llama-*-bin-macos-arm64.tar.gz"
+    ]
+   ],
+   "exe": "llama-server",
+   "os": "mac",
+   "needs": ""
+  },
+  {
+   "id": "kairos-engine",
+   "title": "Kairos engine",
+   "about": "Our own engine, made for the 26B on a 12 GB NVIDIA card. The model is converted once after the download, which takes a few minutes. Tested on an RTX 2060; pick llama.cpp if it gives trouble.",
+   "github": "nihilistau/kairos-engine",
+   "assets": [
+    [
+     "kairos-engine-*-win-cuda*-cublas.zip",
+     "kairos-engine-*-win-cuda*.zip"
+    ]
+   ],
+   "exe": "sp-daemon.exe",
+   "transcoder": "sp_transcode.exe",
+   "os": "windows",
+   "needs": "nvidia",
+   "native": true,
+   "env_about": "The engine's settings, as Kairos's own setup runs the 26B-A4B on a 12 GB card. SP_G4_MOE_CACHE_GB is lowered on smaller cards.",
+   "env": {
+    "CUBLAS_WORKSPACE_CONFIG": ":16:8",
+    "SP_AUTO_RECALL_DEFAULT": "0",
+    "SP_B4_ADMIT_PERSONAL": "1",
+    "SP_B4_NIGHTSHIFT": "0",
+    "SP_CUDA_DECODE_INT8": "1",
+    "SP_CUDA_KV_FP16": "1",
+    "SP_CUDA_KV_FP16_GLOBALS": "1",
+    "SP_DAEMON_BACKEND": "cuda",
+    "SP_DAEMON_KVDECODE": "1",
+    "SP_DAEMON_KVDECODE_JMAX": "64",
+    "SP_DAEMON_KVDECODE_PMAX": "20000",
+    "SP_DAEMON_KVDECODE_RING_W": "2048",
+    "SP_DECIDE": "0",
+    "SP_DRAFT_ASCALE": "0.0",
+    "SP_EAGLE_ACCEPT": "0",
+    "SP_EAGLE_K": "0",
+    "SP_EAGLE_N": "0",
+    "SP_EOT_BIAS": "0.0",
+    "SP_FORGET": "0",
+    "SP_G4_ATTN_PF_GEMM": "1",
+    "SP_G4_ATTN_SPLIT": "1",
+    "SP_G4_ATTN_TILE": "1024",
+    "SP_G4_ATTN_V2": "1",
+    "SP_G4_DEQ_H8": "1",
+    "SP_G4_GEMM_F16": "1",
+    "SP_G4_HF_P1": "1",
+    "SP_G4_HF_P2": "0",
+    "SP_G4_KV_AUTOFIT": "0",
+    "SP_G4_KV_AUTOFIT_MARGIN_MB": "256",
+    "SP_G4_MOE_ADMIT_INFLIGHT": "16",
+    "SP_G4_MOE_BISECT": "0",
+    "SP_G4_MOE_CACHE_GB": "6.0",
+    "SP_G4_MOE_CPU": "1",
+    "SP_G4_MOE_CPU_THREADS": "4",
+    "SP_G4_MOE_GROUPED": "1",
+    "SP_G4_MOE_OVERLAP": "1",
+    "SP_G4_MOE_OVERLAP_PREFILL": "1",
+    "SP_G4_MOE_PF_LANE": "256",
+    "SP_G4_NAN_PROBE": "0",
+    "SP_G4_SEG_GRAPH": "1",
+    "SP_KV_BATCH_VRAM_MARGIN_MB": "128",
+    "SP_KV_PREFILL_BATCH": "1",
+    "SP_KV_PREFILL_BATCH_CONT": "1",
+    "SP_KV_PREFILL_BATCH_SUFFIX": "1",
+    "SP_KV_PREFILL_CHUNK": "2048",
+    "SP_KV_PREFILL_DP4A": "0",
+    "SP_KV_RESEAM": "1",
+    "SP_KV_REWIND_BOUND": "63",
+    "SP_MEM_CLASSIFY": "0",
+    "SP_MEM_LIFECYCLE": "0",
+    "SP_MEM_OKF_STORE": "0",
+    "SP_MEM_POLICY": "0",
+    "SP_MEM_RECONCILE": "0",
+    "SP_MEM_STORE": "0",
+    "SP_MOE_BUCKET_PIN": "0",
+    "SP_MOE_EVICT_HL": "32.0",
+    "SP_MOE_PIN_ARENA": "1",
+    "SP_MOE_PIN_SCALES": "1",
+    "SP_MOE_PIN_STAGE": "1",
+    "SP_MOE_TIMING": "0",
+    "SP_MOE_TRACE": "0",
+    "SP_NIGHTSHIFT_LIVE": "0",
+    "SP_NIGHTSHIFT_OFFLINE": "0",
+    "SP_NIGHTSHIFT_PERSIST": "0",
+    "SP_NO_REPEAT_NGRAM": "0",
+    "SP_ONESHOT_PMAX_MAX": "6144",
+    "SP_PERSIST_B4": "0",
+    "SP_PERSIST_KV": "0",
+    "SP_POUW_MINING": "0",
+    "SP_PREFIX_SNAPSHOT": "1",
+    "SP_QKEY_MINT": "0",
+    "SP_RECALL_L5": "1",
+    "SP_RECALL_L5_PROMPT": "plain",
+    "SP_RECALL_L5_TAU": "0.3",
+    "SP_RECALL_QONLY": "1",
+    "SP_ROLL_SNAPSHOT": "1",
+    "SP_ROLL_SNAPSHOT_MARGIN": "512",
+    "SP_ROLL_SNAPSHOT_MIN": "384",
+    "SP_SCRATCH_RING": "0",
+    "SP_SPECTEST": "0",
+    "SP_THINKING": "1",
+    "SP_THINK_MAX": "128",
+    "SP_THINK_MAX_MS": "30000",
+    "SP_THINK_MIN": "0"
+   }
+  }
+ ],
+ "servers": [
+  {
+   "id": "lmstudio",
+   "title": "LM Studio",
+   "port": 1234,
+   "dialect": "generic"
+  },
+  {
+   "id": "ollama",
+   "title": "Ollama",
+   "port": 11434,
+   "dialect": "generic"
+  },
+  {
+   "id": "llama-server",
+   "title": "llama.cpp server",
+   "port": 8080,
+   "dialect": "llamacpp"
+  },
+  {
+   "id": "vllm",
+   "title": "vLLM",
+   "port": 8000,
+   "dialect": "generic"
+  },
+  {
+   "id": "kairos-engine",
+   "title": "Kairos engine",
+   "port": 3000,
+   "dialect": "sp"
+  }
+ ],
+ "links": [
+  {
+   "id": "lmstudio",
+   "title": "LM Studio",
+   "about": "An app that downloads and runs models. The easiest if you would rather manage models yourself.",
+   "url": "https://lmstudio.ai"
+  },
+  {
+   "id": "ollama",
+   "title": "Ollama",
+   "about": "Runs models from the command line.",
+   "url": "https://ollama.com/download"
+  },
+  {
+   "id": "llamacpp",
+   "title": "llama.cpp",
+   "about": "The engine setup downloads for you. Its own releases, if you want to do it by hand.",
+   "url": "https://github.com/ggml-org/llama.cpp/releases"
+  },
+  {
+   "id": "kairos-engine",
+   "title": "Kairos engine",
+   "about": "Our own engine for NVIDIA cards.",
+   "url": "https://github.com/nihilistau/kairos-engine"
+  },
+  {
+   "id": "kairos",
+   "title": "Kairos",
+   "about": "The companion app Kairos-World grew out of.",
+   "url": "https://github.com/nihilistau/Kairos"
+  }
+ ],
+ "ports": {
+  "llamacpp": 8831,
+  "native": 8832
+ }
+}

@@ -1,0 +1,10 @@
+id: laundry
+name: Laundry
+kind: room
+parent: home
+connections:
+- hallway
+- backyard
+map:
+  x: 78
+  y: 56

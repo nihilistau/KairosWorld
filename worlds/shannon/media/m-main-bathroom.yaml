@@ -1,0 +1,7 @@
+id: m-main-bathroom
+name: Main Bathroom (backdrop)
+file: m-main-bathroom.jpg
+description: Painterly rainy-night backdrop of the main bathroom.
+links:
+- main-bathroom
+show: backdrop

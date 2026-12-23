@@ -1,0 +1,7 @@
+id: m-hallway
+name: Hallway (backdrop)
+file: m-hallway.jpg
+description: Painterly rainy-night backdrop of the hallway.
+links:
+- hallway
+show: backdrop

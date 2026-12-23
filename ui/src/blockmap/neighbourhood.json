@@ -1,0 +1,27 @@
+{
+  "about": "The neighbourhood as street blocks. Metres; x runs east, z runs south, 0,0 is the middle of the park. The block map and the Blender scripts both read this, so a building sits in the same spot in both. 'place' is a world place id. Spots are where a place's people and name show, measured from the middle of its block: x east, y north, h the height of its name, r how much ground to show up close, turn and tilt where to look from, peg where its people stand, far where its name goes on the whole map.",
+  "block": { "w": 84, "d": 64, "corner": 6, "path": 3 },
+  "street": { "w": 14, "lane": 3.4 },
+  "blocks": [
+    { "id": "north-homes", "col": 0, "row": 0, "kind": "homes", "name": "North homes" },
+    { "id": "mall", "col": 1, "row": 0, "kind": "mall", "name": "Shopping mall", "place": "shopping-mall", "inside": [ "food-court" ] },
+    { "id": "shops", "col": 2, "row": 0, "kind": "shops", "name": "Corner shops and flats" },
+    { "id": "home", "col": 0, "row": 1, "kind": "home", "name": "Home block", "place": "home" },
+    { "id": "park", "col": 1, "row": 1, "kind": "park", "name": "The street and the park", "place": "shannon-world" },
+    { "id": "terraces", "col": 2, "row": 1, "kind": "terraces", "name": "The terraces", "place": "john-lucia-home", "inside": [ "john-lucia-lounge" ] },
+    { "id": "south-homes", "col": 0, "row": 2, "kind": "homes", "name": "South homes" },
+    { "id": "university", "col": 1, "row": 2, "kind": "campus", "name": "University", "place": "university", "inside": [ "campus-cafe", "library" ] },
+    { "id": "flats", "col": 2, "row": 2, "kind": "flats", "name": "Student flats" }
+  ],
+  "spots": [
+    { "place": "home", "block": "home", "x": 8, "y": 0, "h": 9, "r": 26, "peg": [8, 0, 0.1], "turn": 0.42 },
+    { "place": "shannon-world", "block": "park", "x": -49, "y": -6, "h": 2, "r": 15, "peg": [-43.5, -6, 0.1], "turn": 0, "tilt": 0.4, "far": [4, 12, 2] },
+    { "place": "shopping-mall", "block": "mall", "x": 4, "y": -3.5, "h": 9, "r": 26, "peg": [-1, -6.6, 0.1], "turn": 0.3 },
+    { "place": "food-court", "block": "mall", "x": -34, "y": 12.5, "h": 9, "r": 14, "peg": [-35.5, 9, 0.1], "turn": -1.05 },
+    { "place": "university", "block": "university", "x": -7, "y": -1, "h": 6, "r": 24, "peg": [-7, -6, 0.1], "turn": 0.3 },
+    { "place": "library", "block": "university", "x": 25, "y": 8, "h": 15, "r": 15, "peg": [22, 5.5, 0.1], "turn": 0.25, "tilt": 0.42 },
+    { "place": "campus-cafe", "block": "university", "x": 22, "y": -16.5, "h": 6, "r": 11, "peg": [18.5, -13, 0.1], "turn": -1.1, "tilt": 0.42 },
+    { "place": "john-lucia-home", "block": "terraces", "x": -23.75, "y": -28, "h": 5, "r": 11.5, "peg": [-23.4, -30.3, 0.05], "turn": 0.32, "tilt": 0.46 },
+    { "place": "john-lucia-lounge", "block": "terraces", "x": -26.6, "y": -26, "h": 5, "r": 9.5, "peg": [-26.4, -26.4, 0.2], "turn": -0.15, "tilt": 0.44 }
+  ]
+}

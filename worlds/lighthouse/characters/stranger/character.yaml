@@ -1,0 +1,9 @@
+id: stranger
+name: Alex
+pronouns: they/them
+role: user
+controlled_by: player-lighthouse
+summary: A visitor who arrived on the evening bus the day after the keeper died.
+home: the-anchor
+location: anchor-bar
+own_time: 'off'

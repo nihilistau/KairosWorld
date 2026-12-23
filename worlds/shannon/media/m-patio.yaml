@@ -1,0 +1,7 @@
+id: m-patio
+name: Patio (backdrop)
+file: m-patio.jpg
+description: Painterly rainy-night backdrop of the patio.
+links:
+- patio
+show: backdrop

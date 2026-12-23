@@ -1,0 +1,8 @@
+id: m-john-scene-lounge-room
+name: John - Lounge Room
+file: m-john-scene-lounge-room.jpg
+description: John at the lounge room.
+links:
+- john
+- lounge-room
+show: popup

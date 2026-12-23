@@ -1,0 +1,7 @@
+id: m-master-bedroom
+name: Master Bedroom (backdrop)
+file: m-master-bedroom.jpg
+description: Painterly rainy-night backdrop of the master bedroom.
+links:
+- master-bedroom
+show: backdrop

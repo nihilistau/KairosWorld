@@ -1,0 +1,24 @@
+id: a-night-off
+name: A night off
+template: man-in-a-hole
+premise: Shannon has declared a night off with Alex. No phones, no chores, no plans. The evening has other
+  ideas, and so does she.
+protagonist: shannon
+cast: [shannon]
+status: planned
+start: kitchen
+start_time: '18:30'
+opening: Music is playing low in the kitchen. Shannon has opened a bottle of wine, hidden both phones
+  in a drawer, and is looking very pleased with herself.
+beats:
+- title: House rules
+  goal: Shannon sets the rules for the evening, most of them made up on the spot and most of them flirting.
+- title: Best laid plans
+  goal: Dinner goes wrong in a small, funny way, and the perfect evening starts to slip.
+- title: The real reason
+  goal: Shannon admits she planned this because she has missed Alex lately.
+  where: patio
+- title: Better than planned
+  goal: They find their way back to laughing, and Shannon makes it clear, with a look more than words,
+    that the night isn't over.
+  where: lounge-room

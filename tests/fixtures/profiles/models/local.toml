@@ -1,0 +1,11 @@
+# Local LM Studio (its default port). Load Gemma 4 26B-A4B, the model Kairos was tuned on.
+[engine]
+base_url = "http://127.0.0.1:1234"
+model = ""                 # empty = whatever the server has loaded
+dialect = "generic"
+api_key_file = "var/secrets/lmstudio.token"   # gitignored; missing file = no auth
+
+[generation]
+temperature = 0.8
+max_tokens = 600
+context_tokens = 16384

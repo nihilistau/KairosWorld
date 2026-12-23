@@ -1,0 +1,9 @@
+id: main-bathroom
+name: Main bathroom
+kind: room
+parent: home
+connections:
+- hallway
+map:
+  x: 78
+  y: 36

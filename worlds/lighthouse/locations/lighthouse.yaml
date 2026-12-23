@@ -1,0 +1,12 @@
+id: lighthouse
+name: The lighthouse
+kind: building
+parent: wrenhaven
+description: White tower, black door. The police tape is gone but nobody has taken down the flowers.
+connections:
+- cliff-path
+- keepers-room
+- lamp-room
+map:
+  x: 85.0
+  y: 18.0

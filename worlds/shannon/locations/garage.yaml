@@ -1,0 +1,9 @@
+id: garage
+name: Lockup garage
+kind: room
+parent: home
+connections:
+- hallway
+map:
+  x: 8
+  y: 42

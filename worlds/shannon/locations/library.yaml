@@ -1,0 +1,9 @@
+id: library
+name: University library
+kind: room
+parent: university
+connections:
+- university
+map:
+  x: 70
+  y: 55

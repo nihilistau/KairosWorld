@@ -1,0 +1,8 @@
+id: m-john-outfit-evening
+name: 'John portrait: evening'
+file: m-john-outfit-evening.jpg
+description: John portrait, outfit evening (3:4 original).
+links:
+- john
+outfit: evening
+show: portrait

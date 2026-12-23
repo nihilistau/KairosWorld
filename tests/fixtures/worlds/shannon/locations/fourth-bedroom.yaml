@@ -1,0 +1,10 @@
+id: fourth-bedroom
+name: Fourth bedroom
+kind: room
+parent: home
+connections:
+- hallway
+notes: Use not decided yet.
+map:
+  x: 78
+  y: 16

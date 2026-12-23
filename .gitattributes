@@ -1,0 +1,8 @@
+# Windows needs its own line endings in batch files; a shell script must not have them.
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.sh text eol=lf
+*.ico binary
+# Left out of the release zip.
+CLAUDE.md export-ignore
+.github export-ignore

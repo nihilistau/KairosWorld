@@ -1,0 +1,12 @@
+<!doctype html><body style="margin:0;background:#223"><script type="module">
+import * as THREE from 'three'
+import { makeThing } from '/src/play/things.js'
+const W=1400,H=700,r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(W,H);document.body.append(r.domElement)
+const s=new THREE.Scene();s.background=new THREE.Color(0x1d1b24);s.add(new THREE.HemisphereLight(0xffffff,0x555566,1.6))
+const c=new THREE.PerspectiveCamera(40,2,.05,50);c.position.set(0,1.45,2.3);c.lookAt(0,1.05,0)
+const table=new THREE.Mesh(new THREE.BoxGeometry(3.4,.05,.6),new THREE.MeshStandardMaterial({color:0x4a434d}));table.position.y=.875;s.add(table)
+const S=[['tap',[-1.4,1.15,0]],['stove',[-.9,.905,0]],['bbq',[-.2,.92,0]],['coffee',[.4,1.05,0]],['bath',[.9,1.2,0]],['shower',[1.5,1.95,0]]]
+const T=S.map(([use,at],i)=>makeThing(s,{use,at},i));for(const t of T){t.on=true;t.set?.(true)}
+for(let i=0;i<120;i++)for(const t of T)t.tick?.(1/30,i/30)
+r.render(s,c);window.done=1
+</script>

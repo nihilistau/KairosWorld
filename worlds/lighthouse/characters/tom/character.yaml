@@ -1,0 +1,49 @@
+id: tom
+name: Old Tom
+aliases:
+- Tom
+pronouns: he/him
+age: 72
+summary: Fisherman, Elias's oldest friend, and the town's best source of gossip.
+traits:
+- talkative
+- superstitious
+- loyal
+- drinks too much
+home: harbour
+location: harbour
+schedule:
+- days:
+  - mon
+  - tue
+  - wed
+  - thu
+  - fri
+  - sat
+  start: 05:00
+  end: '11:00'
+  at: harbour
+  doing: mending nets
+- days:
+  - mon
+  - tue
+  - wed
+  - thu
+  - fri
+  - sat
+  - sun
+  start: '17:00'
+  end: '22:00'
+  at: anchor-bar
+  doing: holding court at the bar
+relationships:
+  mara:
+    label: his old friend's girl
+    warmth: 80
+    trust: 70
+    familiarity: 85
+  pike:
+    label: the law
+    warmth: 45
+    trust: 35
+    familiarity: 80

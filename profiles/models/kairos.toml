@@ -1,0 +1,22 @@
+# The Kairos engine (github.com/nihilistau/kairos-engine), when you run it yourself. Setup can
+# install one for you instead, and then writes its own profile (my-engine).
+#
+# Streaming replies use the engine's /v1/chat, which replaces the conversation it keeps warm. If
+# another app shares the engine, set stream = false to send every reply through /v1/oneshot
+# instead (no streaming, but the other conversation is left alone).
+[engine]
+base_url = "http://127.0.0.1:3000"
+dialect = "sp"
+stream = true
+timeout_s = 300
+
+[generation]
+temperature = 0.8
+max_tokens = 600
+context_tokens = 16384
+
+# To have kworld.bat start it for you, name the Kairos folder that owns it and its profile:
+# [launch]
+# dir = "C:/Kairos"
+# profile = "sp"
+# wait_s = 420

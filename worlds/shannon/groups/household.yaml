@@ -1,0 +1,7 @@
+id: household
+name: Shannon and Alex's household
+kind: household
+members:
+- shannon
+- player
+home: home

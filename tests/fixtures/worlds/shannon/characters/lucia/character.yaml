@@ -1,0 +1,42 @@
+id: lucia
+name: Lucia
+pronouns: she/her
+role: cast
+own_time: light
+summary: In her twenties. John's partner, and a friend of Shannon and Alex.
+home: john-lucia-home
+location: john-lucia-lounge
+aliases:
+- Luce
+relationships:
+  john:
+    label: partner
+    warmth: 90
+    trust: 85
+    familiarity: 90
+  shannon:
+    label: friend
+    warmth: 75
+    trust: 70
+    familiarity: 60
+  player:
+    label: friend
+    warmth: 70
+    trust: 65
+    familiarity: 60
+schedule:
+- days: [mon, tue, wed, thu]
+  start: '09:00'
+  end: '15:00'
+  at: university
+  doing: in lectures
+- days: [tue, thu]
+  start: '15:00'
+  end: '17:30'
+  at: library
+  doing: studying
+- days: [sat]
+  start: '10:00'
+  end: '13:00'
+  at: shopping-mall
+  doing: shopping with Shannon

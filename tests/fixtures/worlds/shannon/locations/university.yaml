@@ -1,0 +1,18 @@
+id: university
+name: University
+kind: area
+aliases:
+- uni
+parent: shannon-world
+description: The nearby university. Its people and events are made up when the story goes there.
+connections:
+- home
+- john-lucia-home
+- campus-cafe
+- library
+travel_minutes:
+  home: 20
+  john-lucia-home: 15
+map:
+  x: 48
+  y: 84

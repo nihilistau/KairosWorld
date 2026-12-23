@@ -1,0 +1,16 @@
+id: the-light
+name: The light
+premise: Elias Wren, the lighthouse keeper, was found dead at the foot of the lamp-room stairs. Since
+  that night the lamp has been flashing a pattern nobody can read.
+protagonist: mara
+beats:
+- title: Ordinary
+  goal: Show Mara's ordinary life and what they care about.
+- title: The fall
+  goal: 'Trouble hits Mara: something goes badly wrong.'
+- title: In the hole
+  goal: Mara struggles; the obvious ways out fail.
+- title: The turn
+  goal: 'Mara finds what they need: help, a clue, or courage.'
+- title: Out
+  goal: Mara climbs out and is better for it.

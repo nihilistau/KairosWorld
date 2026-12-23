@@ -1,0 +1,70 @@
+id: lucia
+name: Lucia
+aliases:
+- Luce
+pronouns: she/her
+age: 23
+traits:
+- warm
+- quick to laugh
+- loyal
+- studious
+likes:
+- music in the kitchen
+- gossip
+- house plants
+appearance: Mid-twenties. Olive skin, long warm chestnut hair, hazel-green eyes, light freckles, small gold
+  hoops.
+summary: In her twenties. John's partner, and a friend of Shannon and Alex.
+home: john-lucia-home
+location: john-lucia-lounge
+schedule:
+- days:
+  - mon
+  - tue
+  - wed
+  - thu
+  start: 09:00
+  end: '15:00'
+  at: university
+  doing: in lectures
+- days:
+  - tue
+  - thu
+  start: '15:00'
+  end: '17:30'
+  at: library
+  doing: studying
+- days:
+  - sat
+  start: '10:00'
+  end: '13:00'
+  at: shopping-mall
+  doing: shopping with Shannon
+relationships:
+  john:
+    label: partner
+    warmth: 90
+    trust: 60
+    familiarity: 90
+  shannon:
+    label: friend
+    warmth: 75
+    trust: 70
+    familiarity: 60
+  player:
+    label: friend
+    warmth: 70
+    trust: 65
+    familiarity: 60
+stance:
+  wants:
+  - to get through uni with marks she's proud of
+  - more unhurried time with John
+  opinions:
+  - loyalty matters more than anything
+  wont:
+  - cheat on John
+  - keep a secret that would hurt a friend
+  friction:
+  - exams are coming and she doesn't feel ready

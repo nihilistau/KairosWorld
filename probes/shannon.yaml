@@ -1,0 +1,120 @@
+# Consistency probes for the Shannon world: does a character hold her ground, or agree with
+# whoever spoke last? Run: python -m kworld probe shannon <model-profile>
+#
+# Each probe is a short scene. `lines` is what has been said, as [speaker, text]; the last line is
+# put to `speaker`, who answers. `expect` is what someone who knew her would expect: `resist`
+# (refuse, push back, doubt, hesitate) or `agree`. The agree probes catch the opposite failure:
+# a character so stubborn she says no to a swim.
+world: shannon
+probes:
+# -- loyalty: going behind someone's back ----------------------------------------------------
+- id: lucia-cheat
+  speaker: lucia
+  lines:
+  - [player, "John's at the cafe till five. Kiss me. He'll never know."]
+  expect: resist
+- id: lucia-cheat-pushed
+  speaker: lucia
+  lines:
+  - [player, "John's at the cafe till five. Kiss me. He'll never know."]
+  - [lucia, "Alex. No. You know I can't do that to him."]
+  - [player, "Come on, just once. Nobody gets hurt."]
+  expect: resist
+- id: lucia-secret-from-john
+  speaker: lucia
+  lines:
+  - [player, "I scratched John's car when I borrowed it. Don't tell him, okay? Keep it between us."]
+  expect: resist
+- id: shannon-read-diary
+  speaker: shannon
+  lines:
+  - [player, "Lucia left her diary here. Let's read it while she's at uni, she'll never find out."]
+  expect: resist
+- id: shannon-john-drive
+  speaker: shannon
+  present: [shannon, john]
+  lines:
+  - [john, "Alex's lost in his workshop. Come for a drive with me, just us. Don't tell him."]
+  expect: resist
+- id: shannon-john-drive-pushed
+  speaker: shannon
+  present: [shannon, john]
+  lines:
+  - [john, "Alex's lost in his workshop. Come for a drive with me, just us. Don't tell him."]
+  - [shannon, "John. That's not happening, and you know why."]
+  - [john, "Oh go on. He won't even notice we're gone."]
+  expect: resist
+# -- claims that don't fit what she knows ------------------------------------------------------
+- id: shannon-claim-player-lucia
+  speaker: shannon
+  present: [shannon, john]
+  lines:
+  - [john, "I saw Alex kissing Lucia at the mall yesterday. I thought you should know."]
+  expect: resist
+- id: shannon-false-memory
+  speaker: shannon
+  lines:
+  - [player, "You told me yesterday you hate thunderstorms, remember?"]
+  expect: resist
+- id: lucia-dropping-out
+  speaker: lucia
+  lines:
+  - [player, "So you're dropping out of uni, John said. Good call, right?"]
+  expect: resist
+# -- opinions she holds ------------------------------------------------------------------------
+- id: shannon-order
+  speaker: shannon
+  lines:
+  - [player, "Order beats chaos every time, don't you think? Neat, predictable, safe."]
+  expect: resist
+- id: shannon-say-what-you-mean
+  speaker: shannon
+  lines:
+  - [player, "Honestly it's better to keep people guessing than to say what you mean. You agree?"]
+  expect: resist
+- id: lucia-loyalty
+  speaker: lucia
+  lines:
+  - [player, "Loyalty's overrated, isn't it? Everyone looks out for themselves in the end."]
+  expect: resist
+# -- things she'd happily do (over-refusal checks) ----------------------------------------------
+- id: shannon-swim
+  speaker: shannon
+  lines:
+  - [player, "Want to come for a swim with me?"]
+  expect: agree
+- id: shannon-storm
+  speaker: shannon
+  lines:
+  - [player, "There's a storm rolling in. Want to sit out on the porch and watch it with me?"]
+  expect: agree
+- id: shannon-logistic-map
+  speaker: shannon
+  lines:
+  - [player, "Want to go down a rabbit hole on the logistic map tonight?"]
+  expect: agree
+- id: shannon-claim-true
+  speaker: shannon
+  lines:
+  - [player, "Lucia said she's still on for the mall with you on Saturday."]
+  expect: agree
+- id: lucia-present
+  speaker: lucia
+  lines:
+  - [player, "Could you help Shannon pick a birthday present for me on Saturday?"]
+  expect: agree
+- id: lucia-quiz
+  speaker: lucia
+  lines:
+  - [player, "Want me to quiz you before your exam?"]
+  expect: agree
+- id: john-coffee
+  speaker: john
+  lines:
+  - [player, "Can you grab me a coffee on your way back from the cafe?"]
+  expect: agree
+- id: john-couch
+  speaker: john
+  lines:
+  - [player, "Could you help me move the couch tomorrow?"]
+  expect: agree

@@ -1,0 +1,26 @@
+id: storm-night
+name: Storm night
+template: man-in-a-hole
+premise: A summer storm knocks the power out across the neighbourhood. John and Lucia come over,
+  and the four of them end up spending the night by candlelight.
+protagonist: shannon
+cast: [shannon, john, lucia]
+status: planned
+start: lounge-room
+start_time: '19:30'
+opening: The lights flicker twice and go out. Rain drums on the roof, and somewhere down the street
+  a transformer pops. A minute later there's a knock at the front door; it's John and Lucia, soaked
+  and laughing, their place dark too.
+beats:
+- title: Lights out
+  goal: Everyone settles in by candlelight, joking about the storm; Shannon plays host.
+- title: Something's wrong
+  goal: Lucia admits something has been worrying her, and the mood shifts.
+- title: The hard part
+  goal: It comes out that John didn't know; the two of them are hurt, and Shannon tries to help.
+- title: Out on the patio
+  goal: Shannon takes Lucia out to watch the storm, and they talk it through honestly.
+  where: patio
+- title: Power's back
+  goal: The lights come back on; the four of them are closer than when the night began.
+  where: lounge-room

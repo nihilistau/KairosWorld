@@ -1,0 +1,22 @@
+<!doctype html><body style="margin:0;background:#111"><canvas id=c></canvas><script type="module">
+// Every furnished stand-in room, from the door or from above: ?kinds=kitchen,pool&top=1&on=1
+import * as THREE from 'three'
+import { plainPlace } from '/src/play/place.js'
+import { ROOMS } from '/src/play/furnish.js'
+const q=new URLSearchParams(location.search),top=q.get('top'),on=q.get('on')
+const kinds=(q.get('kinds')||Object.keys(ROOMS).join()).split(','),cols=+q.get('cols')||4,w=+q.get('w')||400,h=w*9/16
+const r=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true});r.toneMapping=THREE.ACESFilmicToneMapping;r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFShadowMap
+r.setSize(w*cols,h*Math.ceil(kinds.length/cols));r.setScissorTest(true);r.autoClear=false
+const NAMES={bbq:'Barbecue area',spa:'Massage room',cafe:'Cafe',library:'Library',shop:'Shop',lounge:'Lounge',hall:'Hall',garden:'Garden',street:'Square'},OUT=['bbq','pool','patio','garden','street']
+window.report=kinds.map((k,i)=>{
+  const p=plainPlace({id:k,name:NAMES[k]||k,kind:OUT.includes(k)?'outdoor':'room',exits:['a','b','c'].map(to=>({to,label:to,travel:0}))})
+  const s=new THREE.Scene();s.background=new THREE.Color(0x101522);s.add(p.root)
+  if(on)for(const t of p.things){t.on=!!t.toggle;t.set?.(true)}
+  for(let n=0;n<90;n++)for(const t of p.things)t.tick?.(1/30,n/30)
+  const c=new THREE.PerspectiveCamera(top?50:68,w/h,.05,200),[x,z]=p.spawn.at
+  if(top){for(const o of p.root.children)if(o.position.y>2.55&&o.isMesh)o.visible=false;c.position.set(0,p.bounds.maxZ*1.7+3,p.bounds.maxZ*1.1);c.lookAt(0,0,-.3)}else{c.position.set(x,1.6,z+.5);c.lookAt(x,1.15,z-3)}
+  const X=(i%cols)*w,Y=(Math.ceil(kinds.length/cols)-1-Math.floor(i/cols))*h;r.setViewport(X,Y,w,h);r.setScissor(X,Y,w,h);r.clear();r.render(s,c)
+  return{k,cutOff:p.cutOff,lost:p.spots.filter(v=>!v.from).length,far:p.spots.filter(v=>v.from&&Math.hypot(v.from[0]-v.x,v.from[1]-v.z)>(v.kind=='stand'?.35:1.4)).map(v=>[v.kind,v.x,v.z,...v.from.map(n=>+n.toFixed(2))]),calls:r.info.render.calls}
+})
+window.done=1
+</script>

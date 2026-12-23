@@ -1,0 +1,12 @@
+id: patio
+name: Patio
+kind: outdoor
+parent: home
+connections:
+- lounge-room
+- kitchen
+- backyard
+- bbq-area
+map:
+  x: 40
+  y: 80

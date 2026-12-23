@@ -1,0 +1,10 @@
+id: fourth-bedroom
+name: Fourth bedroom
+kind: room
+parent: home
+connections:
+- hallway
+description: Half empty and waiting for an idea. A study, a studio, a gym; it's yours to decide.
+map:
+  x: 78
+  y: 16

@@ -1,0 +1,6 @@
+{
+  "skins": [
+    { "id": "kairos", "name": "Kairos (night)", "file": "kairos.css" },
+    { "id": "atlas", "name": "Atlas (world map)", "file": "atlas.css" }
+  ]
+}

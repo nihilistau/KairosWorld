@@ -1,0 +1,12 @@
+# Local llama.cpp llama-server, the same model Kairos and Shannon use.
+[engine]
+base_url = "http://127.0.0.1:8080"
+model = ""
+dialect = "llamacpp"       # also sends top_k and repeat_penalty
+top_k = 40
+repeat_penalty = 1.08
+
+[generation]
+temperature = 0.8
+max_tokens = 600
+context_tokens = 16384

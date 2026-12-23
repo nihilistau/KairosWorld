@@ -1,0 +1,61 @@
+{
+ "_about": "The lessons. Data, not code: edit the words freely. Ids are what progress is stored against. `open` is the app Show me opens; `spot` is what to point at (a CSS selector; left out if it isn't on screen); `done_when` is what finishes the step by itself: 'open:<app>', 'saved:<kind>', 'said', or 'did:<thing>' from the 3D world. A step with none is finished with Next. `starts` is what offers the lesson: 'first' (a new world), 'open:<app>', or '3d'.",
+ "lessons": [
+  {"id": "start", "title": "Finding your way around", "about": "Say hello, move about and see who is where.", "starts": "first", "style": "original",
+   "steps": [
+    {"id": "hello", "title": "Say hello", "body": "Type something and press Enter. Whoever is in the room hears it, and they remember it later. If the first reply is slow, the model is still warming up.", "open": "chat", "spot": ".say textarea", "done_when": "said"},
+    {"id": "map", "title": "Go somewhere", "body": "The Map shows every place and who is there now. Click a place to go, and bring someone along if you like.", "open": "map", "spot": "[data-app=map]", "done_when": "open:map"},
+    {"id": "people", "title": "Make them your own", "body": "Everyone here can be changed: how they talk, what they like, what they won't do. Open Characters whenever you feel like it.", "open": "characters", "spot": "[data-app=characters]", "done_when": "open:characters"},
+    {"id": "help", "title": "Everything else", "body": "Setup and help has these lessons again, and the check on your engine. Nothing you change is lost: Worlds has an undo.", "open": "setup", "spot": "[data-app=setup]", "done_when": "open:setup"}
+   ]},
+  {"id": "walk", "title": "Walking the 3D world", "about": "Look, walk, open doors and talk.", "starts": "3d", "style": "2.0",
+   "steps": [
+    {"id": "look", "title": "Look around", "body": "Drag with the mouse. Or press L to look with the mouse like a game, and Esc to get the pointer back.", "done_when": "did:look"},
+    {"id": "walk", "title": "Walk", "body": "Use W, A, S and D, or click the floor. Hold Shift to go faster.", "done_when": "did:walk"},
+    {"id": "door", "title": "Go through a door", "body": "Click a door or its label and you walk through. Things you can use or sit on work the same way, or face them and press E.", "done_when": "did:door"},
+    {"id": "talk", "title": "Talk to someone", "body": "Press Enter, type, and press Enter again.", "done_when": "did:talk"},
+    {"id": "menu", "title": "Your phone", "body": "Press P for the phone. The editors, memories and stories are all on it, and so are these lessons, under Setup.", "done_when": "did:menu"},
+    {"id": "camera", "title": "Step outside yourself", "body": "Press F for the free camera, then W A S D and Q and E to fly. F again to come back. M is the map and H hides everything.", "done_when": "did:free-camera"}
+   ]},
+  {"id": "personalities", "title": "Personalities", "about": "Shape how someone thinks, talks and where they draw the line.", "starts": "open:characters",
+   "steps": [
+    {"id": "traits", "title": "Quick changes", "body": "Pick someone on the left. Traits, likes and dislikes are short words, and they show in the very next reply.", "open": "characters", "spot": ".ed-form"},
+    {"id": "persona", "title": "Who they really are", "body": "Persona is the long version, in plain writing. Show how they talk with a line or two they would say. That works better than describing it.", "open": "characters", "spot": "textarea.persona"},
+    {"id": "limits", "title": "Where they draw the line", "body": "How far someone goes, with flirting, temper or secrets, is whatever their persona says under Limits. Rewrite it to suit you.", "open": "characters", "spot": "textarea.persona"},
+    {"id": "save", "title": "Try it", "body": "Change one thing, press Save, then talk to them. You can undo it in Worlds.", "open": "characters", "done_when": "saved:character"}
+   ]},
+  {"id": "events", "title": "Events", "about": "Plan a dinner, a party or a surprise.", "starts": "open:events",
+   "steps": [
+    {"id": "new", "title": "Plan something", "body": "Press New event and give it a name, such as Dinner on the patio.", "open": "events", "spot": ".ed-tools"},
+    {"id": "when", "title": "When, where and who", "body": "Pick a time, a place and the people. While it is on, they know about it and talk about it.", "open": "events", "spot": ".ed-form"},
+    {"id": "what", "title": "What happens", "body": "Write a line or two about the situation, not a script. They decide what to say. Then press Save.", "open": "events", "done_when": "saved:event"},
+    {"id": "skip", "title": "Don't want to wait?", "body": "The clock at the top of the Map can skip ahead to any time of day.", "open": "map", "done_when": "open:map"}
+   ]},
+  {"id": "places", "title": "Places and objects", "about": "Add a room, a cafe or a thing on the table.", "starts": "open:locations",
+   "steps": [
+    {"id": "describe", "title": "Describe it", "body": "The description is what everyone sees when they are there. Two sentences are plenty.", "open": "locations", "spot": ".ed-form"},
+    {"id": "connect", "title": "Join it up", "body": "Leads to says which places you can walk to from here. Tick the other place's side too, or it is one way.", "open": "locations", "spot": ".ed-form"},
+    {"id": "objects", "title": "Put things in it", "body": "Objects are things in a place or in someone's hands. People notice them.", "open": "objects", "done_when": "open:objects"}
+   ]},
+  {"id": "pictures", "title": "Pictures and videos", "about": "Give people and places faces and scenery.", "starts": "open:media",
+   "steps": [
+    {"id": "add", "title": "Add one", "body": "Add a picture or video and link it to a person or a place. It then shows in their panel.", "open": "media", "spot": ".uploader"},
+    {"id": "words", "title": "Bring it up by talking", "body": "Give it keywords and it shows when someone says one of them in that place, with that person there.", "open": "media"}
+   ]},
+  {"id": "stories", "title": "Stories", "about": "Play a story with a beginning, a middle and an end.", "starts": "open:story",
+   "steps": [
+    {"id": "arc", "title": "What an arc is", "body": "An arc is a story in steps, called beats. Each beat says what should happen, and the people work out how.", "open": "story"},
+    {"id": "play", "title": "Play one", "body": "Press Play on an arc and it runs by itself. Pause it to join in, or say something at any time.", "open": "story"}
+   ]},
+  {"id": "memory", "title": "Memory", "about": "See what they remember, and fix it.", "starts": "open:memory",
+   "steps": [
+    {"id": "look", "title": "What they remember", "body": "Everyone has their own memories, so two people can remember the same evening differently.", "open": "memory", "spot": ".mem-list"},
+    {"id": "fix", "title": "Put one right", "body": "You can edit a memory or have it forgotten. The old version is kept, so nothing is truly lost.", "open": "memory"}
+   ]},
+  {"id": "sharing", "title": "Backups and sharing", "about": "Keep a copy, move it, or start again.", "starts": "open:worlds",
+   "steps": [
+    {"id": "export", "title": "Keep a copy", "body": "Export saves a whole world as one file, memories included. Import brings it back, here or on another computer.", "open": "worlds", "spot": ".world-row"},
+    {"id": "undo", "title": "Changed your mind?", "body": "Undo the last change steps back through your edits, one at a time.", "open": "worlds"}
+   ]}
+ ]
+}

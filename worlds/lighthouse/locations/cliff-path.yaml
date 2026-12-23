@@ -1,0 +1,13 @@
+id: cliff-path
+name: The cliff path
+kind: outdoor
+parent: wrenhaven
+description: A narrow path up to the lighthouse, wind off the sea the whole way.
+connections:
+- harbour
+- lighthouse
+travel_minutes:
+  lighthouse: 8
+map:
+  x: 68.0
+  y: 38.0

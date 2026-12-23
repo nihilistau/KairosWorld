@@ -1,0 +1,15 @@
+id: harbour
+name: The harbour
+kind: outdoor
+parent: wrenhaven
+description: Boats, nets, gulls and the smell of diesel. You can see the lighthouse from here.
+connections:
+- the-anchor
+- cliff-path
+- mara-cottage
+travel_minutes:
+  cliff-path: 5
+  mara-cottage: 4
+map:
+  x: 45.0
+  y: 60.0

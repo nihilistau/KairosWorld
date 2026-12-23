@@ -1,0 +1,9 @@
+id: john-lucia-lounge
+name: John and Lucia's lounge
+kind: room
+parent: john-lucia-home
+connections:
+- john-lucia-home
+map:
+  x: 50
+  y: 55

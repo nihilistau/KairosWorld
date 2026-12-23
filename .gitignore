@@ -1,0 +1,25 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+var/
+# What setup makes for the person using this copy: their worlds, profiles, engine and models.
+/data/
+.venv/
+worlds/*/index.sqlite
+worlds/*/index.sqlite-*
+profiles/models/*.token
+ui/node_modules
+# A world's live data stays on the PC: chats, runtime state, edit log, pictures, memories.
+worlds/*/state.json
+worlds/*/story/
+worlds/*/log/
+worlds/*/characters/*/portraits/
+worlds/*/characters/*/memory/
+ui/dist/
+/dist/
+worlds/*/characters/*/persona.local.md
+worlds/*/characters/*/persona.draft.md
+worlds/*/media/
+# The pictures that ship with a starting world are added on purpose with `git add -f`. Everything
+# else in media/ and portraits/ stays ignored, so a person's own pictures can't be committed.

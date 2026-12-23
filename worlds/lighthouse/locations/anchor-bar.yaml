@@ -1,0 +1,9 @@
+id: anchor-bar
+name: The Anchor's bar
+parent: the-anchor
+description: Low beams, a fire, a dartboard nobody uses. Everyone hears everything here.
+connections:
+- the-anchor
+map:
+  x: 50.0
+  y: 50.0

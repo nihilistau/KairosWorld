@@ -1,0 +1,9 @@
+id: guest-room
+name: Guest room
+kind: room
+parent: home
+connections:
+- hallway
+map:
+  x: 38
+  y: 14

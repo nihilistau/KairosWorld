@@ -1,0 +1,49 @@
+id: pike
+name: Constable Ada Pike
+aliases:
+- Pike
+- Ada
+pronouns: she/her
+age: 51
+summary: The town's one police officer. Tired, careful, and under pressure to call it an accident.
+traits:
+- careful
+- tired
+- decent
+- evasive when cornered
+home: the-anchor
+location: harbour
+schedule:
+- days:
+  - mon
+  - tue
+  - wed
+  - thu
+  - fri
+  - sat
+  start: 09:00
+  end: '12:00'
+  at: harbour
+  doing: asking questions along the boats
+- days:
+  - mon
+  - tue
+  - wed
+  - thu
+  - fri
+  - sat
+  - sun
+  start: '18:00'
+  end: '20:00'
+  at: anchor-bar
+  doing: a quiet drink by the fire
+relationships:
+  mara:
+    label: the dead man's daughter
+    warmth: 55
+    trust: 40
+    familiarity: 60
+  tom:
+    label: a local
+    trust: 45
+    familiarity: 80

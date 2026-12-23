@@ -1,0 +1,67 @@
+/* Kairos: the Kairos room's own colours and type, taken from its kit/tokens.css.
+   Surfaces darkest first #070a0f .. #172131, cyan accent #46d9e6, his words warm amber
+   #e8b64c in Inter, her words in Source Serif 4, hairlines in a pale blue at low alpha. */
+:root {
+  color-scheme: dark;
+  --bg: #070a0f;
+  --bg-image: none;
+  --surface: rgba(12, 17, 25, .92);          /* the bars: Kairos --bar-bg */
+  --surface-2: #111824;                      /* windows: Kairos --surface-2 */
+  --surface-3: #172131;
+  --text-1: #e3ebf4;
+  --text-2: #9aabbd;
+  --text-3: #7a8ca6;
+  --accent: #46d9e6;
+  --on-accent: #04262b;
+  --line: rgba(160, 190, 220, .10);
+  --line-strong: rgba(160, 190, 220, .18);
+  --radius: 12px;
+  --blur: 8px;
+  --font: 'Inter Variable', 'Segoe UI Variable', system-ui, sans-serif;
+  --font-display: 'Inter Variable', 'Segoe UI Variable', system-ui, sans-serif;
+  --font-voice: 'Source Serif 4 Variable', Georgia, 'Iowan Old Style', serif;
+  --font-mono: 'JetBrains Mono Variable', 'Cascadia Mono', Consolas, monospace;
+  --voice-size: 15px;
+  --voice-lh: 1.65;
+  --you-bubble: rgba(232, 182, 76, .08);
+  --you-text: #e8b64c;
+  --them-bubble: #172131;
+  --them-text: #e3ebf4;
+  --mood-glow: .10;
+  --map-bg: radial-gradient(800px 500px at 50% 40%, rgba(70, 217, 230, .06), transparent 70%), #0c1119;
+  --map-road: rgba(160, 190, 220, .22);
+}
+body { font-size: 13px; line-height: 1.5; font-feature-settings: 'cv11', 'ss01'; -webkit-font-smoothing: antialiased; }
+code, kbd, samp, pre { font-family: var(--font-mono); }
+
+/* Windows: Kairos's solid surface-2 with a bar in surface-3, and her hue on the edge. */
+.win { background: #111824; border-color: rgba(160, 190, 220, .10);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .04); }
+.win-title, .panel-title { background: #172131; color: #e3ebf4; font-weight: 500; font-size: 13px; border-radius: 12px 12px 0 0; }
+.panel-chat, .app-win { border-color: hsl(var(--mood-h) 60% 62% / .45); }
+
+/* The top bar and dock are Kairos's bars. */
+.topbar, .dock { background: rgba(12, 17, 25, .92); box-shadow: 0 0 24px rgba(0, 0, 0, .45); }
+.tb-world { font-weight: 600; font-size: 15px; }
+.tb-light.on::before { background: #4ad98a; box-shadow: 0 0 6px #4ad98a; }
+.tb-light.off::before { background: #e2685b; }
+.tb-light.wait::before { background: #f59e0b; }
+.dock-app.live { background: #172131; border-color: rgba(160, 190, 220, .12); }
+.dock-app .label { color: #9aabbd; }
+
+/* Chat: who is speaking reads before a word does. His lines warm, theirs in the serif. */
+.line .who { color: hsl(var(--mood-h) 70% 72%); font-size: 11px; letter-spacing: .02em; }
+.line.you .bubble { border: 1px solid rgba(232, 182, 76, .18); font-size: 13px; line-height: 1.55; }
+.line.them .bubble { border: 1px solid rgba(160, 190, 220, .10); }
+.line.world { color: #7a8ca6; }
+.say textarea { background: #0c1119; border-color: rgba(160, 190, 220, .18); border-radius: 10px; }
+.say textarea:focus { outline: none; border-color: rgba(70, 217, 230, .5); }
+.say button { font-weight: 600; }
+.err { background: rgba(226, 104, 91, .12); border-color: rgba(226, 104, 91, .45); }
+
+/* Small controls everywhere use Kairos's surface-3 with the stronger hairline. */
+.tb-right select, .alone button, .map-side button, .clockbar button, .crumbs button,
+.mem-tools button, .mem-edit button, .mem-actions button, .mem-history button {
+  background: #172131; border-color: rgba(160, 190, 220, .18); }
+.dot.you { background: #e8b64c; color: #04262b; }
+.chip { border-color: rgba(160, 190, 220, .18); }

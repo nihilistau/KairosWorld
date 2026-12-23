@@ -1,0 +1,13 @@
+id: the-anchor
+name: The Anchor
+kind: building
+parent: wrenhaven
+description: The town's only pub.
+connections:
+- harbour
+- anchor-bar
+travel_minutes:
+  harbour: 2
+map:
+  x: 25.0
+  y: 45.0

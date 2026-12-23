@@ -1,0 +1,11 @@
+id: pool-night
+name: Pool night
+where: pool
+who:
+- shannon
+- player
+- john
+- lucia
+status: planned
+description: Drinks and a late swim at Shannon and Alex's place. An example event; give it a date in the
+  Events editor, or make your own.

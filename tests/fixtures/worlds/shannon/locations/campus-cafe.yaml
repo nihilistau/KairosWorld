@@ -1,0 +1,9 @@
+id: campus-cafe
+name: Campus cafe
+kind: room
+parent: university
+connections:
+- university
+map:
+  x: 30
+  y: 55

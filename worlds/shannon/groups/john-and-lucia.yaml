@@ -1,0 +1,7 @@
+id: john-and-lucia
+name: John and Lucia
+kind: couple
+members:
+- john
+- lucia
+home: john-lucia-home

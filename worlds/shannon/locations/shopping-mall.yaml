@@ -1,0 +1,16 @@
+id: shopping-mall
+name: Shopping mall
+kind: building
+aliases:
+- the mall
+parent: shannon-world
+connections:
+- home
+- john-lucia-home
+- food-court
+travel_minutes:
+  home: 15
+  john-lucia-home: 10
+map:
+  x: 48
+  y: 20

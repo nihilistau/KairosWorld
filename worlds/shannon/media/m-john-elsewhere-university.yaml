@@ -1,0 +1,8 @@
+id: m-john-elsewhere-university
+name: John - University
+file: m-john-elsewhere-university.jpg
+description: John at the university.
+links:
+- john
+- university
+show: popup

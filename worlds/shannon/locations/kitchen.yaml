@@ -1,0 +1,11 @@
+id: kitchen
+name: Kitchen
+kind: room
+parent: home
+connections:
+- hallway
+- lounge-room
+- patio
+map:
+  x: 52
+  y: 60

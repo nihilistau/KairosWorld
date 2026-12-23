@@ -1,0 +1,14 @@
+id: master-bedroom
+name: Master bedroom
+kind: room
+aliases:
+- our room
+- the bedroom
+parent: home
+description: Shannon and Alex's room, the heart of the house and where most time together is spent.
+connections:
+- hallway
+- ensuite
+map:
+  x: 18
+  y: 18

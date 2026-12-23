@@ -1,0 +1,14 @@
+id: lounge-room
+name: Lounge room
+kind: room
+aliases:
+- lounge
+- living room
+parent: home
+connections:
+- hallway
+- kitchen
+- patio
+map:
+  x: 26
+  y: 62
