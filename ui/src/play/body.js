@@ -198,7 +198,7 @@ export class Body {
       const handRest = this.rest.get(l.hand)
       const across = V().crossVectors(l.palm, this.palmNormal(s)).normalize()
       void handRest
-      for (const f of this.fingers[s]) this.turn(f, Q().setFromAxisAngle(across, curl * 0.75))
+      for (const f of this.fingers[s]) this.turn(f, Q().setFromAxisAngle(across, 0.12 + curl * 0.95))
     }
   }
   // Out of the palm, at rest: down for a T or A pose with palms to the floor or the thighs.
@@ -217,7 +217,7 @@ export class Body {
     if (!l.thigh) return
     const from = this.now(l.thigh)
     const to = V().set(p[`f${s}x`] * k, p[`f${s}y`] * k + l.ankle + p.lift * k * 0, p[`f${s}z`] * k)
-    if (p.pitch || p.roll) { const o = this.pos(this.hips); to.sub(o).applyQuaternion(this.whole).add(o); to.y += p.lift * k }
+    if (p.pitch || p.roll) { const o = this.pos(this.hips); to.sub(o).applyQuaternion(this.whole).add(this.hipsAt) }
     const front = V().set(sx * p[`k${s}`], 0.05, 1).normalize().applyQuaternion(this.whole)
     const [mid, end] = this.solve(from, to, l.l1, l.l2, front)
     this.aim(l.thigh, this.pos(l.thigh), this.pos(l.shin), from, mid)
@@ -244,6 +244,9 @@ export class Body {
     const world = Q().setFromUnitVectors(have, want).multiply(parent)
     this.turn(b, parent.clone().invert().multiply(world))
   }
+
+  /** Clothes have a shape of their own for some postures ('sit', 'lie' ...). w is 0 to 1. */
+  fit(name, w) { for (const m of this.morphs) { const i = m.morphTargetDictionary[`fit-${name}`]; if (i !== undefined) m.morphTargetInfluences[i] = w } }
 
   face(p) {
     for (const m of this.morphs) {

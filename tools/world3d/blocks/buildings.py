@@ -80,6 +80,79 @@ def house(g, rnd, w=11, d=9, floors=2, roof='roof-tile', wall='render', porch=Tr
                 g.box('metal-dark', 0, -(d - 1.6) / 2 - .04, .1 + i * .37, 3.1, .1, .34)
 
 
+def home_house(g, rnd):
+    """The home from its painting: long and low, dark brick, a wide tiled hip roof, the lit bedroom behind big glass, and the
+    pool, deck and barbecue down its east side. Its front faces south; 0,0 is the middle of the house itself."""
+    w, d, H = 13.6, 25, 2.85
+    f = -d / 2
+    g.box('stone', 0, 0, 0, w + .1, d + .1, .3)
+    porch0, porch1 = -.6, 1.9                                     # the porch is a bay between the bedroom and the timber wall
+    g.box('brick-dark', 0, .9, .3, w, d - 1.8, H)
+    g.box('brick-dark', (-w / 2 + porch0) / 2, f + .9, .3, porch0 + w / 2, 1.8, H)
+    g.box('brick-dark', (w / 2 + porch1) / 2, f + .9, .3, w / 2 - porch1, 1.8, H)
+    g.box('brick-dark', porch1 - .35, f + .35, .3, .7, .7, H)
+    g.box('trim', 0, 0, .3 + H - .12, w + 1.5, d + 1.5, .2)
+    g.hip('roof-home', w, d, .3 + H + .08, 2.7)
+    # the bedroom window, floor to eaves, with the bed behind it
+    x0, x1 = -w / 2 + 1.3, porch0 - .5
+    m, ww = (x0 + x1) / 2, x1 - x0
+    g.box('frame', m, f - .02, .5, ww + .2, .14, 2.45)
+    g.pane('win-warm', m, .6, ww, 2.25, f - .1)
+    g.box('frame', m - ww * .05, f - .12, .6, .08, .05, 2.25)
+    g.box('timber', m + .1, f - .12, 1.0, 1.9, .03, .5)
+    g.box('cloth-a', m + .1, f - .14, .75, 1.9, .03, .42)
+    g.box('cloth-b', x1 - .22, f - .13, .62, .4, .03, 2.2)
+    g.box('cloth-b', x0 + .2, f - .13, .62, .34, .03, 2.2)
+    # porch: steps, timber door, its light
+    pc = (porch0 + porch1 - .7) / 2
+    with g.at(pc, f + 1.8):
+        door(g, 0, 0, .3, 1.05, 2.2, 'timber')
+    g.box('stone', pc, f + .55, 0, 1.9, 2.3, .28)
+    g.box('stone', pc, f - .75, 0, 2.3, .6, .15)
+    g.box('lamp', pc, f + .9, H - .02, .16, .16, .1, bottom=True)
+    # timber cladding with two tall windows
+    for i in range(6):
+        g.box('timber', 3.55, f - .04, .55 + i * .4, 1.5, .1, .36)
+    for x in (2.4, 4.9):
+        g.box('frame', x, f - .02, .5, .8, .12, 2.4)
+        g.pane('win-warm', x, .58, .66, 2.24, f - .1)
+    # the other sides
+    with g.at(turn=-90):
+        for x in (-8.5, -4.2, 0, 4, 8.4):
+            window(g, x, 1.35, 1.5, 1.2, w / 2, lit(rnd, .5))
+    with g.at(turn=180):
+        for x in (-4, 3.4):
+            window(g, x, 1.1, 1.7, 1.45, d / 2, lit(rnd, .5))
+    with g.at(turn=90):                                            # wide glass to the deck and the pool
+        for x, ww in ((-8.2, 2.6), (-2, 5), (4.6, 4.2), (9.6, 1.6)):
+            g.box('frame', x, -w / 2 - .02, .32, ww + .2, .14, 2.4)
+            g.pane('win-warm', x, .4, ww, 2.25, -w / 2 - .1)
+            for i in range(1, max(2, round(ww / 1.3))):
+                g.box('frame', x - ww / 2 + i * ww / max(2, round(ww / 1.3)), -w / 2 - .12, .4, .07, .05, 2.25)
+    # east side: pool, covered deck, barbecue, lawn
+    e = w / 2 + .3
+    g.box('paving', e + 4, -7.2, 0, 7.8, 10.6, .12)
+    g.box('trim-light', e + 4.1, -7.2, .1, 5.2, 8.4, .08)
+    g.slab('water', [(e + 1.8, -11.1), (e + 6.4, -11.1), (e + 6.4, -3.3), (e + 1.8, -3.3)], .2)
+    g.pane('win-cool', e + 4.1, .24, .5, .16, -11.15)
+    for i in range(3):
+        with g.at(e + .75, -9.8 + i * 1.7, .12, 90):
+            g.box('cloth-b', 0, 0, .22, .62, 1.5, .1)
+            g.box('timber', 0, 0, 0, .62, 1.6, .2)
+    g.box('timber', e + 3.2, 1.6, 0, 6.4, 6.6, .28)
+    for x, y in ((e + 6, -1.3), (e + 6, 4.5), (e + 6, 1.6)):
+        g.box('trim', x, y, .28, .16, .16, 2.5)
+    g.box('trim', e + 3.1, 1.6, 2.75, 6.8, 6.9, .16, bottom=True)
+    for i in range(7):                                             # lights on a string along the deck
+        g.box('lamp', e + 6.25, -1.4 + i, 2.42 - .22 * math.sin(math.pi * i / 6), .11, .11, .14, bottom=True)
+    g.box('cloth-a', e + 1.4, 3.6, .28, 2.2, .9, .42)
+    g.box('timber', e + 2.9, 1.2, .28, 1.9, 1.0, .45)
+    g.box('paving', e + 3.6, 8.2, 0, 6.4, 5.4, .1)
+    g.box('stone', e + 5.9, 8.2, .1, .9, 3.4, .9)
+    g.box('metal-dark', e + 5.85, 8.2, 1.0, .75, 1.3, .32)
+    cafe_table(g, e + 2.6, 8.2)
+
+
 def lace(g, x0, x1, y, z, depth=.42):
     """The iron lacework under a verandah roof: a rail with little scallops."""
     g.box('iron', (x0 + x1) / 2, y, z - .06, x1 - x0, .05, .06, bottom=True)

@@ -113,6 +113,9 @@ export const api = {
   consolidate: (world, user) => json(`/v1/worlds/${world}/memory/consolidate`,
     { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user }) }),
 
+  // The 3D models of the world's places and people, with the urls to load them from.
+  scene3d: (world) => json(`/v1/worlds/${world}/scene3d`),
+
   // Pictures and videos.
   mediaList: (world, link, beat) => {
     const q = new URLSearchParams()

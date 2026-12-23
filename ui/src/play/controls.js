@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { findPath, nearest, slide } from './nav.js'
+import { findPath, heightAt, nearest, slide } from './nav.js'
 
 // The camera as the player's character: walk with the keys or by clicking, drag to look (or lock the mouse), sit
 // down, and a free camera that leaves them standing where they are and flies.
@@ -155,6 +155,7 @@ export class Controls {
         if (this.path && moved < dt * 0.05) { this.stuck = (this.stuck || 0) + dt; if (this.stuck > 0.8) { this.path = null; this.stuck = 0; const g = this.after; this.after = null; g?.(false) } } else this.stuck = 0
       } else { this.x += this.vx * dt; this.z += this.vz * dt }
     }
+    if (grid) this.y += (heightAt(grid, this.x, this.z) - this.y) * (1 - Math.exp(-dt * 10))
     this.eye += (this.eyeWant - this.eye) * (1 - Math.exp(-dt * 5))
     const sp = Math.min(1, Math.hypot(this.vx, this.vz) / 1.6)
     this.sway = (this.sway || 0) + (sp - (this.sway || 0)) * (1 - Math.exp(-dt * 8))

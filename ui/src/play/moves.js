@@ -58,15 +58,20 @@ export const POSTURES = {
   sit: (h, v = 0) => ({
     hipY: h + 0.085 - 0.93, spP: v === 1 ? -0.1 : 0.03, hipPitch: v === 1 ? -0.2 : -0.06,
     fLx: 0.12, fLz: 0.43, fRx: -0.12, fRz: v === 2 ? 0.52 : 0.43, kL: 0.12, kR: 0.12, yL: 0.1, yR: -0.1,
-    hLx: 0.13, hLy: h + 0.62, hLz: 0.3, hRx: -0.13, hRy: h + 0.62, hRz: 0.31, eL: 0.4, eR: 0.4, cL: 0.3, cR: 0.3, tL: -0.3, tR: -0.3,
+    hLx: 0.15, hLy: 1.015, hLz: 0.31, hRx: -0.14, hRy: 1.015, hRz: 0.29, eL: 0.5, eR: 0.5, cL: 0.2, cR: 0.2, tL: 1.1, tR: 1.1, bL: 0.1, bR: 0.1,
   }),
   stool: (h) => ({
     hipY: h + 0.085 - 0.93, spP: 0.06, fLx: 0.12, fLy: h - 0.5, fLz: 0.27, fRx: -0.12, fRy: h - 0.44, fRz: 0.24, kL: 0.2, kR: 0.2, pL: 0.15, pR: 0.15,
-    hLx: 0.13, hLy: h + 0.58, hLz: 0.27, hRx: -0.13, hRy: h + 0.58, hRz: 0.27, eL: 0.4, eR: 0.4,
+    hLx: 0.14, hLy: 1.0, hLz: 0.28, hRx: -0.14, hRy: 1.0, hRz: 0.28, eL: 0.45, eR: 0.45, cL: 0.2, cR: 0.2, tL: 1.1, tR: 1.1, bL: 0.1, bR: 0.1,
   }),
   lie: (h, v = 0) => ({
     pitch: -PI / 2, hipY: h + 0.12 - 0.93, hdP: 0.22, hLx: 0.27, hLy: 0.86, hLz: 0.08, hRx: v ? -0.05 : -0.27, hRy: v ? 1.1 : 0.86, hRz: v ? 0.17 : 0.08,
     fLx: 0.13, fRx: -0.13, pL: 0.6, pR: 0.6, blink: 1, fRy: v ? 0.12 : 0, kR: 0.3,
+  }),
+  // Legs out in front, back against a raised rest.
+  recline: (h, v = 0) => ({
+    hipY: h + 0.1 - 0.93, hipPitch: -0.72, hdP: 0.3, fLx: 0.1, fLy: h, fLz: 0.86, fRx: -0.09, fRy: h + (v ? 0.02 : 0), fRz: v ? 0.6 : 0.88, kL: 0.1, kR: 0.1, pL: -0.5, pR: v ? 0 : -0.5,
+    hLx: 0.12, hLy: 1.02, hLz: 0.2, hRx: -0.1, hRy: 1.0, hRz: 0.22, eL: 0.6, eR: 0.6,
   }),
   lean: () => ({ hipZ: -0.06, spP: 0.1, fRx: -0.02, fRz: 0.12, hLx: 0.24, hLy: 0.98, hLz: 0.16, eL: 0.8, hipRoll: 0.04 }),
   float: (h) => ({ hipY: h - 0.5 - 0.93 + 0.0, hLx: 0.42, hLy: 1.27, hLz: 0.28, hRx: -0.42, hRy: 1.27, hRz: 0.28, eL: 0.9, eR: 0.9, fLz: 0.15, fRz: -0.15 }),

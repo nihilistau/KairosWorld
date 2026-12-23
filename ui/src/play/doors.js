@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { made, metric } from './render/surfaces.js'
 
 // Ways out of a place. Where a model marks its own door part, that part moves; anywhere else a
 // door is built here against the wall. An open doorway shows the next room through it: the next
@@ -12,10 +13,7 @@ const TIME = { hinge: 0.75, slide: 0.85, lift: 2.5, bi: 0.9, open: 0.35, path: 0
 
 const PORTAL_V = 'varying vec4 vP; void main(){ vP = projectionMatrix * modelViewMatrix * vec4(position,1.); gl_Position = vP; }'
 const PORTAL_F = `uniform sampler2D map; uniform float show; varying vec4 vP;
-void main(){ vec2 uv = vP.xy/vP.w*.5+.5; vec4 c = texture2D(map, uv); gl_FragColor = vec4(c.rgb*show, 1.);
-#include <tonemapping_fragment>
-#include <colorspace_fragment>
-}`
+void main(){ vec2 uv = vP.xy/vP.w*.5+.5; vec4 c = texture2D(map, uv); gl_FragColor = vec4(c.rgb, show); }`
 
 export class Exit {
   /** at: {x, y, z, yaw} on the floor in the doorway, yaw facing into the room (+z local). */
@@ -34,7 +32,7 @@ export class Exit {
     this.leaves = []
     if (!part && kind !== 'open' && kind !== 'path') this.build(look)
     // The picture of the next room, just in front of the wall.
-    this.portalMat = new THREE.ShaderMaterial({ vertexShader: PORTAL_V, fragmentShader: PORTAL_F, uniforms: { map: { value: null }, show: { value: 0 } }, toneMapped: raw !== true })
+    this.portalMat = new THREE.ShaderMaterial({ vertexShader: PORTAL_V, fragmentShader: PORTAL_F, uniforms: { map: { value: null }, show: { value: 0 } }, toneMapped: raw !== true, transparent: kind === 'open' || kind === 'path' })
     this.portal = new THREE.Mesh(new THREE.PlaneGeometry(w, h), this.portalMat)
     this.portal.position.set(0, h / 2 + 0.005, part ? 0.0 : 0.012)
     this.portal.visible = false
@@ -53,10 +51,10 @@ export class Exit {
 
   build(look) {
     const { w, h, kind } = this
-    const wood = new THREE.MeshStandardMaterial({ color: look.color ?? 0x2b2422, roughness: 0.62 })
-    const trim = new THREE.MeshStandardMaterial({ color: look.trim ?? 0x191619, roughness: 0.6 })
-    const steel = new THREE.MeshStandardMaterial({ color: 0x8b8a90, roughness: 0.35, metalness: 0.7 })
-    const box = (sx, sy, sz, m, x, y, z, to = this.group) => { const b = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m); b.position.set(x, y, z); to.add(b); return b }
+    const wood = made(look.color ?? 0x2b2422, 0.55, 0, 'wood')
+    const trim = made(look.trim ?? 0x191619, 0.6, 0, 'wood')
+    const steel = made(0x8b8a90, 0.32, 0.85, 'steel')
+    const box = (sx, sy, sz, m, x, y, z, to = this.group) => { const b = new THREE.Mesh(metric(new THREE.BoxGeometry(sx, sy, sz)), m); b.position.set(x, y, z); to.add(b); return b }
     for (const s of [-1, 1]) box(0.075, h + 0.075, 0.09, trim, s * (w / 2 + 0.037), (h + 0.075) / 2, 0.03)
     box(w + 0.15, 0.075, 0.09, trim, 0, h + 0.037, 0.03)
     const leaf = (x, dir, width, glass) => {

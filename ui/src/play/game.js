@@ -3,7 +3,7 @@ import { activity, gestureFor, spoken, takeSentences } from './acting.js'
 import { Sound, voiceFor } from './audio.js'
 import { Controls } from './controls.js'
 import { clipNear, through } from './doors.js'
-import { nearest } from './nav.js'
+import { heightAt, nearest } from './nav.js'
 import { Person, standNear } from './people.js'
 
 // The playable world: the place you are in, the people there, the doors between places, what
@@ -33,7 +33,7 @@ export class Game {
     })
     this.follow = new Set(); this.talkUntil = 0; this.buffers = new Map()
     this.renderer = source.renderer(canvas)
-    this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })
+    this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType })
     this.tmp = { m: new THREE.Matrix4(), v: V(), w: V(), q: new THREE.Quaternion() }
     this.resize = this.resize.bind(this)
     this.ro = new ResizeObserver(this.resize); this.ro.observe(canvas.parentElement || canvas)
@@ -44,13 +44,16 @@ export class Game {
     const box = (this.canvas.parentElement || this.canvas).getBoundingClientRect()
     const w = Math.max(2, Math.round(box.width)), h = Math.max(2, Math.round(box.height))
     this.size = { w, h }
-    const pr = Math.min(window.devicePixelRatio || 1, 2) * (this.quality || 1)
+    // Never more pixels than a 1440p screen: beyond that the eye gains little and the card pays a lot.
+    const pr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(3.7e6 / Math.max(1, w * h)))
     this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false)
     this.canvas.style.width = '100%'; this.canvas.style.height = '100%'
-    this.rt.setSize(Math.round(w * pr), Math.round(h * pr))
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix()
     this.source.resize?.(w, h, pr)
   }
+
+  /** What the menu says about the picture: {picture: level, blur: 0..1, calm: hold to 30 frames}. */
+  setPicture({ picture = 'auto', blur = 0.5, calm = false }) { this.calm = calm; const p = this.source.pipe; if (p) { p.setLevel(picture); p.motion = blur; p.calm = calm } }
 
   // -- places --------------------------------------------------------------------------------------
 
@@ -70,6 +73,7 @@ export class Game {
     const [x, z] = door ? nearest(p.grid, ...door.inside) || door.inside : p.spawn.at
     this.controls.put(x, z, door ? door.at.yaw + Math.PI : p.spawn.yaw)
     this.controls.free = false
+    this.source.jumped?.()
     this.arrive(p)
     if (door) { door.push(0.9); door.open = 1; door.show() }
     return p
@@ -82,7 +86,7 @@ export class Game {
     this.startLoops(p)
     this.sound.place(p.bed)
     this.source.enter?.(p, old)
-    this.controls.y = 0
+    this.controls.y = heightAt(p.grid, this.controls.x, this.controls.z)
     // Have the rooms beyond each door ready, and let go of far ones.
     const keep = new Set([p.id, ...p.exits.map((e) => e.to)])
     for (const e of p.exits) if (this.source.has(e.to) && e.travel < 5) this.place(e.to).catch(() => {})
@@ -115,6 +119,7 @@ export class Game {
     const from = this.here
     back.open = Math.max(back.open, exit.open); back.push(1.1); back.show()
     exit.hold = 0; exit.open = 0; exit.want = 0; exit.show()
+    this.source.crossed?.(m)
     this.arrive(next)
     if (walking) c.goTo(next.grid, ...back.inside)
     // Whoever follows comes through the same door after you.
@@ -396,6 +401,7 @@ export class Game {
     if (!t.toggle) on = true
     t.on = on
     t.set?.(on)
+    if (t.toggle && this.here) this.source.changed?.(this.here)
     if (t.shot) this.sound.shot(on ? t.shot : t.shotOff || t.shot, t.at)
     if (t.loop) this.sound.thing(t.id, t.loop, t.at, on, t.level ?? 1)
     if (!t.toggle) t.on = false
@@ -447,8 +453,8 @@ export class Game {
     return best
   }
   hitWorld() {
-    const hits = this.ray.intersectObjects(this.here.solids, true)
-    return hits.find((h) => !h.object.userData.portal && !h.object.userData.ghost && h.object.visible) || null
+    const { origin: o, direction: d } = this.ray.ray, distance = this.here.sight.distance(o, d, this.ray.near, this.ray.far)
+    return distance < Infinity ? { distance, point: V().copy(d).multiplyScalar(distance).add(o) } : null
   }
 
   click(p) {
@@ -537,6 +543,7 @@ export class Game {
     const loop = (now) => {
       if (!this.running) return
       this.raf = requestAnimationFrame(loop)
+      if (this.calm && now - last < 30) return
       const dt = Math.min(0.05, (now - last) / 1000); last = now
       this.step(dt); this.render(dt)
     }
@@ -621,6 +628,7 @@ export class Game {
   render(dt) {
     const p = this.here, r = this.renderer
     if (!p) return
+    this.source.begin?.(dt)
     for (const e of p.exits) {
       if (!e.portal.visible) continue
       const next = this.ready.get(e.to), back = next?.exits.find((x) => x.to === p.id)

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { made, metric } from './render/surfaces.js'
 
 // A plain figure for people who have no avatar yet: other worlds, passers-by, new characters.
 // It has a real skeleton, so every movement works on it. Its colours come from the id, so the
@@ -8,10 +9,10 @@ export function mannequin(id = 'someone', build = 'female') {
   let h = 7
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0
   const hue = (h % 360) / 360
-  const skin = new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(0.07, 0.35, 0.36 + (h >> 9) % 30 / 100), roughness: 0.75 })
-  const top = new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(hue, 0.22, 0.32), roughness: 0.9 })
-  const legs = new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL((hue + 0.55) % 1, 0.18, 0.2), roughness: 0.9 })
-  const hair = new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(0.07, 0.4, 0.06 + (h >> 5) % 18 / 100), roughness: 0.8 })
+  const skin = made(new THREE.Color().setHSL(0.055, 0.36, 0.3 + (h >> 9) % 22 / 100), 0.52, 0, 'smooth')
+  const top = made(new THREE.Color().setHSL(hue, 0.2, 0.15), 0.92, 0, 'fabric')
+  const legs = made(new THREE.Color().setHSL((hue + 0.55) % 1, 0.16, 0.09), 0.9, 0, 'fabric')
+  const hair = made(new THREE.Color().setHSL(0.06, 0.4, 0.03 + (h >> 5) % 12 / 100), 0.45, 0, 'smooth')
   const g = new THREE.Group(), m = build === 'male' ? 1 : 0
   const bone = (name, parent, x, y, z) => {
     const b = new THREE.Bone(); b.name = name
@@ -22,13 +23,13 @@ export function mannequin(id = 'someone', build = 'female') {
   }
   const limb = (b, to, r0, r1, mat) => {
     const d = new THREE.Vector3().subVectors(to, b.userData.at), l = d.length()
-    const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(1, 1, 6, 14), mat)
+    const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(1, 1, 8, 22), mat)
     const p = mesh.geometry.attributes.position
     for (let i = 0; i < p.count; i++) {
       const y = p.getY(i), u = (Math.max(-0.5, Math.min(0.5, y)) + 0.5), r = r0 + (r1 - r0) * u
       p.setXYZ(i, p.getX(i) * r, u * l + (y - Math.max(-0.5, Math.min(0.5, y))) * r, p.getZ(i) * r)
     }
-    mesh.geometry.computeVertexNormals()
+    mesh.geometry.computeVertexNormals(); mesh.geometry = metric(mesh.geometry)
     mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())
     b.add(mesh)
     return mesh

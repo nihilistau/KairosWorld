@@ -2,6 +2,7 @@ import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react
 import { api } from './api.js'
 import { applySkin, currentSkin, listSkins } from './skins.js'
 import { hueOf } from './moods.js'
+import { canDraw3d, useScene3d } from './scene3d.js'
 import TopBar from './TopBar.jsx'
 import { Stage, WorldPanel, PeoplePanel, LayoutMenu, useLayout, usePicks } from './Panels.jsx'
 import Chat from './Chat.jsx'
@@ -55,6 +56,7 @@ export default function App() {
   const world = profile?.world
   const layout = useLayout(user)
   const [picks, setPick] = usePicks(world)
+  const scene = useScene3d(world, app === 'map')     // places and people with a 3D model
   const [moments, setMoments] = useState({})  // story pictures in the panels: {world: m, <person id>: m}
 
   // Profiles and skins, once.
@@ -97,6 +99,7 @@ export default function App() {
 
   const focus = room?.people?.find((p) => p.id === (live?.speaker || room?.focus))
   const others = (room?.people || []).filter((p) => !p.you)
+  const placeIn3d = !!scene.places[room?.location?.id] && canDraw3d()     // the place is a model: its still picture isn't used
   useEffect(() => {
     document.documentElement.style.setProperty('--mood-h', hueOf(focus?.mood))
   }, [focus?.mood])
@@ -232,6 +235,11 @@ export default function App() {
     try { await api.call(world, user, who); reload() } catch (e) { setError(e.message) }
   }
 
+  // The location view's doors: everyone who is with you comes along. (The Map lets you choose.)
+  const goTo = async (to) => {
+    try { await api.move(world, user, to, others.map((p) => p.id)); reload() } catch (e) { setError(e.message) }
+  }
+
   const shutdown = async (engine) => {
     try {
       if (playing) await api.playStop(world).catch(() => {})
@@ -293,10 +301,11 @@ export default function App() {
               users={profiles?.users || []} user={user} onUser={setUser} playingAs={profile?.character} onPlayAs={playAs}
               canStopEngine={canStopEngine} onShutdown={shutdown} job={setting} onModel={() => setApp('setup')}
               extra={<><button className="tb-inside" onClick={() => setStyle('2.0')} title="Play inside the 3D world">Step inside (2.0)</button><LayoutMenu layout={layout} /></>} />
-      <Stage layout={layout} backdrop={room?.backdrop} panels={{
+      <Stage layout={layout} backdrop={placeIn3d ? null : room?.backdrop} panels={{
         world: {
           title: <>📍 {room?.location?.name || 'The world'}</>,
           body: <WorldPanel items={room?.panels?.place} location={room?.location} picks={picks} setPick={setPick}
+                            scene={scene} people={room?.people} speaking={live?.speaker} onGo={goTo} paused={app !== 'chat' || !!edit || !!popup}
                             moment={moments.world} onMomentDone={() => setMoments((x) => ({ ...x, world: null }))} />,
         },
         people: {
@@ -330,7 +339,7 @@ export default function App() {
       )}
       {!in3d && <Dock open={app} onOpen={setApp} />}
       {app === 'map' && world && (
-        <MapApp world={world} user={user} onClose={() => setApp('chat')}
+        <MapApp world={world} user={user} scene={scene} onClose={() => setApp('chat')}
                 onMoved={(close = true) => { reload(); if (close) setApp('chat') }} />
       )}
       {EDITORS[app] && world && (

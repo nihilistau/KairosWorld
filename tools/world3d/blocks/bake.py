@@ -22,7 +22,7 @@ from geo import Geo
 
 KINDS = ['plain', 'tiles', 'slates', 'brick', 'paving', 'grass', 'leaf', 'road', 'water', 'timber', 'blocks', 'glass', 'window', 'glow',
          'library', 'cafe', 'food']
-OF = {'roof-tile': 'tiles', 'roof-slate': 'slates', 'brick': 'brick', 'brick-red': 'brick', 'path': 'paving', 'paving': 'paving', 'cobble': 'paving',
+OF = {'roof-tile': 'tiles', 'roof-home': 'tiles', 'brick-dark': 'brick', 'roof-slate': 'slates', 'brick': 'brick', 'brick-red': 'brick', 'path': 'paving', 'paving': 'paving', 'cobble': 'paving',
       'grass': 'grass', 'road': 'road', 'lane': 'road', 'drive': 'paving', 'water': 'water', 'timber': 'timber', 'sand': 'blocks', 'clad': 'plain',
       'glass': 'glass', 'glass-roof': 'glass', 'win-dark': 'glass'}
 

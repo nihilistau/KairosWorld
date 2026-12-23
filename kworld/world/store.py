@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from kworld.world import files
+from kworld.world.scene3d import FOLDER as SCENE3D, Scene3D
 from kworld.world.schema import KINDS, World
 
 _LOCK = threading.RLock()
@@ -87,6 +88,20 @@ def save_world(world_dir: Path, data: dict[str, Any], *, by: str = "user") -> di
             files.write_text_atomic(path, after)
             _append_log(world_dir, {"at": _now(), "by": by, "op": "save", "kind": "world", "id": world.id,
                                     "file": "world.yaml", "before": before, "after": after})
+    return stored
+
+
+def save_scene3d(world_dir: Path, data: dict[str, Any], *, by: str = "user") -> dict[str, Any]:
+    """Validate and write the list of the world's 3D models (the model files sit beside it)."""
+    stored = Scene3D.model_validate(data).model_dump(mode="json", exclude_none=True)
+    path = world_dir / SCENE3D / "scene.yaml"
+    with _LOCK:
+        before = _read(path)
+        after = files.dump_yaml(stored)
+        if before != after:
+            files.write_text_atomic(path, after)
+            _append_log(world_dir, {"at": _now(), "by": by, "op": "save", "kind": SCENE3D, "id": "scene",
+                                    "file": path.relative_to(world_dir).as_posix(), "before": before, "after": after})
     return stored
 
 

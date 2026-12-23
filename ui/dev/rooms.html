@@ -1,22 +1,31 @@
-<!doctype html><body style="margin:0;background:#111"><canvas id=c></canvas><script type="module">
-// Every furnished stand-in room, from the door or from above: ?kinds=kitchen,pool&top=1&on=1
+<!doctype html><body style="margin:0;background:#111;font:12px sans-serif;color:#999"><div id=out style="display:flex;flex-wrap:wrap"></div><script type="module">
+// Every furnished stand-in room through the game's own renderer, from the door or from above:
+// ?kinds=kitchen,pool&top=1&on=1&w=640&time=22:00&level=ultra&frames=24&show=1&who=1&x=&z=&yaw=
 import * as THREE from 'three'
-import { plainPlace } from '/src/play/place.js'
+import { makeSource } from '/src/play/source.js'
 import { ROOMS } from '/src/play/furnish.js'
-const q=new URLSearchParams(location.search),top=q.get('top'),on=q.get('on')
-const kinds=(q.get('kinds')||Object.keys(ROOMS).join()).split(','),cols=+q.get('cols')||4,w=+q.get('w')||400,h=w*9/16
-const r=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true});r.toneMapping=THREE.ACESFilmicToneMapping;r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFShadowMap
-r.setSize(w*cols,h*Math.ceil(kinds.length/cols));r.setScissorTest(true);r.autoClear=false
+const q=new URLSearchParams(location.search),top=q.get('top'),on=q.get('on'),num=(k,d)=>q.has(k)?+q.get(k):d
+const kinds=(q.get('kinds')||Object.keys(ROOMS).join()).split(','),w=num('w',480),h=Math.round(w*9/16),frames=num('frames',20)
 const NAMES={bbq:'Barbecue area',spa:'Massage room',cafe:'Cafe',library:'Library',shop:'Shop',lounge:'Lounge',hall:'Hall',garden:'Garden',street:'Square'},OUT=['bbq','pool','patio','garden','street']
-window.report=kinds.map((k,i)=>{
-  const p=plainPlace({id:k,name:NAMES[k]||k,kind:OUT.includes(k)?'outdoor':'room',exits:['a','b','c'].map(to=>({to,label:to,travel:0}))})
-  const s=new THREE.Scene();s.background=new THREE.Color(0x101522);s.add(p.root)
+const map={now:`2026-06-10T${q.get('time')||'22:00'}:00`,places:kinds.flatMap((k)=>[{id:k,name:NAMES[k]||k,kind:OUT.includes(k)?'outdoor':'room',connections:['a','b','c'].map((x)=>x+k)},...['a','b','c'].map((x)=>({id:x+k,name:x,kind:'room',connections:[]}))])}
+const source=await makeSource({map,characters:[{id:'one',pronouns:'she/her'}]}),r=source.renderer(document.createElement('canvas'))
+r.setPixelRatio(1);r.setSize(w,h,false);source.resize(w,h,1);source.pipe.setLevel(q.get('level')||'ultra');source.pipe.show=num('show',0);source.pipe.motion=0
+window.report=[]
+for(const k of kinds){
+  const t0=performance.now(),p=await source.place(k)
   if(on)for(const t of p.things){t.on=!!t.toggle;t.set?.(true)}
   for(let n=0;n<90;n++)for(const t of p.things)t.tick?.(1/30,n/30)
-  const c=new THREE.PerspectiveCamera(top?50:68,w/h,.05,200),[x,z]=p.spawn.at
-  if(top){for(const o of p.root.children)if(o.position.y>2.55&&o.isMesh)o.visible=false;c.position.set(0,p.bounds.maxZ*1.7+3,p.bounds.maxZ*1.1);c.lookAt(0,0,-.3)}else{c.position.set(x,1.6,z+.5);c.lookAt(x,1.15,z-3)}
-  const X=(i%cols)*w,Y=(Math.ceil(kinds.length/cols)-1-Math.floor(i/cols))*h;r.setViewport(X,Y,w,h);r.setScissor(X,Y,w,h);r.clear();r.render(s,c)
-  return{k,cutOff:p.cutOff,lost:p.spots.filter(v=>!v.from).length,far:p.spots.filter(v=>v.from&&Math.hypot(v.from[0]-v.x,v.from[1]-v.z)>(v.kind=='stand'?.35:1.4)).map(v=>[v.kind,v.x,v.z,...v.from.map(n=>+n.toFixed(2))]),calls:r.info.render.calls}
-})
+  if(on)source.pipe.fresh=true
+  const c=new THREE.PerspectiveCamera(top?50:num('fov',68),w/h,.05,300),[x,z]=p.spawn.at
+  if(top){for(const o of p.root.children)if(o.position.y>2.55&&o.isMesh)o.visible=false;c.position.set(0,p.bounds.maxZ*1.7+3,p.bounds.maxZ*1.1);c.lookAt(0,0,-.3)}
+  else{const X=num('x',x),Z=num('z',z+.5),yaw=num('yaw',0);c.position.set(X,1.6,Z);c.lookAt(X-Math.sin(yaw)*3,1.15,Z-Math.cos(yaw)*3)}
+  if(q.get('who')){const m=await source.person('one');m.position.set(num('wx',x),0,num('wz',z-1.6));p.scene.add(m)}
+  c.updateMatrixWorld();source.jumped()
+  let ms=0;for(let n=0;n<frames;n++){const t=performance.now();source.tick(1/60,3+n/60,p);source.begin(1/60);source.draw(p,c,null,1/60,false);ms=performance.now()-t}
+  const out=document.createElement('canvas');out.width=w;out.height=h;out.getContext('2d').drawImage(r.domElement,0,0);document.getElementById('out').append(out)
+  window.report.push({k,cutOff:p.cutOff.length,lost:p.spots.filter(v=>!v.from).length,far:p.spots.filter(v=>v.from&&Math.hypot(v.from[0]-v.x,v.from[1]-v.z)>(v.kind=='stand'?.35:1.4)).map(v=>[v.kind,v.x,v.z,...v.from.map(n=>+n.toFixed(2))]),calls:source.pipe.calls,build:Math.round(t0?performance.now()-t0:0),ms:Math.round(ms)})
+  if(q.get('probe')){const f=THREE.DataUtils.fromHalfFloat,T=source.pipe.T,look=(n,t,i=0)=>{const W=t.width,H=t.height,ch=t.textures[i].format===THREE.RGBAFormat?4:t.textures[i].format===THREE.RGFormat?2:1,b=new Uint16Array(W*H*4);try{r.readRenderTargetPixels(t,0,0,W,H,b,undefined,i)}catch(e){console.log(n,e.message);return}let bad=0,sum=0,max=0;for(const v of b){const x=f(v);if(!isFinite(x))bad++;else{sum+=x;max=Math.max(max,x)}}console.log(n,W,H,'bad',bad,'mean',(sum/b.length).toFixed(4),'max',max.toFixed(2))};for(const [n,t] of Object.entries(T))if(n!=='mips'&&t?.isRenderTarget)look(n,t);look('g',T.scene,1);T.mips.forEach(([m],i)=>look('mip'+i,m));console.log('env',!!p.scene.environment,'gl',r.getContext().getError())}
+  source.free(p)
+}
 window.done=1
 </script>

@@ -195,3 +195,28 @@ saved: renaming "Study" to "Kitchen" changes the room at once, and a real model 
 **2026-12-23 — Releases go to their own repo, KairosWorld, as snapshots.** Work happens in a
 development repo, and KairosWorld gets the files of each release as one new commit. So the release
 repo reads as a list of releases, and nothing half-finished is ever in it.
+
+**2026-12-23 — 2.0 draws with its own WebGL2 pipeline and makes its light and surfaces itself.** The
+newer WebGPU renderer has some of these steps ready, but the houses, the block map and the working
+things use shaders it can't run, and it is less even across browsers. So the steps are ours, on the
+renderer we had. The sky and the surfaces are painted on the graphics card at the start instead of
+shipped as photos: nothing to download or license, and any place in any world gets them. The picture
+gives way first: Automatic lowers it when the card is busy, because the chat model often shares it.
+
+**2026-12-23 — The areas outside the house bake their light and carry their own marks.** Each place is
+one Python file on a small Blender kit, and its light is computed once and saved as a picture, because
+soft lamp light in a crowded room can't be worked out live on an ordinary card. Doors, exits, seats and
+lamps are named in the model file itself, so the game needs no list per place and a model can be redone
+without touching the app. They are found by place id, so another world's cafe or library with the same
+id gets the model too, and any place without one still works.
+
+**2026-12-23 — Avatar clothes are simulated once per pose, not live.** Each garment is cut from the body,
+settled by a small C solver (`tools/world3d/people/cloth.c`, needs `cc` when baking) for every pose, and
+stored as one mesh with a shape per pose; the fine folds go into its normal map and colour. That gives
+real folds without the app running any cloth. The price: folds do not change within a clip, and a new
+pose means a new bake (unless it borrows another's folds, as `perch` does from `sit`).
+
+**2026-12-23 — What the house models don't say yet is written down beside the code, not in the models.**
+The first round of models has no marks for doors, taps or switches, so `ui/src/play/house.js` lists them
+per place id. A mark in a model always wins over the list, so each entry can be dropped once its model
+carries the mark, and a world with its own models needs no list at all.

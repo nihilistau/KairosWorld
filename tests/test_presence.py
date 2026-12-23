@@ -114,6 +114,17 @@ def test_map_move_call_and_skip_over_http(world):
     room = c.get("/v1/worlds/shannon/room").json()
     assert room["location"]["id"] == "lounge-room" and room["rows"][-1]["speaker"] == "_world"
     assert {a["id"] for a in room["away"]} == {"john", "lucia"}
+    assert [(e["id"], e["out"]) for e in room["location"]["exits"]] == [("hallway", False), ("kitchen", False), ("patio", False)]
     assert c.post("/v1/worlds/shannon/move", json={"to": "kitchen", "bring": ["lucia"]}).status_code == 409
     r = c.post("/v1/worlds/shannon/clock", json={"do": "skip_to", "time": "08:00"}).json()
     assert r["now"].startswith("2026-12-11T08:00")
+
+
+def test_exits_go_both_ways_nearest_first(world):
+    b = load_world(world)
+    ways = {e["id"]: e for e in presence.exits(b, "hallway")}
+    assert ways["home"]["out"] and not ways["kitchen"]["out"]
+    home = presence.exits(b, "home")
+    assert home[0] == {"id": "hallway", "name": "Hallway", "minutes": 1, "out": False}
+    assert [e["minutes"] for e in home] == sorted(e["minutes"] for e in home)
+    assert presence.exits(b, "nowhere") == []

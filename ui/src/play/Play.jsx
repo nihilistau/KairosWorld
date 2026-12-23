@@ -12,7 +12,7 @@ const PlayMap = React.lazy(() => import('./map.jsx'))
 
 const PREFS = 'kw-play'
 const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREFS)) || {} } catch { return {} } }
-const START = { all: 0.8, world: 1, voices: 1, quality: 1, exits: true, log: false, helped: false }
+const START = { all: 0.8, world: 1, voices: 1, picture: 'auto', blur: 0.5, calm: false, exits: true, log: false, helped: false }
 
 export default function Play({ world, user, room, live, busy, error, onSend, onDismissError, onReload, onEvents, apps, onApp, app, playing, auto, onAuto, onStop, onClassic, settings, onError }) {
   const canvas = useRef(null), game = useRef(null), layer = useRef(null)
@@ -99,8 +99,9 @@ export default function Play({ world, user, room, live, busy, error, onSend, onD
       try {
         const m = await api.map(world, user)
         const people_ = await Promise.all(m.places.flatMap((p) => p.people).map((p) => api.get(world, 'character', p.id).catch(() => null)))
+        const models = await api.scene3d(world).catch(() => ({}))
         if (gone) return
-        const source = await makeSource({ world, map: m, characters: people_.filter(Boolean).map((c) => c.data || c.character || c) })
+        const source = await makeSource({ world, map: m, models, characters: people_.filter(Boolean).map((c) => c.data || c.character || c) })
         if (gone) return
         g = new Game(canvas.current, source, {
           place: (p) => arrived(p), free: setFree, lock: setLocked, seat: setSeat, follow: setFollow,
@@ -111,7 +112,7 @@ export default function Play({ world, user, room, live, busy, error, onSend, onD
         })
         game.current = g; if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) window.kwGame = g
         g.sound.vol = { all: R.current.prefs.all, world: R.current.prefs.world, voices: R.current.prefs.voices }
-        g.quality = R.current.prefs.quality; g.resize()
+        g.setPicture(R.current.prefs)
         await refresh()
         await g.enter(m.here)
         if (gone) return
@@ -134,7 +135,7 @@ export default function Play({ world, user, room, live, busy, error, onSend, onD
   }, [map?.here])
 
   useEffect(() => { const s = game.current?.sound; if (s) for (const k of ['all', 'world', 'voices']) s.set(k, prefs[k]) }, [prefs.all, prefs.world, prefs.voices])
-  useEffect(() => { const g = game.current; if (g) { g.quality = prefs.quality; g.resize() } }, [prefs.quality])
+  useEffect(() => { game.current?.setPicture(prefs) }, [prefs.picture, prefs.blur, prefs.calm])
   useEffect(() => { const c = game.current?.controls; if (c) { c.enabled = !anyPanel; if (anyPanel) { c.keys.clear(); c.lock(false) } } }, [anyPanel, state])
 
   useEffect(() => { if (phone) game.current?.controls.tell('menu') }, [phone])
@@ -241,11 +242,16 @@ export default function Play({ world, user, room, live, busy, error, onSend, onD
       node.style.pointerEvents = ''
       return s
     }
-    for (const node of el.querySelectorAll('[data-exit]')) {
-      const e = g.here.exits.find((x) => x.to === node.dataset.exit)
+    // Nearest first: in a long hallway a door's name gives way to the one in front of it.
+    const signs = [...el.querySelectorAll('[data-exit]')].map((node) => ({ node, e: g.here.exits.find((x) => x.to === node.dataset.exit) })), taken = []
+    for (const s of signs) s.d = s.e ? g.camera.position.distanceTo(s.e.centre) : Infinity
+    for (const { node, e } of signs.sort((p, q) => p.d - q.d)) {
       if (!e) { node.style.opacity = 0; continue }
       if (n % 12 === 0) node.dataset.hidden = g.hidden(e.centre) ? '1' : '0'
-      put(node, e.centre)
+      if (!node.dataset.w) node.dataset.w = node.offsetWidth
+      const s = put(node, e.centre), half = node.dataset.w / 2
+      if (node.style.opacity === '0') continue
+      if (taken.some((t) => Math.abs(t.x - s.x) < t.half + half + 6 && Math.abs(t.y - s.y) < 38)) { node.style.opacity = 0; node.style.pointerEvents = 'none' } else taken.push({ x: s.x, y: s.y, half })
     }
     for (const node of el.querySelectorAll('[data-who]')) {
       const p = g.people.get(node.dataset.who)
@@ -260,7 +266,7 @@ export default function Play({ world, user, room, live, busy, error, onSend, onD
       const key = f ? f.thing?.id || f.exit?.to || f.person?.id || (f.seat && `${f.seat.x},${f.seat.z}`) : g.controls.seat ? 'up' : ''
       if (key !== overlay.key) {
         overlay.key = key
-        setPrompt(!key ? null : f?.thing ? { do: f.thing.on && f.thing.toggle ? f.thing.off : f.thing.name } : f?.exit ? { do: f.exit.travel >= 5 ? `Leave for ${f.exit.label}` : `${{ slide: 'Slide the door open to', lift: 'Open the garage door to', open: 'Go to', path: 'Go to' }[f.exit.kind] || 'Open the door to'} the ${f.exit.label.toLowerCase()}` } : f?.person ? { do: `${f.person.name}…` } : f?.seat ? { do: f.seat.kind === 'lie' ? 'Lie down' : f.seat.kind === 'float' ? 'Get in the water' : 'Sit down' } : { do: 'Get up' })
+        setPrompt(!key ? null : f?.thing ? { do: f.thing.on && f.thing.toggle ? f.thing.off : f.thing.name } : f?.exit ? { do: f.exit.travel >= 5 ? `Leave for ${f.exit.label}` : `${{ slide: 'Slide the door open to', lift: 'Open the garage door to', open: 'Go to', path: 'Go to' }[f.exit.kind] || 'Open the door to'} the ${f.exit.label.toLowerCase()}` } : f?.person ? { do: `${f.person.name}…` } : f?.seat ? { do: /lie|recline/.test(f.seat.kind) ? 'Lie down' : f.seat.kind === 'float' ? 'Get in the water' : 'Sit down' } : { do: 'Get up' })
       }
     }
   }
@@ -345,7 +351,9 @@ export default function Play({ world, user, room, live, busy, error, onSend, onD
           <label>Sound<input type="range" min="0" max="1" step="0.05" value={prefs.all} onChange={(e) => setPrefs({ all: +e.target.value })} /></label>
           <label>Voices<input type="range" min="0" max="1.5" step="0.05" value={prefs.voices} onChange={(e) => setPrefs({ voices: +e.target.value })} /></label>
           <label>Room and things<input type="range" min="0" max="1.5" step="0.05" value={prefs.world} onChange={(e) => setPrefs({ world: +e.target.value })} /></label>
-          <label>Picture<select value={prefs.quality} onChange={(e) => setPrefs({ quality: +e.target.value })}><option value="1">Sharp</option><option value="0.75">Balanced</option><option value="0.55">Fast</option></select></label>
+          <label>Picture<select value={prefs.picture} onChange={(e) => setPrefs({ picture: e.target.value })}>{[['auto', 'Automatic'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']].map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
+          <label>Motion blur<input type="range" min="0" max="1" step="0.1" value={prefs.blur} onChange={(e) => setPrefs({ blur: +e.target.value })} /></label>
+          <label className="tick" title="Leaves more of the graphics card for the chat model"><input type="checkbox" checked={prefs.calm} onChange={(e) => setPrefs({ calm: e.target.checked })} />Hold to 30 frames a second</label>
           <label className="tick"><input type="checkbox" checked={prefs.exits} onChange={(e) => setPrefs({ exits: e.target.checked })} />Show the ways out</label>
           <label className="tick"><input type="checkbox" checked={prefs.log} onChange={(e) => setPrefs({ log: e.target.checked })} />Keep the conversation on screen</label>
           {settings.controls}

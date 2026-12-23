@@ -128,6 +128,11 @@ export function isOpen(g, x, z) {
   const [cx, cz] = cellAt(g, x, z)
   return cx >= 0 && cx < g.w && cz >= 0 && cz < g.h && g.open[cz * g.w + cx] === 1
 }
+/** How high the ground is there: 0, but for the steps a place lists as {minX, maxX, minZ, maxZ, y}. */
+export function heightAt(g, x, z) {
+  for (const s of g?.steps || []) if (x >= s.minX && x <= s.maxX && z >= s.minZ && z <= s.maxZ) return s.y
+  return 0
+}
 function centre(g, i) { return [g.x + ((i % g.w) + 0.5) * CELL, g.z + (Math.floor(i / g.w) + 0.5) * CELL] }
 
 /** Only keep the floor that can be walked to from one of the seeds [[x, z]...]. */

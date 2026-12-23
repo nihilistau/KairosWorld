@@ -1,13 +1,18 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from './api.js'
+import { canDraw3d } from './scene3d.js'
+import World3DView from './World3DView.jsx'
 import { onBlocks } from './blockmap/spots.js'
 
 // The 3D street blocks load only when the neighbourhood is opened.
 const BlockMap = lazy(() => import('./blockmap/BlockMap.jsx'))
 
-// The Map app. Two levels: the neighbourhood (buildings and areas, with travel times on the
-// roads) and one site (its rooms, linked like a floor plan). Pick a place to see who is there,
-// then go, bringing whoever is with you. The world clock lives in the header.
+// The Map app: a small window for getting about. Two levels: the neighbourhood (buildings and areas,
+// with travel times on the roads) and one site (its rooms). A site whose places have 3D models is a
+// miniature on a plinth, with a little figure for everyone where they are; other sites, and "Plan",
+// show the rooms as pins linked like a floor plan. Pick a place to see who is there; go with the
+// button or a double-click, bringing whoever is with you. Being in a place is the location view's
+// job (the world panel), not the map's. The world clock lives in the header.
 
 const SKIPS = [
   { label: '+15 min', do: 'skip', minutes: 15 },
@@ -39,10 +44,11 @@ function trip(minutes, skipFrom) {
   return `${minutes} min trip (the clock moves on)`
 }
 
-export default function MapApp({ world, user, onClose, onMoved }) {
+export default function MapApp({ world, user, scene, onClose, onMoved }) {
   const [m, setM] = useState(null)
   const [view, setView] = useState(null)     // false = the neighbourhood, else a site id (null: not chosen yet)
   const [pick, setPick] = useState(null)
+  const [flat, setFlat] = useState(() => localStorage.getItem('kw-map-flat') === '1' || !canDraw3d())
   const [bring, setBring] = useState({})
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -55,11 +61,17 @@ export default function MapApp({ world, user, onClose, onMoved }) {
 
   // ?map=world opens on the neighbourhood, ?map=<site id> on that site; otherwise where you are.
   useEffect(() => {
+    const t = setInterval(load, 60000)      // people move about while you look
+    return () => clearInterval(t)
+  }, [load])
+  useEffect(() => {
     const want = new URLSearchParams(location.search).get('map')
     load().then((d) => d && setView((v) => v ?? (want === 'world' ? false : want || d.site)))
   }, [load])
 
   const byId = useMemo(() => Object.fromEntries((m?.places || []).map((p) => [p.id, p])), [m])
+  const everyone = useMemo(() => (m?.places || []).flatMap((p) => p.people.map((x) => ({ ...x, location: p.id }))), [m])
+  const placeNames = useMemo(() => Object.fromEntries((m?.places || []).map((p) => [p.id, p.id === view ? `${p.name} (way out)` : p.name])), [m, view])
   const names = useMemo(() => Object.fromEntries((m?.places || []).flatMap((p) => p.people).map((x) => [x.id, x.name])), [m])
 
   if (!m) {
@@ -83,18 +95,26 @@ export default function MapApp({ world, user, onClose, onMoved }) {
     if (ids.has(o) && p.id < o) roads.push([p.id, o])
   }))
   // On the neighbourhood map, a site's people are everyone inside it.
+  // Inside a site it is just the people in that place.
   const crowd = (p) => view ? p.people : m.places.filter((q) => q.site === p.id || q.id === p.id).flatMap((q) => q.people)
   const sel = pick && byId[pick]
   const blocks = !view && onBlocks(m.places)   // a world laid out on the street blocks shows them; any other keeps its pins
+
+  const site3d = view ? shown.filter((p) => scene.places[p.id]?.plan).map((p) => p.id) : []
+  const in3d = !flat && site3d.length > 0
+  const unbuilt = in3d ? shown.filter((p) => !site3d.includes(p.id)) : []
+  const open = (id) => { setView(id); setPick(null) }
+  const swap = () => { localStorage.setItem('kw-map-flat', flat ? '0' : '1'); setFlat(!flat) }
 
   const act = async (fn) => {
     setBusy(true); setErr('')
     try { await fn() } catch (e) { setErr(e.message) } finally { setBusy(false) }
   }
-  const go = () => act(async () => {
-    await api.move(world, user, sel.id, Object.keys(bring).filter((k) => bring[k]))
+  const go = (id) => act(async () => {
+    await api.move(world, user, id, Object.keys(bring).filter((k) => bring[k]))
     onMoved()
   })
+  const enter = (id) => { setPick(id); if (id !== m.here && !busy && byId[id]?.minutes != null) go(id) }
   const call = (id) => act(async () => { await api.call(world, user, id); await load(); onMoved(false) })
   const skip = (s) => act(async () => { await api.clock(world, s); await load(); onMoved(false) })
   const pause = () => act(async () => { await api.clock(world, { do: m.clock.mode === 'paused' ? 'resume' : 'pause' }); await load() })
@@ -106,25 +126,40 @@ export default function MapApp({ world, user, onClose, onMoved }) {
         <div className="win-title">
           Map
           <span className="crumbs">
-            <button className={!view ? 'on' : ''} onClick={() => { setView(false); setPick(null) }}>{region?.name || 'World'}</button>
+            <button className={!view ? 'on' : ''} onClick={() => open(false)}>{region?.name || 'World'}</button>
             {view && <><span>›</span><button className="on">{byId[view]?.name}</button></>}
           </span>
+          {site3d.length > 0 && canDraw3d() && (
+            <button className="map-swap" onClick={swap} title={flat ? 'Show the little model' : 'Show the rooms as a flat plan'}>{flat ? 'Model' : 'Plan'}</button>
+          )}
           <button className="x" onClick={onClose} title="Close">×</button>
         </div>
         <div className="clockbar">
           <span className="clock-now">{m.time}{m.clock.mode === 'paused' ? ' (paused)' : ''}</span>
           <button onClick={pause} disabled={busy}>{m.clock.mode === 'paused' ? 'Resume' : 'Pause'}</button>
           {SKIPS.map((s) => <button key={s.label} onClick={() => skip(s)} disabled={busy}>{s.label}</button>)}
-          <span className="muted">You are in {here?.name}</span>
         </div>
         {err && <div className="err" onClick={() => setErr('')}>{err}</div>}
         <div className="map-body">
-          {blocks && (
+          {in3d ? (
+            <div className="map-sheet map-3d">
+              <World3DView scene={scene} site={site3d} here={m.here} picked={pick} people={everyone}
+                           names={placeNames} onPick={setPick} onEnter={enter} />
+              {unbuilt.length > 0 && (
+                <div className="map-doors">
+                  {unbuilt.map((p) => (
+                    <button key={p.id} className={`pill ${pick === p.id ? 'on' : ''}`} title="No 3D model yet" onClick={() => setPick(p.id)}>
+                      {p.name}{p.people.length ? ` · ${p.people.length}` : ''}</button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : blocks ? (
             <Suspense fallback={<div className="hint">Unfolding the map…</div>}>
               <BlockMap places={m.places} here={m.here} onPick={setPick} />
             </Suspense>
-          )}
-          {!blocks && <div className={`map-sheet ${view ? 'site' : 'region'}`}>
+          ) : (
+          <div className={`map-sheet ${view ? 'site' : 'region'}`}>
             <svg className="roads" viewBox="0 0 100 100" preserveAspectRatio="none">
               {roads.map(([a, b]) => (
                 <line key={a + b} x1={pos[a].x} y1={pos[a].y} x2={pos[b].x} y2={pos[b].y} />
@@ -145,7 +180,7 @@ export default function MapApp({ world, user, onClose, onMoved }) {
                 <button key={p.id} className={`pin k-${p.kind} ${mine ? 'here' : ''} ${pick === p.id ? 'picked' : ''} ${isDoor ? 'door' : ''}`}
                         style={{ left: `${pos[p.id].x}%`, top: `${pos[p.id].y}%` }}
                         onClick={() => setPick(p.id)}
-                        onDoubleClick={() => { if (!view && p.kind !== 'room') { setView(p.id); setPick(null) } }}>
+                        onDoubleClick={() => { if (view) enter(p.id); else if (p.kind !== 'room') open(p.id) }}>
                   <span className="pin-name">{isDoor ? `${p.name} (way out)` : p.name}</span>
                   {people.length > 0 && (
                     <span className="pin-people">
@@ -155,18 +190,22 @@ export default function MapApp({ world, user, onClose, onMoved }) {
                 </button>
               )
             })}
-          </div>}
+          </div>
+          )}
           <aside className="map-side">
             {!sel && (
               <div className="muted">
-                Pick a place to see who is there. {view ? 'The top pin is the way out.' : 'Open a building to see its rooms.'}
+                You are in {here?.name}. {!view ? 'Pick a place to see who is there, or open a building to see its rooms.'
+                  : 'Pick a place to see who is there, or double-click to go. '}{view && (in3d ? 'Drag turns the model.' : 'The top pin is the way out.')}
               </div>
             )}
             {sel && (
               <>
-                <h3>{sel.name}</h3>
-                {sel.description && <p className="desc">{sel.description}</p>}
-                <div className="muted">{trip(sel.minutes, m.skip_from)}</div>
+                <div className="map-about">
+                  <h3>{sel.name}</h3>
+                  {sel.description && <p className="desc">{sel.description}</p>}
+                  <div className="muted">{trip(sel.minutes, m.skip_from)}</div>
+                </div>
                 <div className="who-here">
                   {crowd(sel).length === 0 && <div className="muted">Nobody is here.</div>}
                   {crowd(sel).map((x) => (
@@ -179,25 +218,27 @@ export default function MapApp({ world, user, onClose, onMoved }) {
                     </div>
                   ))}
                 </div>
-                {!view && sel.kind !== 'room' && sel.parent === region?.id && (
-                  <button className="ghost" onClick={() => { setView(sel.id); setPick(null) }}>Open {sel.name}</button>
-                )}
-                {sel.minutes > 0 && (
-                  <div className="go-box">
-                    {m.with_you.length > 0 && (
-                      <div className="bring">
-                        Bring:
-                        {m.with_you.map((id) => (
-                          <label key={id}>
-                            <input type="checkbox" checked={!!bring[id]} onChange={(e) => setBring({ ...bring, [id]: e.target.checked })} />
-                            {names[id] || id}
-                          </label>
-                        ))}
-                      </div>
-                    )}
-                    <button className="go" onClick={go} disabled={busy || sel.minutes == null}>Go to {sel.name}</button>
-                  </div>
-                )}
+                <div className="map-go">
+                  {!view && sel.kind !== 'room' && sel.parent === region?.id && (
+                    <button className="ghost" onClick={() => open(sel.id)}>Open {sel.name}</button>
+                  )}
+                  {sel.minutes > 0 && (
+                    <div className="go-box">
+                      {m.with_you.length > 0 && (
+                        <div className="bring">
+                          Bring:
+                          {m.with_you.map((id) => (
+                            <label key={id}>
+                              <input type="checkbox" checked={!!bring[id]} onChange={(e) => setBring({ ...bring, [id]: e.target.checked })} />
+                              {names[id] || id}
+                            </label>
+                          ))}
+                        </div>
+                      )}
+                      <button className="go" onClick={() => go(sel.id)} disabled={busy || sel.minutes == null}>Go to {sel.name}</button>
+                    </div>
+                  )}
+                </div>
               </>
             )}
           </aside>

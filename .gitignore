@@ -21,5 +21,6 @@ ui/dist/
 worlds/*/characters/*/persona.local.md
 worlds/*/characters/*/persona.draft.md
 worlds/*/media/
+tools/world3d/node_modules
 # The pictures that ship with a starting world are added on purpose with `git add -f`. Everything
 # else in media/ and portraits/ stays ignored, so a person's own pictures can't be committed.

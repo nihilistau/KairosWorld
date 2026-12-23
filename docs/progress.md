@@ -306,14 +306,9 @@ All milestones M0 to M7 done.
 - Worlds whose sites are not laid out on the blocks (such as lighthouse) keep the pin map.
 - Models are made in code in `tools/world3d/blocks` (no pixels of the paintings) and their light is
   baked in Blender: `tools/world3d/blocks/build.sh ../../../ui/public/blockmap`. Needs `bpy`,
-  `scipy` and `pillow`; nothing of that is needed to run the app.
-- `ui/dev/blockmap.html` shows the map alone while working on it.
-- The home block's lawn is empty until the miniature of the house is merged.
-- Plan for the eight walkable areas outside the house: `tools/world3d/areas/PLAN.md`.
-
   `pyoidn` and `pillow`; nothing of that is needed to run the app.
 - `ui/dev/blockmap.html` shows the map alone while working on it.
-- The home block's lawn is empty until the miniature of the house is merged.
+- The home on its block follows its painting, with the pool, deck and barbecue down its east side.
 - Plan for the eight walkable areas outside the house: `tools/world3d/areas/PLAN.md`.
 - Review 1 (look 6.5, match 5.5 of 10) and its fixes: light pictures are cleaned with Open Image
   Denoise; the chosen block stands out by distance from its kerb, not by tile; every spot has its own
@@ -343,3 +338,57 @@ All milestones M0 to M7 done.
   serve behind the counter, swim, garden, read, eat, fold. With no plan, they use what the room has.
 - Outside, the sky and light follow the world's clock, with dawn and dusk.
 - `ui/dev/rooms.html` shows every kind of room at once (`?top=1` from above, `?on=1` all switched on).
+
+## 2026-12-23 — 2.0: light and materials like the paintings
+
+- 2.0 has its own renderer, `ui/src/play/render/`. The scene is drawn in linear HDR light with a
+  second picture beside it (normals, roughness, metal), and the rest is made from those.
+- Light all round comes from a sky painted for the hour (`sky.js`) and from the room itself, caught in
+  every direction from its middle with bounced light (`probe.js`). It is taken again when a lamp is
+  switched or the hour changes, and is lined up with the walls so reflections sit where they should.
+- Sixteen painted surfaces (plaster, floorboards, cloth, stone ...) with colour, relief and roughness,
+  in metres, on every object, door and stand-in figure (`surfaces.js`). No image files.
+- Then, in `pipeline.js`: shade in corners, contact shadows, screen reflections, haze round lamps and
+  with distance, temporal anti-aliasing that also lets the scene be drawn smaller, motion blur from
+  how each thing really moved, glow, eyes that adjust, film-like tone and grain, rain.
+- The menu has Picture (Automatic, Low to Ultra), Motion blur and "Hold to 30 frames a second".
+  Automatic follows the time the graphics card takes. A lamp redraws its shadows only when needed.
+- Rooms are darker and warmer, with windows onto the rainy city, real cone lamps, curtains, framed
+  pictures, draped cloth and cushions. Lamps and windows follow the hour.
+- `ui/dev/rooms.html` now draws through the game's renderer (`?level=`, `?time=`, `?show=1` to `5`).
+- Not measured yet on a real graphics card: the build machine has none.
+
+## 2026-12-23 — 2.0: the modelled house and people
+
+- Where a world has hand-made models (`scene3d/`, see `tools/world3d/README.md`), 2.0 uses them: all
+  sixteen places of the house, and Shannon, John, Lucia and the player. A place or person without one
+  still gets a furnished room or a stand-in figure. `play/model.js` turns a model into a place;
+  `play/source.js` chooses.
+- Ways out, spots and things to use come from the model's own marks (`extras.kw`), then from
+  `play/house.js`, then from what can be worked out (a clear stretch of wall for a door).
+- Doors in the models are cut out along their hinges and open like the others. Ground that is wet and
+  water reflect the place. Lamps have one switch per room. Open sides outside are fenced or hedged.
+- The baked light is the evening's. People and open doors still shade it, and outside the sky adds the
+  day on top, so noon looks like noon. Indoors it stays evening whatever the hour.
+- The modelled people walk, sit, lie, swim, cook, gesture and talk with the same movement as the
+  stand-ins. Seated hands rest on the thighs, there is a reclining posture for loungers, and clothes
+  take their sitting or lying folds.
+- Pointing at things in a detailed room is quick again: `play/sight.js` keeps a search tree of each
+  place's triangles. Door names that would cover each other now give way to the nearest.
+
+## 2026-12-23 — The areas outside the house, full size
+
+- Eight places modelled in code to match their paintings, and made up where the painter could not see:
+  the street, the mall, the food court, the university quad, the campus cafe, the library, and John
+  and Lucia's lane and lounge. `tools/world3d/areas`: `kit.py` (shapes, surfaces, light), one file a
+  place, `README.md` (how to work on one), `PLAN.md` (sizes, exits, what moves and what is used).
+- `build.sh` bakes their light and writes them to `ui/public/areas` (a .glb, a light picture and one
+  that says which light goes when lamps are switched off). `index.json` lists the places with a model.
+- In 2.0 a place with a model is loaded by `ui/src/play/areas.js`; marks in the file become doors,
+  seats, lamps and things to use (`marks.js`). Any other place, or a failed load, gets the plain room.
+- `ui/dev/area.html?id=<place>` shows one place through the real 2.0 renderer from the painter's eye.
+- The three outdoor places have rain, haze and a wet road; street lamps leave long streaks in it. `LOOK` in `areas.js` holds
+  how each place is graded.
+- Every way in and out was walked both ways, every seat sat on and every thing used, by a script driving the real game code.
+- The places stay at night, as painted, whatever the hour. Not measured yet on a real graphics card.
+- Known differences: the street's houses are browner than painted and its near roof darker; the mall's floor mirrors less.

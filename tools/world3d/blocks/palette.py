@@ -6,11 +6,11 @@ M = {
     'paving': ('#5b5862', .4), 'cobble': ('#4a4149', .35), 'lane': ('#3c3a42', .4), 'drive': ('#55525a', .45), 'water': ('#2d5a66', .08),
     'plinth': ('#4a3530', .7), 'puddle': ('#2b2b33', .1), 'counter': ('#3a2a22', .6),
     # walls
-    'render': ('#b7a78e', .85), 'render-grey': ('#8f8b8e', .85), 'render-tan': ('#a38c70', .85), 'brick': ('#6b5148', .9), 'brick-red': ('#7a4636', .9),
+    'render': ('#b7a78e', .85), 'render-grey': ('#8f8b8e', .85), 'render-tan': ('#a38c70', .85), 'brick': ('#6b5148', .9), 'brick-red': ('#7a4636', .9), 'brick-dark': ('#544c50', .85),
     'stone': ('#8d8782', .85), 'sand': ('#a97f56', .9), 'sand-dark': ('#83603f', .9), 'clad': ('#45424d', .45), 'timber': ('#5f4433', .75),
     'trim': ('#2a2930', .5), 'trim-light': ('#b3aca3', .7), 'frame': ('#222128', .5), 'door': ('#3c2620', .6),
     # roofs
-    'roof-tile': ('#74433a', .6), 'roof-slate': ('#4c4d5c', .4), 'roof-flat': ('#4b4a52', .8),
+    'roof-tile': ('#74433a', .6), 'roof-slate': ('#4c4d5c', .4), 'roof-home': ('#403f4a', .4), 'roof-flat': ('#4b4a52', .8),
     # metal and small things
     'iron': ('#1d1d23', .5), 'metal': ('#8d8f97', .35, .6), 'metal-dark': ('#3d3e46', .45, .4), 'tyre': ('#17171b', .9), 'table': ('#7a5a42', .5),
     'cloth-a': ('#4a4450', .9), 'cloth-b': ('#a89a88', .9), 'cloth-c': ('#6e4d46', .9),

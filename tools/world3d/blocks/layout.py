@@ -95,7 +95,7 @@ def homes(g, rnd):
 
 
 def home(g, rnd):
-    """The home block. The home's own lot is left as bare lawn: the miniature of the real house is set there."""
+    """The home block: the home on its wide lot, neighbours to the west, trees to the east."""
     ground(g, rnd)
     lot = PLAN.get('home_lot', {'x': 8, 'y': 0, 'w': 46, 'd': 46})
     x0 = lot['x'] - lot['w'] / 2
@@ -112,6 +112,20 @@ def home(g, rnd):
             yard_trees(g, rnd, [(-wide / 2 + 2.5, ID / 4 - 3), (wide / 2 - 3, ID / 4 - 4)])
     for x in (x0, x1):
         b.fence(g, x, -ID / 2 + 2, x, ID / 2 - 2, 1.6, 'timber', False)
+    # the home itself, a little west of the middle of its lot, so the pool side has room
+    hx, hy, front = lot['x'] - 5, 2.5, -ID / 2
+    with g.at(hx, hy):
+        b.home_house(g, rnd)
+    pad(g, 'drive', hx - 2.6, (front + hy - 12.5) / 2 - .6, 8.4, hy - 12.5 - front + 1.4)
+    pad(g, 'path', hx + .9, hy - 14.2, 2, 2.4, .09)
+    b.fence(g, x0, hy - 11.6, hx - 6.9, hy - 11.6, 1.8, 'timber', False)
+    b.fence(g, hx + 7, hy - 12.3, x1, hy - 12.3, 1.8, 'timber', False)
+    b.hedge(g, rnd, hx + 2.2, hy - 13.5, hx + 6.6, hy - 13.5, .8, mat='leaf')
+    b.hedge(g, rnd, hx + 15.6, hy - 11, x1 - .8, hy - 11, 1.2)
+    b.hedge(g, rnd, x1 - 1.2, hy - 10, x1 - 1.2, hy + 14, 1.4)
+    b.tree(g, rnd, hx + 7.6, hy - 14.6, 3.6, 'leaf-gold')
+    yard_trees(g, rnd, [(x0 + 3, hy + 17), (hx + 4, hy + 18), (x1 - 4, hy + 16), (x0 + 2.6, hy - 4), (hx - 10.5, hy - 17)])
+    b.garden_lamp(g, hx + 10.5, front + 3, 4.6)
     if IW / 2 - x1 > 5:
         yard_trees(g, rnd, [(right + rnd.uniform(-1, 1), y) for y in (-22, -13, -4, 6, 15, 23)])
 

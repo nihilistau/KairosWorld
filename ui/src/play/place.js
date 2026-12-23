@@ -2,7 +2,10 @@ import * as THREE from 'three'
 import { Exit } from './doors.js'
 import { Kit, ROOMS, reseed } from './furnish.js'
 import { daylight, isOutside, roomKind } from './kinds.js'
+import { skyDome } from './render/sky.js'
+import { made } from './render/surfaces.js'
 import { buildGrid, isOpen, keepReachable, nearest } from './nav.js'
+import { Sight } from './sight.js'
 
 // A place you can be in: its model plus what the game needs to know about it. Made from any
 // scene by makePlace(); the plain rooms at the bottom stand in where no model exists yet.
@@ -30,7 +33,7 @@ export function triangles(roots, skip = () => false) {
 
 /**
  * spec: {id, name, root, solids?, exits: [{to, kind, at, size, part, label, travel}], spots, things,
- *        spawn: {at: [x, z], yaw}, bed, surface, wet, bounds?, floor?, blocks?, skip?}
+ *        spawn: {at: [x, z], yaw}, bed, surface, wet, bounds?, reach?, floor?, steps?, blocks?, skip?, tris?}
  */
 export function makePlace(spec) {
   const root = spec.root
@@ -38,7 +41,7 @@ export function makePlace(spec) {
   const box = new THREE.Box3()
   if (spec.bounds) box.set(new THREE.Vector3(spec.bounds.minX, -1, spec.bounds.minZ), new THREE.Vector3(spec.bounds.maxX, 4, spec.bounds.maxZ))
   else solids.forEach((s) => box.expandByObject(s))
-  const bounds = { minX: Math.max(-30, box.min.x - 0.2), maxX: Math.min(30, box.max.x + 0.2), minZ: Math.max(-30, box.min.z - 0.2), maxZ: Math.min(30, box.max.z + 0.2) }
+  const far = spec.reach || 30, bounds = { minX: Math.max(-far, box.min.x - 0.2), maxX: Math.min(far, box.max.x + 0.2), minZ: Math.max(-far, box.min.z - 0.2), maxZ: Math.min(far, box.max.z + 0.2) }
   const place = {
     id: spec.id, name: spec.name, root, solids, spots: spec.spots || [], things: spec.things || [], exits: [],
     spawn: spec.spawn || { at: [0, 0], yaw: 0 }, bed: spec.bed || { loops: { room: 1 } }, surface: spec.surface || 'wood', wet: !!spec.wet,
@@ -49,7 +52,10 @@ export function makePlace(spec) {
     const s = Math.sin(e.at.yaw), c = Math.cos(e.at.yaw), x = e.at.x + s * 0.32, z = e.at.z + c * 0.32
     return { minX: x - 0.45, maxX: x + 0.45, minZ: z - 0.45, maxZ: z + 0.45 }
   })
-  place.grid = buildGrid(triangles(solids, spec.skip), bounds, { floor: spec.floor || 0, blocks: spec.blocks || [], clears })
+  const tris = spec.tris || triangles(solids, spec.skip)
+  place.sight = new Sight(tris)
+  place.grid = buildGrid(tris, bounds, { floor: spec.floor || 0, blocks: spec.blocks || [], clears: [...clears, ...(spec.steps || [])] })
+  place.grid.steps = spec.steps || null
   // Beyond a door's plane is the next room, not this one.
   place.exits = (spec.exits || []).map((e) => new Exit(place, e))
   opening(place)
@@ -80,27 +86,25 @@ function opening(place) {
 
 // -- plain rooms ------------------------------------------------------------------------------------
 
-const M = (color, roughness = 0.9) => new THREE.MeshStandardMaterial({ color, roughness })
-
 /** A simple furnished room (or open ground) with a door for each way out, for places without a
  *  model. What is in it comes from what the place is for (kinds.js, furnish.js). */
-export function plainPlace({ id, name, kind = 'room', exits = [], now = '' }) {
+export function plainPlace({ id, name, kind = 'room', exits = [], now = '', sky = null }) {
   const root = new THREE.Group(), what = roomKind({ id, name, kind }), R = ROOMS[what], outside = isOutside(what)
   reseed(id)
   // A hall may have doors on its side walls too; any other room is as wide as its doors need.
   const gap = outside ? 2.2 : 1.35, W = Math.max(R.W, what === 'hall' ? 1.6 + exits.length * 0.9 : 0.5 + exits.length * gap), D = R.D, H = 2.6
-  const kit = new Kit(root, W, D)
+  const kit = new Kit(root, W, D, sky)
   const slab = (w, h, d, m, x, y, z) => { const b = kit.box(w, h, d, m, x, y, z, { r: 0 }); b.castShadow = false; return b }
-  const floor = M(R.floor), hole = R.hole
+  const floor = made(R.floor, { planks: 0.42, deck: 0.5, tile: 0.4 }[R.of] ?? 0.8, 0, R.of, { wet: outside }), hole = R.hole
   if (hole) {
     const l = hole.x - hole.w / 2, r = hole.x + hole.w / 2, n = hole.z - hole.d / 2, f = hole.z + hole.d / 2
     slab(W, 0.1, n + D / 2, floor, 0, -0.1, (n - D / 2) / 2); slab(W, 0.1, D / 2 - f, floor, 0, -0.1, (f + D / 2) / 2)
     slab(l + W / 2, 0.1, hole.d, floor, (l - W / 2) / 2, -0.1, hole.z); slab(W / 2 - r, 0.1, hole.d, floor, (r + W / 2) / 2, -0.1, hole.z)
   } else slab(W, 0.1, D, floor, 0, -0.1, 0)
   if (!outside) {
-    const wall = M(R.wall), trim = M(0x2f2a30)
+    const wall = made(R.wall, 0.88, 0, R.wallOf || 'plaster'), trim = made(0x1f1c20, 0.6, 0, 'wood')
     slab(W + 0.2, H, 0.1, wall, 0, 0, -D / 2 - 0.05); slab(W + 0.2, H, 0.1, wall, 0, 0, D / 2 + 0.05)
-    slab(0.1, H, D, wall, -W / 2 - 0.05, 0, 0); slab(0.1, H, D, wall, W / 2 + 0.05, 0, 0); slab(W, 0.1, D, M(0x5b5660), 0, H, 0)
+    slab(0.1, H, D, wall, -W / 2 - 0.05, 0, 0); slab(0.1, H, D, wall, W / 2 + 0.05, 0, 0); slab(W, 0.1, D, made(0x5a565e, 0.92, 0, 'plaster'), 0, H, 0)
     slab(W, 0.09, 0.02, trim, 0, 0, -D / 2 + 0.01); for (const s of [-1, 1]) slab(0.02, 0.09, D, trim, s * (W / 2 - 0.01), 0, 0)
   }
   R.make(kit)
@@ -113,34 +117,47 @@ export function plainPlace({ id, name, kind = 'room', exits = [], now = '' }) {
   slots.push({ x: -W / 2, z: 0.4, yaw: Math.PI / 2 }, { x: W / 2, z: 0.4, yaw: -Math.PI / 2 }, { x: -W / 2, z: -1.4, yaw: Math.PI / 2 }, { x: W / 2, z: -1.4, yaw: -Math.PI / 2 })
   const list = exits.slice(0, slots.length).map((e, i) => ({ ...e, kind: outside ? 'path' : e.kind || 'hinge', at: slots[i] }))
   if (outside) {
-    const leaf = M(0x24331f, 1), hedge = (w, d, x, z) => kit.box(w, 1.15, d, leaf, x, 0, z, { r: 0.12 })
-    hedge(W, 0.5, 0, -D / 2 - 0.1); hedge(0.5, D, -W / 2 - 0.1, 0); hedge(0.5, D, W / 2 + 0.1, 0)
+    // A board fence with planting in front of it, lit from below, and a hedge along the way in.
+    const leaf = made(0x141d10, 1, 0, 'leaf'), board = made(0x2f231e, 0.75, 0, 'deck'), post = made(0x1b1513, 0.7, 0, 'wood')
+    const hedge = (w, d, x, z) => { kit.box(w, 0.95, d, leaf, x, 0, z, { r: 0.12 }); kit.leaves(Math.round(Math.max(w, d) * 150), x, 0.52, z, w / 2, 0.5, d / 2 + 0.02, { size: 0.055, box: true }) }
+    const fence = (len, x, z, yaw) => { kit.box(len, 1.75, 0.04, board, x, 0, z, { yaw, r: 0 }); for (let i = 0; i <= len / 2; i++) { const o = i * 2 - len / 2; kit.box(0.09, 1.86, 0.09, post, x + Math.cos(yaw) * o, 0, z - Math.sin(yaw) * o) } }
+    fence(W, 0, -D / 2 - 0.12, 0); fence(D, -W / 2 - 0.12, 0, Math.PI / 2); fence(D, W / 2 + 0.12, 0, Math.PI / 2)
+    const beds = Math.round(W / 1.5)
+    for (let i = 0; i < beds; i++) { const x = (i + 0.5) / beds * W - W / 2; if (what !== 'garden') kit.leaves(130, x, 0.42, -D / 2 + 0.16, 0.5, 0.42 + (i * 7 % 3) * 0.12, 0.2, { size: 0.075, shell: 0.3 }); if (i % 3 === 1) kit.uplight(x, -D / 2 + 0.42) }
     let from = -W / 2
     for (const x of [...list.filter((e) => e.at.z === D / 2).map((e) => e.at.x), W / 2 + 0.75]) { const to = x - 0.75; if (to - from > 0.2) hedge(to - from, 0.4, (from + to) / 2, D / 2 + 0.1); from = x + 0.75 }
     far = new THREE.Mesh(new THREE.CircleGeometry(80, 48), new THREE.MeshBasicMaterial({ toneMapped: true })); far.rotation.x = -Math.PI / 2; far.position.y = hole ? -1.7 : -0.12; far.userData.ghost = true; root.add(far)
   }
-  const fill = new THREE.HemisphereLight(outside ? 0xaab4d8 : 0xd6cfe0, outside ? 0x4a4038 : 0x7a675c, 1.35); root.add(fill)
-  const main = outside ? new THREE.DirectionalLight(0xffffff, 1) : new THREE.SpotLight(0xffe0bd, 17, 14, 1.32, 1, 1.5)
-  if (outside) { main.position.set(6, 12, 5); Object.assign(main.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, far: 40 }) } else main.position.set(0.2, H - 0.06, 0.5)
-  main.target.position.set(0, 0, -0.3)
-  main.castShadow = true; main.shadow.mapSize.set(1024, 1024); main.shadow.camera.near = 0.1; main.shadow.bias = -0.0008; main.shadow.normalBias = 0.03; main.shadow.radius = 5
-  root.add(main, main.target)
+  // Nearly all light comes from lamps and from what the walls and sky give back (render/probe.js).
+  // This one stands for the sky's own direction, so it is only there outside.
+  let main = null
+  if (outside) {
+    main = new THREE.DirectionalLight(0xffffff, 1); main.position.set(6, 12, 5); main.target.position.set(0, 0, -0.3); Object.assign(main.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, far: 40 })
+    main.castShadow = true; main.shadow.mapSize.set(1024, 1024); main.shadow.bias = -0.0008; main.shadow.normalBias = 0.03; main.shadow.radius = 5; root.add(main, main.target); kit.lamps.push(main)
+  }
+  kit.merge()
   const place = makePlace({
     id, name, root, exits: list, spawn: { at: [0, D / 2 - 1.1], yaw: 0 }, surface: R.surface, wet: R.wet, bed: { echo: outside ? 0.02 : 0.16, ...R.bed, loops: { ...R.bed.loops } },
     spots: kit.spots, things: kit.things, blocks: kit.blocks, bounds: outside ? { minX: -W / 2, maxX: W / 2, minZ: -D / 2, maxZ: D / 2 + 0.6 } : undefined,
   })
+  Object.assign(place, {
+    lamps: kit.lamps, ticks: kit.ticks, probe: [0, outside ? 1.7 : 1.5, outside ? 1 : D * 0.16], walls: outside ? null : { min: [-W / 2, 0, -D / 2], max: [W / 2, H, D / 2] },
+    air: outside ? { lamp: 0.012, fog: 0.012, fall: 0.25, rain: 1, start: 3, color: new THREE.Color(0x1c1a26) } : { lamp: 0.0035 }, look: { fill: outside ? 1.4 : 1.5 }, wetness: outside ? 1 : 0,
+  })
+  const C = (night, day, gold, d, g) => new THREE.Color(night).lerp(new THREE.Color(day), d).lerp(new THREE.Color(gold), g * 0.7)
+  const panes = kit.lamps.filter((l) => l.userData.window)
+  if (panes.length) {
+    // Windows let in what the sky has: a little violet at night, most of the light by day.
+    for (const l of panes) l.userData.night = l.intensity
+    place.clock = (iso) => { const { day, gold } = daylight(iso); for (const l of panes) { l.intensity = l.userData.night * (1 + day * 7); l.color.copy(C(0x9a94c4, 0xe6e6e8, 0xffc392, day, gold)) } return day }
+    place.clock(now)
+  }
   if (outside) {
-    // The sky, and the light it gives, follow the world's clock.
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(90, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { low: { value: new THREE.Color() }, high: { value: new THREE.Color() } },
-      vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: 'uniform vec3 low, high; varying vec3 d; void main(){ gl_FragColor=vec4(mix(low, high, pow(clamp(normalize(d).y,0.,1.),.55)),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }))
-    sky.userData.ghost = true; sky.renderOrder = -1; root.add(sky)
-    const C = (night, day, gold, d, g) => new THREE.Color(night).lerp(new THREE.Color(day), d).lerp(new THREE.Color(gold), g * 0.7)
+    // The sky, and the light it gives, follow the world's clock (sky.js paints it).
+    if (sky) root.add(skyDome(sky))
     place.clock = (iso) => {
       const { day, gold } = daylight(iso)
-      sky.material.uniforms.low.value.copy(C(0x1a2030, 0xa9b7c6, 0xd98a5c, day, gold)); sky.material.uniforms.high.value.copy(C(0x0a0e1a, 0x6485ab, 0x5a5f8c, day, gold))
-      far.material.color.copy(C(0x10161a, 0x5d6b52, 0x5a4a40, day, gold)); kit.dim?.(0.75 + day * 1.3)
-      fill.intensity = 0.9 + day * 1.5; main.intensity = 0.45 + day * 3.3; main.color.copy(C(0xb9c2e0, 0xfff2df, 0xffb27a, day, gold))
+      far.material.color.copy(C(0x0c0c10, 0x3c4038, 0x2c2428, day, gold)); main.intensity = 0.3 + day * 0.9; main.color.copy(C(0x8f8ac0, 0xdfe4f0, 0xffb07a, day, gold)); place.air.color.copy(C(0x15131c, 0x7d818c, 0x5a3d42, day, gold))
       const l = place.bed.loops; if ('crickets' in l) l.crickets = day > 0.6 ? 0 : 0.8
       return day
     }

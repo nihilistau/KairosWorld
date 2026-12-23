@@ -38,6 +38,7 @@ from kworld.memory import worker as mworker
 from kworld.config import ROOT
 from kworld.world import media as wmedia
 from kworld.world import presence
+from kworld.world import scene3d as wscene3d
 from kworld.world import state as wstate
 
 from kworld import __version__
@@ -332,6 +333,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         b = load_world(path)
         out["world"] = {"id": world_id, "name": b.world.name if b.world else world_id, "kind": b.world.kind if b.world else "companion"}
         out["user"] = vars(u)
+        out["location"]["exits"] = presence.exits(b, out["location"]["id"])
         bd = wmedia.backdrop(b, out["location"]["id"])
         if bd is not None:
             out["backdrop"] = wmedia.as_dict(world_id, bd)
@@ -471,6 +473,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not fp.is_file():
             raise HTTPException(404, "the file is missing")
         return FileResponse(fp, headers={"Cache-Control": "max-age=3600"})
+
+    @app.get("/v1/worlds/{world_id}/scene3d")
+    def scene3d(world_id: str) -> dict[str, Any]:
+        """The places and people that have a 3D model; {"places": {}} in a world without any."""
+        path = world_dir(world_id)
+        try:
+            return wscene3d.manifest(path, world_id)
+        except wscene3d.Scene3DError as err:
+            raise HTTPException(422, str(err)) from None
+
+    @app.get("/v1/worlds/{world_id}/scene3d/file/{rel:path}")
+    def scene3d_file(world_id: str, rel: str, v: str | None = None) -> FileResponse:
+        path = world_dir(world_id)
+        try:
+            fp = wscene3d.file_path(path, rel)
+        except wscene3d.Scene3DError as err:
+            raise HTTPException(400, str(err)) from None
+        if not fp.is_file():
+            raise HTTPException(404, f"no model {rel!r}")
+        # A url with a version never changes what it means, so the browser can keep it for good.
+        cache = "max-age=31536000, immutable" if v else "no-cache"
+        return FileResponse(fp, media_type=wscene3d.TYPES[fp.suffix.lower()], headers={"Cache-Control": cache})
 
     @app.get("/v1/worlds/{world_id}/life")
     def life_now(world_id: str) -> dict[str, Any]:

@@ -113,6 +113,7 @@ const KINDS = {
   open: { name: 'Open it', off: 'Close it', toggle: true, shot: 'click' },
   book: { name: 'Look at the books', shot: 'book', said: 'looks through the books' },
   glass: { name: 'Pick up the glass', shot: 'clink', said: 'has a sip of wine' },
+  look: { name: 'Take a look', said: 'takes a look' },
   splash: { name: 'Splash the water', shot: 'splash', said: 'splashes the water' },
 }
 
@@ -120,7 +121,7 @@ const KINDS = {
 export function makeThing(root, spec, i = 0) {
   const k = KINDS[spec.use]
   if (!k) return null
-  const t = { id: spec.id || `${spec.use}-${i}`, use: spec.use, at: V(spec.at), r: spec.hit || 0.2, on: !!spec.on, toggle: k.toggle, loop: k.loop, shot: k.shot, shotOff: k.shotOff, level: spec.level ?? k.level,
+  const t = { id: spec.id || `${spec.use}-${i}`, use: spec.use, at: V(spec.at), r: spec.hit || 0.2, on: !!spec.on, toggle: k.toggle, loop: k.loop, shot: spec.shot || k.shot, shotOff: k.shotOff, level: spec.level ?? k.level,
     name: spec.name || k.name, off: spec.off || k.off, said: spec.said ?? k.said, saidOff: spec.saidOff ?? k.saidOff }
   k.make?.(t, root, spec)
   if (spec.part) { let u = t.on ? 1 : 0; const tick = t.tick; t.tick = (dt, c) => { tick?.(dt, c); const n = ease(u, t.on ? 1 : 0, dt, 5); if (Math.abs(n - u) > 1e-5) { u = n; spec.part.set(u) } } }

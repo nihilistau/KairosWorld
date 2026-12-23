@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { Body, REST, pose } from './body.js'
 import { DOINGS, GESTURES, MOODS, POSTURES, stride, walk } from './moves.js'
-import { findPath, isOpen, nearest, slide } from './nav.js'
+import { findPath, heightAt, isOpen, nearest, slide } from './nav.js'
 import { PROPS } from './props.js'
 
 // Someone in the scene: where they are, what they are up to, and the movement that shows it.
@@ -12,6 +12,7 @@ const KEYS = Object.keys(REST)
 const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a))
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const smooth = (u) => u * u * (3 - 2 * u)
+const FIT = { sit: 'sit', stool: 'sit', lie: 'lie', recline: 'recline', lean: 'lean', float: 'swim' }
 const IDLES = ['hair', 'stretch', 'armsCrossed', 'handsHips', 'think', 'sigh']
 
 export class Person {
@@ -31,7 +32,7 @@ export class Person {
     this.look = null           // a THREE.Vector3 to look at, or null
     this.weight = 1; this.nextShift = 3; this.nextIdle = 8 + Math.random() * 12
     this.nextBlink = 2; this.blinkT = -1
-    this.mouth = 0
+    this.mouth = 0; this.fits = {}
     this.pace = build === 'male' ? 1.3 : 1.22
     this.prop = null; this.seat = null
     this.eyes = this.body.bones?.filter((b) => /^eye[._]?(l|r)$/i.test(b.name)) || []
@@ -63,7 +64,7 @@ export class Person {
   settle(spot, v = 0) {
     this.seat = spot
     this.path = null
-    const at = { sit: 'sit', stool: 'stool', lie: 'lie', lean: 'lean', float: 'float' }[spot.kind] || 'stand'
+    const at = { sit: 'sit', stool: 'stool', lie: 'lie', recline: 'recline', lean: 'lean', float: 'float' }[spot.kind] || 'stand'
     this.posture = { name: at, h: spot.h ?? 0.45, v }
     this.slideTo = { x: spot.x, z: spot.z, yaw: spot.yaw ?? this.yaw, y: spot.y || 0 }
   }
@@ -109,6 +110,8 @@ export class Person {
     // Ease every number: quick when walking, soft otherwise.
     const slow = 1 - Math.exp(-dt * (this.speed > 0.1 ? 14 : 7)), quick = 1 - Math.exp(-dt * 26)
     for (const k of KEYS) this.cur[k] += (p[k] - this.cur[k]) * (k === 'mouth' || k === 'blink' ? quick : slow)
+    const wear = FIT[this.posture.name]
+    for (const n of new Set(Object.values(FIT))) { const to = n === wear ? 1 : 0, w = this.fits[n] || 0; if (w !== to) this.body.fit(n, this.fits[n] = Math.abs(to - w) < 0.01 ? to : w + (to - w) * slow) }
     this.body.apply(this.cur)
     this.sync()
     if (this.prop) this.carry()
@@ -163,6 +166,7 @@ export class Person {
       this.turning = Math.abs(off) > 0.12
       if (Math.abs(off) < 0.02) this.turnTo = null
     } else this.turning = false
+    if (!this.slideTo && grid) this.y += (heightAt(grid, this.x, this.z) - this.y) * (1 - Math.exp(-dt * 12))
     this.phase = (this.phase + (Math.max(this.speed, this.turning ? 0.5 : 0) * dt) / stride(Math.max(0.3, this.speed))) % 1
   }
 
@@ -225,11 +229,9 @@ export class Person {
 
   // Hand targets in moves.js are for someone standing. Seated, they come down with the shoulders.
   over(p, o, w) {
-    const drop = this.seated ? p.hipY : 0
-    for (const k in o) {
-      const v = /^h[LR]y$/.test(k) ? o[k] + drop : o[k]
-      p[k] += (v - p[k]) * w
-    }
+    // A hand that goes somewhere leaves the turn it had at rest, unless it is given one.
+    for (const s of ['L', 'R']) if (`h${s}x` in o) for (const k of [`t${s}`, `b${s}`]) if (!(k in o)) p[k] *= 1 - w
+    for (const k in o) p[k] += (o[k] - p[k]) * w
   }
 
   tick(dt) { this.gestures = this.gestures.filter((g) => { g.t += dt; return g.t < g.len }) }

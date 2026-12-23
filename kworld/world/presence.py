@@ -147,6 +147,17 @@ def route(bundle: WorldBundle, start: str, goal: str) -> Optional[tuple[int, lis
     return None
 
 
+def exits(bundle: WorldBundle, location: str) -> list[dict[str, Any]]:
+    """The places you can step straight into from here, nearest first, with the minutes each takes.
+    `out` marks the building or area this place is part of: its way out."""
+    loc = bundle.locations.get(location)
+    mine = loc.connections if loc else []
+    near = sorted(_edges(bundle).get(location, {}).items(),
+                  key=lambda e: (e[1], mine.index(e[0]) if e[0] in mine else len(mine)))
+    return [{"id": lid, "name": bundle.locations[lid].name, "minutes": m,
+             "out": bool(loc and loc.parent == lid)} for lid, m in near]
+
+
 def site(bundle: WorldBundle, location: str) -> str:
     """The building or area a place belongs to (the child of the region): 'home' for the kitchen."""
     path = location_path(bundle, location)

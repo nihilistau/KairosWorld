@@ -1,5 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api } from './api.js'
+import World3DView from './World3DView.jsx'
+import { canDraw3d } from './scene3d.js'
 import { BUILTIN, PANELS, bestColumns, clamp, fill, loadLayouts, presets, storeLayouts } from './layouts.js'
 
 // The room's stage as movable panels: the world (pictures and clips of where you are), the
@@ -231,8 +233,8 @@ const label = (m) => {
   return parts[parts.length - 1] || n
 }
 
-// "Auto" plus one pill per group; a group opens a row of its choices.
-function Pills({ groups, names, items, pick, onPick, open, onOpen, extra }) {
+// "Auto" (or the place itself, `home`) plus one pill per group; a group opens a row of its choices.
+function Pills({ groups, names, items, pick, onPick, open, onOpen, home, extra }) {
   const present = groups.filter((g) => items.some((m) => m.group === g))
   const list = open ? items.filter((m) => m.group === open) : []
   if (!present.length && !extra) return null
@@ -240,7 +242,7 @@ function Pills({ groups, names, items, pick, onPick, open, onOpen, extra }) {
     <div className="pills" onPointerDown={(e) => e.stopPropagation()}>
       <div className="pill-row">
         <button className={`pill ${!pick ? 'on' : ''}`} onClick={() => { onPick(null); onOpen(null) }}
-                title="Let the world choose">Auto</button>
+                title={home ? 'Back to the place itself' : 'Let the world choose'}>{home || 'Auto'}</button>
         {present.map((g) => {
           const n = items.filter((m) => m.group === g).length
           const has = items.find((m) => m.id === pick)?.group === g
@@ -284,23 +286,37 @@ export function usePicks(world) {
 // -- the world panel -------------------------------------------------------------------------------
 
 const PLACE_GROUPS = ['here', 'around', 'video', 'event', 'object']
+const isStill = (m) => m.type === 'image' && (m.group === 'here' || m.group === 'around')
 
-export function WorldPanel({ items = [], location, picks, setPick, moment, onMomentDone }) {
+// The location view. A place with a 3D model is simply that: you are in it, live, with whoever is
+// here, and its doors take you on. Its still pictures are not offered (the model replaces them);
+// clips, events and things play over it when picked. A place without a model shows its pictures.
+// `paused` stops the drawing while another window is in front; `onGo` (place id) moves you.
+export function WorldPanel({ items = [], location, picks, setPick, moment, onMomentDone, scene, people = [], speaking, paused, onGo }) {
   const key = `place:${location?.id}`
-  const pick = picks[key]
   const [open, setOpen] = useState(null)
   const [all, setAll] = useState(false)
   const body = useRef(null)
   const size = useSize(body)
   useEffect(() => { setOpen(null); setAll(false) }, [location?.id])
   const names = { here: location?.name || 'Here', around: 'Around', video: 'Clips', event: 'Happening', object: 'Things here' }
-  const chosen = items.find((m) => m.id === pick)
+  const narrow = useNarrow()
+  const has3d = !!scene?.places?.[location?.id] && canDraw3d()
+  const offer = has3d ? items.filter((m) => !isStill(m)) : items
+  const chosen = offer.find((m) => m.id === picks[key])     // a still picked before there was a model no longer counts
+  const pick = chosen ? chosen.id : has3d ? null : picks[key]
+  const in3d = has3d && !chosen
+  const crowd = people.map((p) => ({ ...p, location: location?.id }))
   const auto = items.find((m) => m.type === 'image') || items[0]
   const m = chosen || auto
   const grid = all ? items.filter((x) => x.type === 'image' && (!open || x.group === open)) : []
   const cols = bestColumns(grid.length, size.w, size.h, 16 / 10)
   return (
     <div className="world-panel" ref={body}>
+      {in3d && (
+        <World3DView scene={scene} place={location.id} names={{ [location.id]: location.name }} people={crowd}
+                     speaking={speaking} paused={paused || !!moment} scroll={narrow} />
+      )}
       {moment ? (
         <div className="tile moment">
           <Shown m={moment} fit="contain" onEnded={moment.type === 'video' ? onMomentDone : undefined} />
@@ -314,7 +330,7 @@ export function WorldPanel({ items = [], location, picks, setPick, moment, onMom
             </div>
           ))}
         </div>
-      ) : m ? (
+      ) : in3d ? null : m ? (
         <div className="tile"><Shown m={m} /></div>
       ) : (
         <div className="panel-empty">
@@ -323,13 +339,34 @@ export function WorldPanel({ items = [], location, picks, setPick, moment, onMom
         </div>
       )}
       {!moment && (
-        <Pills groups={PLACE_GROUPS} names={names} items={items} pick={pick} open={open} onOpen={setOpen}
-               onPick={(id) => { setPick(key, id); setAll(false) }}
-               extra={items.filter((x) => x.type === 'image').length > 1 && (
-                 <button className={`pill ${all ? 'on' : ''}`} onClick={() => setAll(!all)}
-                         title="Show every picture at once">All</button>
-               )} />
+        <div className="pills-foot">
+          {in3d && <Exits to={location.exits} onGo={onGo} />}
+          <Pills groups={PLACE_GROUPS} names={names} items={offer} pick={pick} open={open} onOpen={setOpen}
+                 home={has3d ? location.name : null}
+                 onPick={(id) => { setPick(key, id); setAll(false) }}
+                 extra={!has3d && items.filter((x) => x.type === 'image').length > 1 && (
+                   <button className={`pill ${all ? 'on' : ''}`} onClick={() => setAll(!all)}
+                           title="Show every picture at once">All</button>
+                 )} />
+        </div>
       )}
+    </div>
+  )
+}
+
+// The ways out of the place you are in: one click takes you there, with whoever is with you.
+function Exits({ to = [], onGo }) {
+  const [going, setGoing] = useState(false)
+  if (!to.length || !onGo) return null
+  const go = async (id) => { setGoing(true); try { await onGo(id) } finally { setGoing(false) } }
+  return (
+    <div className="pill-row exits" role="group" aria-label="Go to" onPointerDown={(e) => e.stopPropagation()}>
+      <span>Go to</span>
+      {to.map((p) => (
+        <button key={p.id} className="pill" disabled={going} onClick={() => go(p.id)}
+                title={p.minutes >= 5 ? `${p.minutes} min away; the clock moves on` : `Go to ${p.name}, with whoever is with you`}>
+          {p.name}{p.out ? ' (way out)' : ''}{p.minutes >= 5 ? <small>{p.minutes} min</small> : null}</button>
+      ))}
     </div>
   )
 }
