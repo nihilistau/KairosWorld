@@ -33,7 +33,7 @@ export function triangles(roots, skip = () => false) {
 
 /**
  * spec: {id, name, root, solids?, exits: [{to, kind, at, size, part, label, travel}], spots, things,
- *        spawn: {at: [x, z], yaw}, bed, surface, wet, bounds?, reach?, floor?, steps?, blocks?, skip?, tris?}
+ *        spawn: {at: [x, z], yaw}, bed, surface, wet, bounds?, reach?, floor?, steps?, blocks?, clears?, skip?, tris?}
  */
 export function makePlace(spec) {
   const root = spec.root
@@ -54,7 +54,7 @@ export function makePlace(spec) {
   })
   const tris = spec.tris || triangles(solids, spec.skip)
   place.sight = new Sight(tris)
-  place.grid = buildGrid(tris, bounds, { floor: spec.floor || 0, blocks: spec.blocks || [], clears: [...clears, ...(spec.steps || [])] })
+  place.grid = buildGrid(tris, bounds, { floor: spec.floor || 0, blocks: spec.blocks || [], clears: [...clears, ...(spec.steps || []), ...(spec.clears || [])] })
   place.grid.steps = spec.steps || null
   // Beyond a door's plane is the next room, not this one.
   place.exits = (spec.exits || []).map((e) => new Exit(place, e))

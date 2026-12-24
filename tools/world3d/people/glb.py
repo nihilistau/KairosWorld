@@ -19,6 +19,16 @@ class GLB:
                   "nodes": [], "meshes": [], "materials": [], "textures": [], "images": [], "samplers": [{"magFilter": 9729, "minFilter": 9987}],
                   "accessors": [], "bufferViews": [], "skins": [], "animations": []}
 
+    @classmethod
+    def read(cls, path):
+        """A file this class wrote, to go on with."""
+        d = open(path, "rb").read(); n = struct.unpack("<I", d[12:16])[0]; g = cls(); g.j = json.loads(d[20:20 + n]); g.bin = bytearray(d[28 + n:])
+        g.bones = {g.j["nodes"][k]["name"]: k for k in g.j["skins"][0]["joints"]}; return g
+
+    def note(self, **k):
+        """Things the app should know, on the scene (three.js: gltf.scene.userData)."""
+        self.j["scenes"][0].setdefault("extras", {}).update(k)
+
     def view(self, data, target=None):
         self.bin += b"\0" * (-len(self.bin) % 4)
         v = {"buffer": 0, "byteOffset": len(self.bin), "byteLength": len(data)}

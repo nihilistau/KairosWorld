@@ -44,6 +44,8 @@ export class BlockMapEngine {
       uFocus: { value: new THREE.Vector4(0, 0, plan.block.w / 2, plan.block.d / 2) }, uDim: { value: 0 }, uNear: { value: 0 },
       uEdge: { value: new THREE.Vector3((TW * 3 + 3) / 2, (TD * 3 + 3) / 2, 9) } }
     this.addBase()
+    this.rain = rain(this.shared)
+    this.scene.add(this.rain)
     this.figures = new THREE.Group()
     this.scene.add(this.figures)
     this.scene.add(new THREE.HemisphereLight(0xb8bfe0, 0x40352f, 2.2))
@@ -71,10 +73,15 @@ export class BlockMapEngine {
       s.absarc(cx, cy, r, a * Math.PI, (a + 0.5) * Math.PI)
     }
     const g = new THREE.ExtrudeGeometry(s, { depth: 7, bevelEnabled: true, bevelSize: 0.8, bevelThickness: 0.8, bevelSegments: 3, curveSegments: 10 })
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x5a4038, roughness: 0.6 }))
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x2b2224, roughness: 0.75 }))
     m.rotation.x = Math.PI / 2
     m.position.y = -1.2
     this.scene.add(m)
+    // dark ground just under the roads, so nothing shines through where two blocks meet
+    const under = new THREE.Mesh(new THREE.PlaneGeometry(TW * 3 - 1, TD * 3 - 1), new THREE.MeshBasicMaterial({ color: 0x12131b, toneMapped: false }))
+    under.rotation.x = -Math.PI / 2
+    under.position.y = -0.22
+    this.scene.add(under)
     // a soft shadow under it all
     const c = document.createElement('canvas')
     c.width = c.height = 128
@@ -90,7 +97,7 @@ export class BlockMapEngine {
 
   async load(base) {
     const gltf = new GLTFLoader(), tex = new THREE.TextureLoader()
-    const glow = halo()
+    const glow = this.glow = halo()
     await Promise.all(plan.blocks.map(async (b) => {
       const [g, light] = await Promise.all([gltf.loadAsync(`${base}${b.id}.glb`), tex.loadAsync(`${base}${b.id}.webp`)])
       if (this.gone) return
@@ -280,13 +287,19 @@ export class BlockMapEngine {
     const flat = Math.cos(v.tilt) * v.dist
     this.camera.position.set(v.target.x + Math.sin(v.turn) * flat, v.target.y + Math.sin(v.tilt) * v.dist, v.target.z + Math.cos(v.turn) * flat)
     this.camera.lookAt(v.target)
+    this.camera.near = Math.max(2, v.dist * 0.1)             // further out needs no depth steps close by, and surfaces a few cm apart need them all
+    this.camera.updateProjectionMatrix()
     this.camera.updateMatrixWorld()
     this.shared.uTime.value += dt
     this.setLevel()
     const { uDim, uFocus, uNear } = this.shared              // the block you are on stands out from the rest
     if (this.at) { const m = middle(blockOf[this.at]); if (uDim.value < 0.02) { uFocus.value.x = m.x; uFocus.value.y = m.z } uFocus.value.x += (m.x - uFocus.value.x) * k; uFocus.value.y += (m.z - uFocus.value.y) * k }
     uDim.value += ((this.at ? 0.75 : 0) - uDim.value) * k
-    uNear.value = this.level === 'world' ? 0 : v.dist * 0.62
+    uNear.value = this.level === 'world' ? 0 : v.dist * 0.56
+    const far = v.dist / this.fit                            // rain close by, none over the whole map, where it would only blur it
+    this.rain.material.uniforms.uBox.value.set(v.dist * 1.3, v.dist * 0.62, v.dist * 1.3)
+    this.rain.material.uniforms.uAt.value.copy(v.target)
+    this.rain.material.uniforms.uOn.value = 0.2 * (1 - THREE.MathUtils.smoothstep(far, 130, 235))
     const big = THREE.MathUtils.clamp(v.dist / 42, 1, 6.5)
     for (const f of this.figures.children) {
       f.scale.setScalar(big)
@@ -298,10 +311,12 @@ export class BlockMapEngine {
 
   draw() {
     const r = this.renderer
-    for (const o of this.scene.children) o.visible = o === this.world
+    const shown = this.scene.children.filter((o) => o.visible)
+    for (const o of shown) o.visible = o === this.world
     r.setClearColor(0x1d1e2a)
     this.world.scale.y = -1                                 // the same view upside down, for the wet ground to show
     this.shared.uFlip.value = 1
+    if (this.glow) this.glow.opacity = 0.15
     this.shared.uMirror.value = null                        // a picture cannot be drawn and read at once
     r.setRenderTarget(this.mirror)
     const tone = r.toneMapping
@@ -309,10 +324,11 @@ export class BlockMapEngine {
     r.render(this.scene, this.camera)
     r.setRenderTarget(null)
     r.toneMapping = tone
+    if (this.glow) this.glow.opacity = 1
     this.world.scale.y = 1
     this.shared.uFlip.value = 0
     this.shared.uMirror.value = this.mirror.texture
-    for (const o of this.scene.children) o.visible = true
+    for (const o of shown) o.visible = true
     r.setClearColor(0x17171d)
     r.render(this.scene, this.camera)
   }
@@ -340,8 +356,9 @@ export class BlockMapEngine {
       v.project(this.camera)
       const x = (v.x * 0.5 + 0.5) * this.w
       let y = (0.5 - v.y * 0.5) * this.h
-      while (show && taken.some((t) => Math.abs(t[0] - x) < 120 && Math.abs(t[1] - y) < 34)) y -= 12
-      if (show) taken.push([x, y])
+      const wide = Math.max(l.name.textContent.length * 7.4, l.who.textContent.length * 6.4) + 30, high = l.who.textContent ? 46 : 32
+      while (show && taken.some((t) => Math.abs(t[0] - x) < (t[2] + wide) / 2 && y > t[1] - t[3] - 4 && y - high - 4 < t[1])) y -= 6
+      if (show) taken.push([x, y, wide, high])
       l.b.classList.toggle('off', !show || v.z > 1)
       l.b.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
     }
@@ -374,12 +391,41 @@ function figure(p) {
   return g
 }
 
+// Thin streaks in a box round what you look at. They stay put over the ground while the view slides.
+function rain(shared, n = 1500) {
+  const seed = new Float32Array(n * 6), end = new Float32Array(n * 2)
+  for (let i = 0; i < n; i++) {
+    const p = [Math.random(), Math.random(), Math.random()]
+    seed.set([...p, ...p], i * 6); end[i * 2 + 1] = 1
+  }
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(seed, 3)).setAttribute('end', new THREE.BufferAttribute(end, 1))
+  const m = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { uTime: shared.uTime, uBox: { value: new THREE.Vector3(1, 1, 1) }, uAt: { value: new THREE.Vector3() }, uOn: { value: 0 } },
+    vertexShader: `
+      attribute float end; uniform vec3 uBox, uAt; uniform float uTime; varying float vA;
+      void main() {
+        float fall = uTime * (1.1 + .5 * position.x);
+        vec3 p = fract(vec3(position.x, position.y - fall, position.z) - uAt / uBox * vec3(1., 0., 1.));
+        vA = (1. - end) * smoothstep(0., .08, p.y) * smoothstep(1., .85, p.y) * (.5 + .5 * position.z);
+        vec3 w = vec3((p.x - .5) * uBox.x + uAt.x, p.y * uBox.y, (p.z - .5) * uBox.z + uAt.z);
+        w += vec3(.06, 1., .02) * end * uBox.y * (.035 + .03 * position.z);
+        gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.);
+      }`,
+    fragmentShader: 'uniform float uOn; varying float vA; void main() { gl_FragColor = vec4(.68, .72, .86, vA * uOn); }',
+  })
+  const o = new THREE.LineSegments(g, m)
+  o.frustumCulled = false
+  o.visible = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  return o
+}
+
 function halo() {
   const c = document.createElement('canvas')
   c.width = c.height = 64
   const x = c.getContext('2d')
   const g = x.createRadialGradient(32, 32, 0, 32, 32, 32)
-  g.addColorStop(0, 'rgba(255,190,110,1)'); g.addColorStop(0.15, 'rgba(255,150,60,.6)'); g.addColorStop(0.5, 'rgba(255,125,40,.16)'); g.addColorStop(1, 'rgba(255,140,60,0)')
+  g.addColorStop(0, 'rgba(255,196,120,.75)'); g.addColorStop(0.1, 'rgba(255,164,78,.5)'); g.addColorStop(0.35, 'rgba(255,140,56,.17)'); g.addColorStop(1, 'rgba(255,130,50,0)')
   x.fillStyle = g; x.fillRect(0, 0, 64, 64)
-  return new THREE.PointsMaterial({ map: new THREE.CanvasTexture(c), size: 9, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
+  return new THREE.PointsMaterial({ map: new THREE.CanvasTexture(c), size: 11, sizeAttenuation: true, toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
 }

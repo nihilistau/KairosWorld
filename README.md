@@ -144,6 +144,12 @@ replaces are kept in that copy's `var/sync-backup-<date>-<time>/`.
 A world's live data (scenes, state, edit log, portraits, memories) is in `.gitignore`, so the
 repo holds the world's starting files and your chats stay on your PC.
 
+## Credits
+
+The 3D avatars are sculpted from [MakeHuman](https://static.makehumancommunity.org)'s base mesh, shape targets, face
+units and skeleton, which its makers released under CC0. Their faces, hair, clothes and movements, and the 3D places, were
+made for this project (`tools/world3d`).
+
 ## Licence
 
 [MIT](LICENSE).

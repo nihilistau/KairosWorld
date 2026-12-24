@@ -111,6 +111,33 @@ def worn_rug(color, dark=0.62, seed=9, w=1024, h=1024, cells=(7, 5), dash=(34, 2
 
 
 @tex.cached
+def rug_strokes(color, dark=0.62, seed=9, size=2048, ticks=90000, length=(6, 15), thick=(3, 6), drift=1.5, lean=26):
+    """A low looped rug as a painter sets it down: worn paler and darker patches, and over them thousands of short crisp dark
+    ticks, thickest where it is dark, a few pale ones between. Repeats without a seam."""
+    r = np.random.default_rng(seed); k = 2; n = size * k // 2
+    big = tex.fbm(size, size, 5, 4, 4, seed); t = np.clip((big - .5) * drift + .5, 0, 1); t = t * t * (3 - 2 * t)
+    c = np.asarray(color)
+    out = (c * dark)[None, None] * (1 - t[..., None]) + c[None, None] * t[..., None]
+    for tone, share, want in ((-1, .82, lambda q: 1.10 - .85 * q), (1, .18, lambda q: .25 + q)):
+        im = Image.new("L", (n, n), 0); d = ImageDraw.Draw(im)
+        for _ in range(int(ticks * share)):
+            x, y = r.random(2) * n
+            if r.random() > want(t[int(y / n * size) % size, int(x / n * size) % size]):
+                continue
+            a = math.radians(r.normal(0, lean)); ln, w = r.uniform(*length) * n / size, r.uniform(*thick) * n / size
+            dx, dy = math.cos(a) * ln / 2, math.sin(a) * ln / 2
+            v = int(255 * r.uniform(.35, 1))
+            for ox in (-n, 0, n):
+                for oy in (-n, 0, n):
+                    if -40 < x + ox < n + 40 and -40 < y + oy < n + 40:
+                        d.line([(x + ox - dx, y + oy - dy), (x + ox + dx, y + oy + dy)], fill=v, width=max(1, round(w)))
+        m = np.asarray(im.filter(ImageFilter.GaussianBlur(.7)).resize((size, size), Image.LANCZOS), np.float32)[..., None] / 255
+        out = out * (1 + tone * m * (.50 if tone < 0 else .22))
+    fine = tex.noise(size, size, size // 3, size // 4, seed + 4)
+    return np.clip(out + (fine[..., None] - .5) * .05, 0, 1)
+
+
+@tex.cached
 def woven_runner(color, seed=3, size=1024, lines=58, strength=.62):
     """A flat-woven runner: a dark ground with broken pale threads running along V, some stronger."""
     x = np.arange(size)[None, :] / size
@@ -208,6 +235,81 @@ def ravine(seed=3, w=640, h=880, lo=(0.10, 0.10, 0.115), hi=(0.50, 0.47, 0.465),
             d.line((px, py, qx, qy), fill=30, width=2); px, py = qx, qy; a += r.normal() * .35
     t = np.asarray(im.filter(ImageFilter.GaussianBlur(.8)), float) / 255
     return tex.ramp(np.clip(t * 1.25, 0, 1), [(0, lo), (1, hi)])
+
+
+@tex.cached
+def glade(seed=3, w=640, h=880, path=.0, open_at=.52, lo=(0.085, 0.085, 0.10), hi=(0.47, 0.44, 0.435)):
+    """An ink landscape one can read: pale sky low between hills, three depths of wood closing in from both sides, reeds and
+    lit stones at the foot. `open_at` is where the gap stands, `path` how strongly a pale track winds up to it."""
+    r = np.random.default_rng(seed); n = max(w, h)
+    y = np.linspace(0, 1, h)[:, None]; x = np.linspace(0, 1, w)[None, :]
+    cloud = tex.fbm(n, n, 3, 5, 5, seed)[:h, :w]
+    sky = .34 + .50 * np.exp(-((x - open_at) / .30) ** 2 - ((y - .36) / .26) ** 2) + (cloud - .5) * .42
+    im = Image.fromarray((np.clip(sky, 0, 1) * 255).astype(np.uint8)); d = ImageDraw.Draw(im)
+
+    def crown(cx, cy, rx, ry, tone, count, size):            # a tree's ragged head, clump by clump
+        for _ in range(count):
+            a, q = r.uniform(0, 6.283), r.random() ** .5
+            k = (1 + .25 * math.sin(3 * a + cx * 9)) * q
+            px, py, z = (cx + math.cos(a) * rx * k) * w, (cy + math.sin(a) * ry * k) * h, size * w * r.uniform(.5, 1.4) * (1.3 - q * .7)
+            v = int(255 * np.clip(tone * r.uniform(.72, 1.35) * (1.18 - .35 * (py / h - cy + ry) / ry), 0, 1))
+            d.ellipse((px - z, py - z * .62, px + z, py + z * .62), fill=v)
+
+    def soften(k):
+        nonlocal im, d
+        im = im.filter(ImageFilter.GaussianBlur(k * w / 640)); d = ImageDraw.Draw(im)
+
+    def hill(points, tone):
+        d.polygon([(0, h), *((a * w, b * h) for a, b in points), (w, h)], fill=int(tone * 255))
+    hill([(0, .40), (.18, .36), (.36, .47), (open_at, .53), (.70, .45), (.86, .34), (1, .38)], .40); soften(5)
+    hill([(0, .50), (.20, .50), (.42, .585), (open_at + .04, .60), (.76, .53), (1, .47)], .22)
+    for cx in np.concatenate([r.uniform(0, open_at - .10, 9), r.uniform(open_at + .13, 1, 8)]):
+        crown(cx, .50 + r.uniform(-.03, .05), .07, .075, .27, 60, .016)
+    soften(2.2)
+    if path:                                              # the track, wide in front and lost between the trees
+        t = np.linspace(0, 1, 60); mid = open_at + (.10 * np.sin(t * 6.5) - .16 * t) * (1.05 - .4 * t); half = .010 + .115 * t ** 1.6
+        edge = [((m - q) * w, (.60 + .40 * k) * h) for m, q, k in zip(mid, half, t)] + [((m + q) * w, (.60 + .40 * k) * h) for m, q, k in zip(mid[::-1], half[::-1], t[::-1])]
+        d.polygon(edge, fill=int(255 * (.30 + .34 * path))); soften(1.6)
+    for side in (-1, 1):                                   # the near wood, dark, with its trunks
+        for i in range(5):
+            cx = open_at + side * (.27 + .11 * i + r.uniform(-.03, .03)); top = .34 - .055 * i + r.uniform(-.05, .05)
+            d.line([(cx * w, h * .86), ((cx + side * .012) * w, h * .60), ((cx - side * .01) * w, h * top)], fill=14, width=max(2, int(w * .013)))
+            crown(cx, top + .13, .115, .17, .115, 170, .018); crown(cx - side * .05, .66, .10, .10, .085, 90, .016)
+    for _ in range(420):                                  # undergrowth
+        px, py = r.random() * w, h * (.70 + .30 * r.random() ** .7)
+        if path and abs(px / w - (open_at - .10)) < .13 and r.random() < .8:
+            continue
+        z = w * r.uniform(.006, .022); d.ellipse((px - z, py - z * .5, px + z, py + z * .5), fill=int(255 * r.uniform(.03, .15)))
+    for _ in range(26):                                   # bare saplings and reeds across the light
+        px, py = w * (open_at + r.normal() * .13), h * r.uniform(.62, .80); a = -math.pi / 2 + r.normal() * .22
+        for k in range(int(r.integers(6, 15))):
+            ln = h * .021; qx, qy = px + math.cos(a) * ln, py + math.sin(a) * ln
+            d.line((px, py, qx, qy), fill=22, width=max(1, int(w * .005 * (1 - k * .05)))); px, py = qx, qy; a += r.normal() * .16
+    for _ in range(130):                                  # stones and pale leaves that catch the sky
+        px, py = r.random() * w, h * (.76 + .22 * r.random()); z = w * r.uniform(.003, .011)
+        d.ellipse((px - z, py - z * .55, px + z, py + z * .55), fill=int(255 * r.uniform(.22, .52)))
+    st = tex.strokes(n, n, 5200, 26, 4, seed + 5, 1.1, .9)[:h, :w]
+    t = np.asarray(im.filter(ImageFilter.GaussianBlur(.7)), float) / 255
+    return tex.ramp(np.clip(t * (.84 + .32 * st) * 1.10, 0, 1), [(0, lo), (1, hi)])
+
+
+@tex.cached
+def brushed_plaster(color, seed=1, amount=.10, size=1024):
+    """Painted plaster with the brush still in it: broad dry strokes, mostly upright, over a soft mottle. Repeats."""
+    mottle = tex.fbm(size, size, 4, 4, 4, seed) - .5
+    broad = tex.strokes(size, size, 900, 150, 26, seed + 1, math.pi / 2 - .25, .35) - .5
+    fine = tex.strokes(size, size, 4200, 70, 5, seed + 2, math.pi / 2 - .15, .30) - .5
+    t = 1 + mottle * amount * 1.2 + broad * amount * 1.1 + fine * amount * .45
+    return np.clip(np.asarray(color)[None, None] * t[..., None], 0, 1)
+
+
+@tex.cached
+def page_lines(color=(.30, .27, .25), seed=2, size=512):
+    """The edge of a stack of leaves: fine level lines, some darker. A quarter of a metre across."""
+    r = tex.rng(seed); line = .78 + .34 * r.random(size)
+    line = np.where(r.random(size) < .10, line * .62, line)
+    along = tex.noise(size, size, 5, 90, seed + 1).T
+    return np.clip(np.asarray(color)[None, None] * (line[:, None] * (.86 + .28 * along))[..., None], 0, 1)
 
 
 # -- upholstery -------------------------------------------------------------------------------------------
@@ -675,6 +777,46 @@ def veined_stone(color, vein, seed=5, size=1024, cells=(14, 14), width=1.3, vein
 
 
 @tex.cached
+def stone_strokes(color, vein, seed=5, size=2048, veins=130, step=26, wander=.62, lean=None, power=.75, wide=(.7, 2.6), cloud=.22, pits=2600, cracks=.45):
+    """Honed stone with its veins drawn one by one: crisp angular threads that kink, fork and thin out, a few dark ones among
+    them, small pits and chips between. `lean` = (angle, spread) in degrees when they run one way, `step` how long the
+    straight bits are in pixels, `cracks` how strong the dark ones are. Repeats without a seam."""
+    r = np.random.default_rng(seed)
+    n1, n2 = tex.fbm(size, size, 5, 5, 5, seed) - .5, tex.fbm(size, size, 24, 24, 4, seed + 1) - .5
+    out = np.asarray(color)[None, None] * (1 + n1 * 2 * cloud + n2 * cloud * 1.3)[..., None]
+    for dark in (0, 1):
+        im = Image.new("L", (size, size), 0); d = ImageDraw.Draw(im)
+
+        def run(x, y, a, left, w, k):
+            while left > 0 and w > .35:
+                ln = step * r.uniform(.4, 1.5)
+                q = (x + math.cos(a) * ln, y + math.sin(a) * ln)
+                v = int(255 * k * r.uniform(.45, 1))
+                for ox in (-size, 0, size):
+                    for oy in (-size, 0, size):
+                        if -60 < x + ox < size + 60 and -60 < y + oy < size + 60:
+                            d.line([(x + ox, y + oy), (q[0] + ox, q[1] + oy)], fill=v, width=max(1, round(w)))
+                x, y = q[0] % size, q[1] % size
+                a += r.normal(0, wander) if lean is None else r.normal(0, wander) - .35 * math.sin(a - math.radians(lean[0]))
+                if r.random() < .16:
+                    run(x, y, a + r.choice((-1, 1)) * r.uniform(.5, 1.2), left * r.uniform(.2, .5), w * .7, k * .75)
+                left -= 1; w *= r.uniform(.90, 1.02); k *= r.uniform(.93, 1.05)
+        for _ in range(veins if not dark else veins // 3):
+            a = r.uniform(0, 6.28) if lean is None else math.radians(r.normal(*lean))
+            run(*(r.random(2) * size), a, r.integers(5, 26), r.uniform(*wide), r.uniform(.25, 1))
+        m = np.asarray(im.filter(ImageFilter.GaussianBlur(.8)), np.float32)[..., None] / 255
+        m = m + .35 * np.asarray(im.filter(ImageFilter.GaussianBlur(5)), np.float32)[..., None] / 255
+        out = out * (1 - m * cracks) if dark else out * (1 - m * power) + np.asarray(vein) * m * power
+    im = Image.new("L", (size, size), 128); d = ImageDraw.Draw(im)
+    for _ in range(pits):
+        x, y = r.random(2) * size; q = r.uniform(.8, 3.2)
+        d.ellipse((x - q * r.uniform(.6, 1.8), y - q, x + q, y + q * r.uniform(.5, 1.2)), fill=int(128 + r.choice((-1, 1), p=(.6, .4)) * r.uniform(12, 46)))
+    m = np.asarray(im.filter(ImageFilter.GaussianBlur(.6)), np.float32)[..., None] / 128
+    grain = tex.noise(size, size, size // 4, size // 4, seed + 3)[..., None] - .5
+    return np.clip(out * m * (1 + grain * .10), 0, 1)
+
+
+@tex.cached
 def crackled_stone(color, vein, seed=9, size=1024, cells=(30, 8), veins=.55, cloud=.22, sharp=34, facets=0.0):
     """Polished stone crossed by dense, wavy, soft-edged pale veins that all run level, like creased silk.
     `facets`: how much the stone changes tone from one side of a vein to the other."""
@@ -897,9 +1039,9 @@ def espresso(eye):
     long-handled portafilter, bent steam wand, drip tray. Front toward -Y, x -.10 to .168, on z=0. All its
     metal is painted, with the reflections laid out for someone at `eye`."""
     x0, x1, y0, y1, h = -.100, .168, -.143, .134, .381
-    pale = lambda k, c=(163, 144, 128): tuple(round(min(1, q / 255 * k * 1.35), 3) for q in c)
-    edge = lambda name, pts, k, along=(), r=.0022, c=(205, 184, 164): gloss_pipe(name, pts, r, eye, ((0, pale(k * .7, c)), (.4, pale(k, c)), (1, pale(k * .6, c))), along, 6)
-    dark = mat("machine-black", (0.105, 0.102, 0.112), 0.40, 0.2)
+    pale = lambda k, c=(170, 144, 126): tuple(round(min(1, q / 255 * k * 1.35), 3) for q in c)
+    edge = lambda name, pts, k, along=(), r=.0022, c=(218, 184, 162): gloss_pipe(name, pts, r, eye, ((0, pale(k * .7, c)), (.4, pale(k, c)), (1, pale(k * .6, c))), along, 6)
+    dark = mat("machine-black", (0.088, 0.080, 0.083), 0.40, 0.2)
     out = [box("m-core", (x1 - x0 - .008, y1 + .028, h - .012), ((x0 + x1) / 2, (y1 - .032) / 2, .006), dark, .006, base=True),
            box("m-core", (x1 - x0 - .030, .10, .100), ((x0 + x1) / 2 + .004, -.070, .2755), dark, .004, base=True),
            box("m-core", (x1 - x0 - .008, y1 - y0 - .030, .040), ((x0 + x1) / 2, (y0 + y1) / 2 + .010, .006), dark, .004, base=True),
@@ -919,7 +1061,9 @@ def espresso(eye):
         ("poly", (s(-.130, 0), s(-.080, 0), s(-.080, .054), s(-.130, .054)), (46, 43, 45), .008),
         ("line", (s(-.146, .2745), s(.082, .2745)), .0014, (46, 43, 45), .0003), ("line", (s(-.146, .277), s(.082, .277)), .0012, (17, 16, 20), .0003),
         ("line", (s(.014, .0535), s(.134, .0535)), .0014, (50, 48, 53), .0003), ("line", (s(.012, 0), s(.012, .05)), .0012, (15, 15, 18), 0),
-        ("line", (s(.0826, 0), s(.0826, .39)), .0014, (12, 12, 15), 0), ("line", (s(.0846, .05), s(.0846, .37)), .0010, (40, 39, 45), 0)), seed=5)
+        ("line", (s(.0826, 0), s(.0826, .39)), .0014, (12, 12, 15), 0), ("line", (s(.0846, .05), s(.0846, .37)), .0010, (40, 39, 45), 0),
+        ("poly", (s(-.10, .283), s(-.02, .283), s(.03, .372), s(-.05, .372)), (39, 36, 38), .012), ("poly", (s(.100, .02), s(.118, .02), s(.118, .36), s(.100, .36)), (33, 32, 40), .006),
+        ("line", (s(-.140, .3705), s(.126, .3705)), .0016, (88, 78, 73), .0004), ("line", (s(-.140, .283), s(-.130, .371)), .0016, (96, 84, 76), .0004)), seed=5)
     shape = [s(*q) for q in ((-.146, .279), (-.146, .2745), (.016, .2745), (.016, .052), (-.126, .052), (-.126, .005), (.128, .005), (y1, .012), (y1, .352), (.128, .370), (.112, h), (-.112, h), (-.129, .377))]
     out.append(plate("m-flank", [(x1, -.146, 0), (x1, y1, 0), (x1, y1, h), (x1, -.146, h)], flank, eye, [(a / w, b / h) for a, b in shape]))
     # fascia: brushed steel, darker toward its right, one bright upright band near the corner
@@ -1005,18 +1149,18 @@ def seat_light(size=512):
     hot = np.exp(-(((a + .24) / .34) ** 2 + ((b + .56) / .17) ** 2))
     c = np.array((23, 22.5, 25.))[None, None] * (1 + fine * .25 + np.clip(a, 0, 1) * .15)[..., None]
     warm = np.array((60, 50, 47.))[None, None] * (1 + fine * .22 + n * .5)[..., None] + hot[..., None] * np.array((52, 38, 31))
-    rim = np.clip((np.hypot(a, b) - .86) / .14, 0, 1)[..., None]
+    rim = np.clip((np.hypot(a, b) - .88) / .12, 0, 1)[..., None]
     c = c * (1 - lit[..., None]) + warm * lit[..., None]
-    return c * (1 - rim * .35) / 255
+    return c * (1 - rim * .45) / 255
 
 
 def stool(r=0.184, h=0.732, seat=0.072, eye=(0, -1)):
     """A round leather bar stool on four splayed legs, its light painted for someone at `eye` (x, y)."""
     to = math.degrees(math.atan2(eye[1], eye[0])); z0 = h - seat
     lights = tuple((round((to + a) % 360, 1), sp, c, 0) for a, sp, c in ((-22, 26, (.034, .027, .025)), (8, 30, (.030, .023, .022)), (78, 7, (.05, .046, .06)), (-80, 7, (.034, .029, .037))))
-    out = [gloss_ring("stool-side", [(r * .93, z0), (r * .99, z0 + .006), (r, z0 + .016), (r, h - .026), (r * .992, h - .017)], (0, 0, 0), lights, (.088, .078, .084), ((0, .5), (.12, .85), (.8, 1.05), (1, 1.15)), (0, 0, 0), 72),
-           gloss_ring("stool-seam", [(r * .994, h - .0185), (r * 1.004, h - .0155), (r * .985, h - .0125)], (0, 0, 0), ((round((to - 14) % 360, 1), 34, (.20, .165, .15), 0), (round((to + 50) % 360, 1), 30, (.08, .07, .075), 0)), (.085, .082, .090), rot=(0, 0, 0), seg=72)]
-    top = lathe("stool-top", [(r * .986, h - .0135), (r * .955, h - .008), (r * .88, h - .003), (r * .7, h - .0008), (r * .35, h), (0, h)], (0, 0, 0), mat("stool-top", (0, 0, 0), .5, image=seat_light(), emit="image", emit_strength=1.0, double=True), 64, 60)
+    out = [gloss_ring("stool-side", [(r * .93, z0), (r * .99, z0 + .006), (r, z0 + .016), (r, h - .034), (r * .996, h - .027)], (0, 0, 0), lights, (.080, .069, .070), ((0, .5), (.12, .85), (.8, 1.0), (1, .95)), (0, 0, 0), 72),
+           gloss_ring("stool-seam", [(r * .996, h - .0275), (r * 1.006, h - .0245), (r * .992, h - .0215)], (0, 0, 0), ((round((to - 14) % 360, 1), 34, (.10, .082, .074), 0), (round((to + 50) % 360, 1), 30, (.08, .07, .075), 0)), (.052, .048, .052), rot=(0, 0, 0), seg=72)]
+    top = lathe("stool-top", [(r * .993, h - .0225), (r * .978, h - .0150), (r * .935, h - .0085), (r * .85, h - .0040), (r * .68, h - .0012), (r * .35, h), (0, h)], (0, 0, 0), mat("stool-top", (0, 0, 0), .5, image=seat_light(), emit="image", emit_strength=1.0, double=True), 64, 60)
     f = -np.array(eye[:2], float); f /= np.linalg.norm(f); right = (f[1], -f[0])
     uv = top.data.uv_layers["UVMap"].data
     for l in top.data.loops:
@@ -1085,20 +1229,21 @@ def shoulder_jar(r, h, toward):
     return [g] + tag(lines, light="none")
 
 
-def gooseneck(h=0.42, reach=0.21, eye=(0, -3, 1)):
-    """A tall black kitchen tap that arches toward +X, its lever on a side arm toward -Y, for someone at `eye`.
+def gooseneck(h=0.42, reach=0.21, eye=(0, -3, 1), side=1):
+    """A tall black kitchen tap that arches toward +X, its lever on a side arm toward -Y (+Y with `side` -1), for someone
+    at `eye`.
     Origin at its foot."""
     r = reach / 2
     black = ((0, (.10, .096, .115)), (.14, (.13, .125, .14)), (.30, (.205, .20, .215)), (.42, (.12, .115, .12)), (.75, (.095, .092, .11)), (1, (.15, .145, .175)))
-    neck = [(0, 0, .10), (0, 0, h * .4), (0, 0, h * .7), (0, 0, h - r)] + [(r - r * math.cos(a), 0, h - r + r * math.sin(a)) for a in np.linspace(.2, math.pi - .30, 13)]
+    neck = [(0, 0, z) for z in np.linspace(.10, h - r, 9)] + [(r - r * math.cos(a), 0, h - r + r * math.sin(a)) for a in np.linspace(.12, math.pi - .30, 25)]
     ex, ez = neck[-1][0], neck[-1][2]
     neck.append((ex + .008, 0, ez - .03))
     lit = ((0, (.12, .115, .125)), (.3, (.42, .40, .40)), (.5, (.17, .16, .165)), (1, (.10, .097, .11)))
     return [gloss_pipe("tap-neck", neck, .0125, eye, black, (), 14), gloss_pipe("tap-body", [(0, 0, 0), (0, 0, .125)], .0205, eye, black, (), 18),
             gloss_pipe("tap-foot", [(0, 0, 0), (0, 0, .006)], .027, eye, black, (), 20), gloss_pipe("tap-collar", [(0, 0, .123), (0, 0, .129)], .0215, eye, lit, (), 18),
             gloss_pipe("tap-head", [(ex + .007, 0, ez - .020), (ex + .013, 0, ez - .060), (ex + .018, 0, ez - .100)], .0170, eye, black, (), 16),
-            gloss_pipe("tap-side", [(0, -.010, .088), (0, -.078, .088)], .0155, eye, lit, (), 16), gloss_ring("tap-side-end", [(.0155, 0), (.012, .001), (0, .001)], (0, -.078, .088), (), (.15, .145, .16), seg=20),
-            gloss_pipe("tap-lever", [(0, -.066, .100), (0, -.068, .165)], .0036, eye, black, (), 8)]
+            gloss_pipe("tap-side", [(0, -.010 * side, .088), (0, -.078 * side, .088)], .0155, eye, lit, (), 16), gloss_ring("tap-side-end", [(.0155, 0), (.012, .001), (0, .001)], (0, -.078 * side, .088), (), (.15, .145, .16), rot=(90 * side, 0, 0), seg=20),
+            gloss_pipe("tap-lever", [(0, -.066 * side, .100), (0, -.074 * side, .165)], .0036, eye, black, (), 8)]
 
 
 def cutting_board(w=0.20, h=0.32, t=0.018):
@@ -1141,8 +1286,9 @@ def utensils(r=0.064, h=0.158, eye=(0, -3, 1)):
     return tag(out, light="vertex") + kit
 
 
-def range_hood(w=0.997, d=0.457, lip=0.092, body=0.85, neck=(0.42, 0.36), m=None):
-    """A flared canopy hood against a wall at y=0, facing -Y; origin under the middle of its back edge."""
+def range_hood(w=0.997, d=0.457, lip=0.092, body=0.85, neck=(0.42, 0.36), m=None, hollow=4.2):
+    """A flared canopy hood against a wall at y=0, facing -Y; origin under the middle of its back edge. `hollow`: how upright
+    the neck stays before it sweeps out."""
     from kw3d.fixtures import loft
     m = m or mat("hood", (0.138, 0.136, 0.140), 0.45, 0.25)
     band = mat("hood-band", (0.185, 0.180, 0.188), 0.35, 0.35)
@@ -1153,12 +1299,13 @@ def range_hood(w=0.997, d=0.457, lip=0.092, body=0.85, neck=(0.42, 0.36), m=None
     rings = []
     for i in range(17):
         t = i / 16
-        k = (1 - t) ** 2.6
+        k = (1 - t) ** hollow
         ww = neck[0] + (w - .02 - neck[0]) * k; dd = neck[1] + (d - .02 - neck[1]) * k
         z = lip + body * t
         c = .004
         rings.append(np.array([(-ww / 2 + c, -dd, z), (ww / 2 - c, -dd, z), (ww / 2, -dd + c, z), (ww / 2, 0, z), (-ww / 2, 0, z), (-ww / 2, -dd + c, z)]))
     out.append(loft("hood-body", rings, m, False, True, 35))
+    out += [tag(tube("hood-edge", [tuple(q[i] + np.array([sx * .001, -.001, 0])) for q in rings[1:]], .0014, catch(f"hood-corner-{i}", tone), 5, False), light="none") for i, sx, tone in ((0, -1, (.150, .146, .158)), (1, 1, (.17, .165, .182)))]
     bottom = drawn(w - .02, d - .02, (46, 42, 41), (("across", ((0, (39, 36, 37)), (.12, (44, 39, 37)), (.28, (58, 50, 49)), (.44, (88, 76, 70)), (.60, (80, 68, 63)), (.70, (62, 53, 51)), (.86, (50, 44, 42)), (w, (42, 40, 44)))),
              ("line", ((.10, .10), (.44, .10), (.44, .34), (.10, .34), (.10, .10)), .004, (30, 27, 28), .0006), ("line", ((.54, .10), (.88, .10), (.88, .34), (.54, .34), (.54, .10)), .004, (30, 27, 28), .0006)), ppm=700)
     z = -.0006
@@ -1302,43 +1449,43 @@ def washer_panel(part, seed=1):
     return im
 
 
-WASHER = (0.30, 0.285, 0.285)
+WASHER = (0.355, 0.335, 0.332)
 
 
 @tex.cached
 def drum_glint(size=1024, seed=3):
-    """The inside of a steel drum seen through dark glass: fine turned lines, pierced holes, shards of reflected
-    room, and small hard sparks."""
+    """The inside of a steel drum seen through dark glass: rows of pierced holes between turned lines, the lifters, and
+    a few clean arcs of light with small hard sparks."""
     r = np.random.default_rng(seed); k = 2; n = size * k; c = n / 2
-    im = Image.new("RGB", (n, n), (10, 10, 13)); d = ImageDraw.Draw(im)
-    tone = lambda v, warm=1.0: (int(v), int(v * (.93 - .05 * warm)), int(v * (.92 - .12 * warm)))
+    im = Image.new("RGB", (n, n), (9, 9, 11)); d = ImageDraw.Draw(im)
+    tone = lambda v, warm=1.0: (int(v), int(v * (.95 - .04 * warm)), int(v * (.95 - .10 * warm)))
     at = lambda a, R: (c + R * math.cos(a), c + R * math.sin(a))
-    for _ in range(420):                                  # shards: bent slivers that follow the drum round
-        a, R = r.uniform(0, 6.28), n * .49 * r.random() ** .6
-        ln, w = r.uniform(.05, .34), n * r.uniform(.002, .013)
-        side = [at(a + ln * t, R + w * math.sin(t * 3.14) * r.uniform(.4, 1.3) + n * .006 * math.sin(3 * t + R)) for t in np.linspace(0, 1, 7)]
-        back = [at(a + ln * t, R - w * math.sin(t * 3.14) * r.uniform(.2, 1.0) + n * .006 * math.sin(3 * t + R)) for t in np.linspace(1, 0, 7)]
-        d.polygon(side + back, fill=tone(r.uniform(8, 58) * (1.25 if .1 < a < 1.9 else 1), r.random()))
-    for R in np.linspace(n * .05, n * .49, 30):           # turned lines, broken
-        a = 0
-        while a < 360:
-            e = a + r.uniform(8, 70)
-            if r.random() < .55:
-                d.arc((c - R, c - R, c + R, c + R), a, e, fill=tone(r.uniform(18, 72) * (1.5 if a < 110 else 1)), width=int(r.integers(1, 4)))
-            a = e + r.uniform(4, 30)
-    for i in range(7, 21):                                # holes
+    for _ in range(150):                                  # broad dim planes of the room bent round the wall
+        a, R, ln, w = r.uniform(0, 6.28), n * .49 * r.random() ** .6, r.uniform(.25, .9), n * r.uniform(.006, .030)
+        t = np.linspace(0, 1, 12)
+        d.polygon([at(a + ln * q, R + w * math.sin(q * 3.14)) for q in t] + [at(a + ln * q, R - w * .6 * math.sin(q * 3.14)) for q in t[::-1]], fill=tone(r.uniform(12, 34) * (1.3 if .1 < a < 1.9 else 1), r.random()))
+    for R in np.linspace(n * .13, n * .49, 17):           # turned lines, long and even
+        a = r.uniform(0, 60)
+        while a < 400:
+            e = a + r.uniform(40, 150)
+            d.arc((c - R, c - R, c + R, c + R), a, e, fill=tone(r.uniform(24, 58) * (1.35 if a % 360 < 110 else 1)), width=int(r.integers(2, 4)))
+            a = e + r.uniform(6, 40)
+    for i in range(6, 21):                                # the holes
         R = i * n / 42
-        for a in np.arange(0, 6.28, 14 * k / R):
-            if r.random() < .5:
-                x, y = at(a, R); d.ellipse((x - 3, y - 3, x + 3, y + 3), fill=tone(r.uniform(14, 60)))
-    for _ in range(9):                                    # long clean glints at the lower right
-        R, a = n * r.uniform(.25, .485), r.uniform(5, 95)
-        d.arc((c - R, c - R, c + R, c + R), a, a + r.uniform(14, 45), fill=tone(r.uniform(110, 190)), width=int(r.integers(2, 6)))
-    for _ in range(150):                                  # sparks
-        x, y = at(r.uniform(0, 6.28), n * .47 * r.random() ** .5); w = r.uniform(1.5, 5) * k * .8
-        d.polygon([(x - w, y), (x, y - w * .6), (x + w, y), (x, y + w * .6)], fill=tone(r.uniform(70, 215)))
+        for a in np.arange(0, 6.28, 17 * k / R):
+            x, y = at(a + (i % 2) * 8.5 * k / R, R); w = 3.4 + i * .09
+            d.ellipse((x - w, y - w, x + w, y + w), fill=(3, 3, 4)); d.arc((x - w, y - w, x + w, y + w), 20, 160, fill=tone(r.uniform(34, 80)), width=2)
+    for a0 in (.5, 2.6, 4.7):                              # three lifters
+        t = np.linspace(.16, .485, 9)
+        d.polygon([at(a0 + .35 * q, n * q) for q in t] + [at(a0 + .20 + .35 * q, n * q) for q in t[::-1]], fill=tone(20, .3)); d.line([at(a0 + .35 * q, n * q) for q in t], fill=tone(46), width=3)
+    for _ in range(16):                                   # long clean glints, most at the lower right
+        R, a = n * r.uniform(.20, .485), r.uniform(-5, 110) if r.random() < .7 else r.uniform(150, 300)
+        d.arc((c - R, c - R, c + R, c + R), a, a + r.uniform(16, 52), fill=tone(r.uniform(62, 128)), width=int(r.integers(2, 4)))
+    for _ in range(90):                                   # sparks
+        x, y = at(r.uniform(0, 6.28), n * .47 * r.random() ** .5); w = r.uniform(1.5, 4) * k * .7
+        d.polygon([(x - w, y), (x, y - w * .6), (x + w, y), (x, y + w * .6)], fill=tone(r.uniform(70, 200)))
     a = np.asarray(im.resize((size, size), Image.LANCZOS), float) / 255
-    return np.clip(a * (.45 + .75 * tex.fbm(size, size, 4, 4, 4, seed))[..., None], 0, 1)
+    return np.clip(a * (.70 + 1.5 * tex.fbm(size, size, 3, 3, 3, seed))[..., None], 0, 1)
 
 
 @tex.cached
@@ -1396,13 +1543,13 @@ def washer(w=0.637, h=0.859, d=0.56, seed=1):
     """A dark front-loader; origin at the bottom middle of its front, which faces -Y."""
     body = mat("washer-body", WASHER, 0.42, 0.25)
     line = mat("washer-line", (0.10, 0.10, 0.11), 0.6)
-    lip = mat("washer-lip", (0.36, 0.34, 0.335), 0.35, 0.4)
+    lip = mat("washer-lip", (0.52, 0.49, 0.48), 0.35, 0.4)
     black = mat("washer-black", (0.05, 0.05, 0.06), 0.18, 0.2)
     line_ = catch("washer-line-lit", (.27, .25, .245))
     panel = h - .122                                       # the control panel starts here
     c, R, wide = (-.013, -.004, .459), .254, 1.065                       # the door: its middle, its radius, and how much wider than round the painting has it
     r = R - .070                                           # the opening you see the drum through
-    corner = [math.atan2(z - c[2], x - c[0]) % (2 * math.pi) for x in (-w / 2, w / 2) for z in (0, panel - .004)]
+    corner = [math.atan2(z - c[2], (x - c[0]) / wide) % (2 * math.pi) for x in (-w / 2, w / 2) for z in (0, panel - .004)]
     hole = [(c[0] + r * wide * math.cos(q), c[2] + r * math.sin(q)) for q in sorted([*np.linspace(0, 2 * math.pi, 45)[:-1], *corner])]
     rim = []
     for x, z in hole:                                      # each point's partner on the edge of the front
@@ -1413,30 +1560,31 @@ def washer(w=0.637, h=0.859, d=0.56, seed=1):
     front = mesh_obj("washer-front", [(x, 0, z) for x, z in hole] + [(x, 0, z) for x, z in rim], [(i, n + i, n + (i + 1) % n, (i + 1) % n) for i in range(n)], body)
     map_uv(front, 1.0)
     out = [front, box("washer-side", (.01, d, panel - .004), (-w / 2 + .005, d / 2, 0), body, base=True), box("washer-side", (.01, d, panel - .004), (w / 2 - .005, d / 2, 0), body, base=True),
-           box("washer-top", (w, d + .006, h - panel), (0, d / 2 - .003, panel), body, .008, base=True),
-           box("washer-gap", (w - .012, d - .02, .006), (0, d / 2 + .004, panel - .005), line, base=True),
-           box("washer-lip", (w - .016, .0015, .0016), (0, -.0062, panel + .003), lip, base=True),
-           box("washer-lip", (w - .016, .0015, .0016), (0, -.0062, h - .005), lip, base=True),
-           box("washer-split", (.0022, .002, h - panel - .010), (-.095, -.0062, panel + .005), line, base=True),
+           box("washer-top", (w, d, h - panel), (0, d / 2, panel), body, .0035, base=True),
+           box("washer-gap", (w - .010, d - .02, .005), (0, d / 2 + .003, panel - .0045), line, base=True),
+           box("washer-lip", (w - .010, .0008, .0012), (0, -.0003, panel - .0052), lip, base=True),
+           box("washer-lip", (w - .016, .0015, .0016), (0, -.0004, panel + .003), lip, base=True),
+           box("washer-lip", (w - .016, .0015, .0016), (0, -.0004, h - .0035), lip, base=True),
+           box("washer-split", (.0022, .002, h - panel - .010), (-.095, -.0004, panel + .005), line, base=True),
            box("washer-kick", (w - .01, .012, .002), (0, .002, .085), line, base=True)]
 
     def print_(part, x0, x1, z0, z1, glow_=None):
         k = dict(alpha_image=True, emit="image", emit_strength=.55) if glow_ is None else dict(emit="image", emit_strength=glow_)
         m = mat(f"washer-{part}", (1, 1, 1), .42, .25, image=washer_panel(part), **k)
-        o = mesh_obj(f"washer-{part}", [(x0, -.0070, z0), (x1, -.0070, z0), (x1, -.0070, z1), (x0, -.0070, z1)], [(0, 1, 2, 3)], m, [(0, 0), (1, 0), (1, 1), (0, 1)])
+        o = mesh_obj(f"washer-{part}", [(x0, -.0012, z0), (x1, -.0012, z0), (x1, -.0012, z1), (x0, -.0012, z1)], [(0, 1, 2, 3)], m, [(0, 0), (1, 0), (1, 1), (0, 1)])
         out.append(tag(o, light="none") if glow_ is None else o)
     print_("name", -.245, -.165, h - .046, h - .026)
     print_("dial", -.075, .100, h - .104, h - .016)
     print_("screen", .098, .250, h - .100, h - .022, .35); print_("keys", .258, .290, h - .098, h - .024, .25)
     # detergent drawer: a hollow you can put your fingers in, its right end cut on the slant
     x0, x1, z0, z1 = -.285, -.128, h - .108, h - .072
-    f = -.0066
+    f = -.0008
     out.append(mesh_obj("drawer-hollow", [(x0, f, z0), (x1, f, z0), (x1, f, z1), (x0, f, z1), (x0 + .004, f - .0004, z0 + .004), (x1 - .045, f - .0004, z0 + .004), (x1 - .045, f - .0004, z1 - .004), (x0 + .004, f - .0004, z1 - .004)],
                         [(0, 1, 2, 3)], mat("drawer-side", (.21, .20, .205), .5)))
     out.append(mesh_obj("drawer-deep", [(x0 + .004, f - .0006, z0 + .004), (x1 - .040, f - .0006, z0 + .004), (x1 - .052, f - .0006, z1 - .003), (x0 + .004, f - .0006, z1 - .003)], [(0, 1, 2, 3)], black))
     out.append(tag(tube("drawer-lip", [(x0, f - .001, z1), (x0, f - .001, z0), (x1, f - .001, z0), (x1, f - .001, z1)], .0011, line_, 5, False), light="none"))
     out.append(tag(tube("drawer-lip", [(x0, f - .001, z1), (x1, f - .001, z1)], .0007, line_, 5, False), light="none"))
-    k = (.006, -.006, h - .060)
+    k = (.006, 0, h - .060)
     face = catch("washer-dial", (.040, .038, .046))
     out += [tag(lathe("dial", [(0, .0142), (.0272, .0142)], k, face, 40, 30, rot=(90, 0, 0)), light="none"),
             gloss_ring("dial-side", [(.0310, .013), (.0325, .002), (.0360, .001), (.0360, 0)], k, ((140, 50, (.12, .11, .10), 0),), (.075, .070, .075)),
@@ -1444,7 +1592,6 @@ def washer(w=0.637, h=0.859, d=0.56, seed=1):
             tag(tube("dial-mark", [(k[0] + .010, k[1] - .0146, k[2] + .012), (k[0] + .018, k[1] - .0146, k[2] + .0215)], .0009, line_, 4, False), light="none")]
     door = len(out)
     # the door: chrome rim, black ring, a darker cone of glass, the grey seal, then the drum
-    seal = mat("washer-seal", (0.20, 0.195, 0.21), .4, .3)
     spin = lambda name, prof, m, inside=False: out.append(lathe(name, prof, c, m, 72, 60, rot=(90, 0, 0), inside=inside))
     ring = lambda name, prof, lights, base, bands=((0, 1), (1, 1)), inside=False: out.append(gloss_ring(name, prof, c, lights, base, bands, inside=inside))
     warm, cool = np.array([1, .87, .80]), np.array([.92, .91, 1.08])
@@ -1457,13 +1604,12 @@ def washer(w=0.637, h=0.859, d=0.56, seed=1):
     ring("door-cone", [(R - .034, .042), (R - .060, .038), (R - .080, .026), (r + .004, .010)],
          ((292, 17, q(warm, .145), 1), (318, 26, q(warm, .060), 0), (262, 9, q(cool, .125), 1), (246, 4, q(cool, .050), 0), (30, 50, q(warm, .022), 0)), (.052, .050, .058), ((0, 1.15), (.6, 1), (1, .75)))
     ring("door-lip", [(r + .004, .010), (r + .001, .013), (r - .003, .010)], ((300, 60, q(warm, .30), 0), (308, 7, q(warm, .55), 0), (215, 45, q(cool, .14), 0), (30, 50, q(cool, .10), 0)), (.13, .125, .135), ((0, .7), (.5, 1.2), (1, .5)))
-    # the bellows: thin dark lips one behind another, each with a hair of light, strongest toward the lower right
+    out.append(lathe("door-back", [(R - .003, .0), (r + .020, .0), (r + .004, .008)], c, mat("washer-seal", (0.20, 0.195, 0.21), .4, .3), 48, 60, rot=(90, 0, 0), inside=True))
+    # what stays behind it: one smooth dark collar running in to the drum, a single soft light low on its right
     bowl = r - .032
-    for i in range(6):
-        y, a, k = .010 - i * .0125, r - .003 - i * .0048, (.7, .3, .55, .25, .75, .4)[i]
-        ring(f"bellows-{i}", [(a, y), (a - .0010, y - .0022), (a - .0024, y - .0060), (a - .0048, y - .0130)],
-             ((322, 50, q(warm, .16 * k), 0), (228, 30, q(cool, .07 * k), 0), (300, 9, q(warm, .16 * k), 0), (40, 40, q(cool, .05 * k), 0)), (.028, .027, .034), ((0, .5), (.10, 1.9), (.22, 1.5), (.34, .7), (1, .4)), True)
-    ring("bowl-rim", [(bowl + .003, -.066), (bowl + .001, -.063), (bowl - .001, -.066)], ((318, 55, q(warm, .42), 0), (240, 26, q(warm, .24), 0)), (.16, .15, .155))
+    ring("collar", [(r + .002, .006), (r - .004, -.004), (r - .010, -.018), (r - .020, -.040), (bowl + .002, -.064)],
+         ((316, 34, q(warm, .085), 1), (300, 10, q(warm, .10), 0), (232, 22, q(cool, .045), 1), (38, 40, q(cool, .030), 0)), (.040, .038, .046), ((0, .6), (.10, 1.5), (.22, 1.0), (.55, 1.15), (.8, .8), (1, .5)), True)
+    ring("bowl-rim", [(bowl + .003, -.066), (bowl + .001, -.063), (bowl - .001, -.066)], ((318, 50, q(warm, .30), 0), (240, 22, q(warm, .16), 0)), (.10, .095, .10))
     steel_ = mat("washer-drum", (0, 0, 0), 0.4, image=drum_glint(), emit="image", emit_strength=1.0)
     ring_n = 48
     for rad0, y0_, rad1, y1_ in ((bowl, .067, .150, .330),):      # the drum: picture laid across it from the front
@@ -1535,14 +1681,38 @@ def _fold_heights(X, Y, folds):
     return out
 
 
+def wedge_marks(size, n, power, seed=1):
+    """Creases as a painter sets them: long thin wedges with one hard and one soft side that fan out of the corners and edges
+    of a cloth, light beside dark. Multiplies the colour; 1 is untouched."""
+    r = np.random.default_rng(seed); w, h = size
+    y, x = np.mgrid[0:h, 0:w]; t = np.zeros((h, w))
+    for _ in range(n):
+        if r.random() < .65:                              # out of a corner, toward the middle
+            cx, cy = r.integers(2), r.integers(2)
+            p = np.array([cx + (1 - 2 * cx) * abs(r.normal(0, .10)), cy + (1 - 2 * cy) * abs(r.normal(0, .16))])
+            a = math.atan2(.5 - cy, .5 - cx) + r.normal(0, .42)
+        else:
+            side = r.integers(4); q = r.uniform(.12, .88)
+            p = np.array([(q, .0), (1., q), (q, 1.), (.0, q)][side]); a = (math.pi / 2, math.pi, -math.pi / 2, 0)[side] + r.normal(0, .55)
+        ln = r.uniform(.12, .42) * h; wd = r.uniform(.012, .038) * h
+        dx, dy = x - p[0] * w, y - p[1] * h
+        s = (dx * math.cos(a) + dy * math.sin(a)) / ln; k = (-dx * math.sin(a) + dy * math.cos(a)) / (wd * (1.1 - np.clip(s, 0, 1)) + .6)
+        k = k * (1 if r.random() < .5 else -1)
+        body = np.where(k < 0, np.clip(1 + k * 3.0, 0, 1), np.clip(1 - k / 2.2, 0, 1)) * np.clip(s * 7, 0, 1) * np.clip((1 - s) * 3, 0, 1)
+        t += body * r.uniform(.35, 1) * (-1 if r.random() < .62 else .8)
+    from scipy.ndimage import gaussian_filter
+    return 1 + power * np.tanh(gaussian_filter(t, .8))
+
+
 def hung(name, eye, at, turn, edges, folds, color, seed=1, n=(44, 60), body=.030, light=(.32, .38), lines=(), tone=None, size=(448, 896), rough=.92, weave=.035,
-         surface=None, puff=False):
+         surface=None, puff=False, wedges=()):
     """A piece of hanging cloth traced from the painting. `edges` = (top, bottom, left, right), each a few
     pixels to run through; it hangs in the upright plane through at=(x, y) facing `turn` (Eye.onto) and
     is as thick as `body`. `folds` come from fold() and falls(): they shape the sheet, and are shaded into its
     cloth with `light` = (how strongly from the left, how dark the valleys). `lines` = [(points, half width,
     how much darker)] are seams and edges; tone(u, v) varies the colour. `surface`(px, py, u, v) gives the points
     of the room it lies on instead of the plane. `puff` stuffs it: thick in the middle, closed all round (a cushion).
+    `wedges` = (how many, strength, seed): small angular creases the way a brush sets them, thickest near the corners.
     Returns the front and the back."""
     top, bottom, left, right = edges
 
@@ -1553,7 +1723,7 @@ def hung(name, eye, at, turn, edges, folds, color, seed=1, n=(44, 60), body=.030
         return (1 - v) * T[None] + v * B[None] + (1 - u) * L[:, None] + u * R[:, None] - ((1 - u) * (1 - v) * T[0] + u * (1 - v) * T[-1] + (1 - u) * v * B[0] + u * v * B[-1])
 
     @tex.cached
-    def hung_picture(name, edges, folds, color, seed, light, lines, size, weave, toned):
+    def hung_picture(name, edges, folds, color, seed, light, lines, size, weave, toned, **more):
         P = patch(*size)
         H = _fold_heights(P[..., 0], P[..., 1], folds)
         H = tex.gaussian_filter(H, .8)
@@ -1567,11 +1737,13 @@ def hung(name, eye, at, turn, edges, folds, color, seed=1, n=(44, 60), body=.030
         t *= 1 + (grain - .5) * 2 * weave
         if toned:
             t *= np.asarray(Image.fromarray(np.array(toned, np.float32)).resize(size, Image.BILINEAR))
+        if more:
+            t *= wedge_marks(size, *more["wedges"])
         return np.clip(np.asarray(color)[None, None] * t[..., None], 0, 1)
     toned = tone and [[round(float(tone(np.float64(u), np.float64(v))), 3) for u in np.linspace(0, 1, 9)] for v in np.linspace(0, 1, 33)]
     plain = lambda q: [[round(float(c), 2) for c in p] for p in q]
     drawn = [(plain(p), *rest) for p, *rest in folds]
-    m = mat(f"cloth-{name}", (1, 1, 1), rough, image=hung_picture(name, [plain(e) for e in edges], drawn, tuple(color), seed, light, [(plain(p), w, k) for p, w, k in lines], size, weave, toned), double=True)
+    m = mat(f"cloth-{name}", (1, 1, 1), rough, image=hung_picture(name, [plain(e) for e in edges], drawn, tuple(color), seed, light, [(plain(p), w, k) for p, w, k in lines], size, weave, toned, **({"wedges": tuple(wedges)} if wedges else {})), double=True)
     out = []
     for side, (nx, ny) in ((1, n), (-1, (max(8, n[0] // 4), max(8, n[1] // 5)))):
         P = patch(nx + 1, ny + 1)
@@ -1611,7 +1783,7 @@ def pipe_rack(eye, length, rail_z, stay_z, wall, spread=0.09, r=0.0122):
     foot, corner, plate = (0, 0, .06), (0, 0, stay_z), tuple(wall)
     out = [gloss_pipe("post", [foot, (0, 0, rail_z * .5), *bend(foot, corner, plate), plate], r, eye, along=dim),
            gloss_pipe("rail", [(0, 0, rail_z), (length * .5, 0, rail_z), *bend((0, 0, rail_z), (length, 0, rail_z), (length, 0, 0), .032), (length, 0, rail_z * .5), (length, 0, .06)], r, eye,
-                      ((0, (.16, .15, .17)), (.16, (.40, .38, .42)), (.27, (.86, .82, .88)), (.38, (.38, .36, .38)), (.55, (.15, .14, .155)), (.85, (.085, .08, .095)), (1, (.12, .115, .13))), ((0, .8), (.2, .95), (.45, .85), (.55, .38), (1, .30)))]
+                      ((0, (.16, .15, .17)), (.16, (.24, .23, .25)), (.27, (.46, .44, .47)), (.38, (.22, .21, .225)), (.55, (.15, .14, .155)), (.85, (.085, .08, .095)), (1, (.12, .115, .13))), ((0, .8), (.2, .95), (.45, .85), (.55, .38), (1, .30)))]
     for x in (0, length):
         out.append(gloss_pipe("foot", [(x, -spread, .06), (x, spread, .06)], r, eye))
     bright = ((0, (.10, .095, .11)), (.2, (.24, .22, .225)), (.33, (.66, .61, .59)), (.45, (.26, .24, .245)), (.65, (.12, .112, .125)), (1, (.075, .07, .085)))
@@ -1653,12 +1825,12 @@ def garden_door(w, h, material, glass_from, panel, glass=None):
             for z in (a, b):
                 out.append(box("leaf-bead", (w - 2 * stile, .010, .005), (w / 2, s * t * .46, z - .0025), lip, .001, base=True))
     for z in (.12, .52 * h, h - .20):
-        out.append(box("leaf-hinge", (.030, .024, .12), (-.012, -t / 2, z), black_metal(), .003, base=True))
-    m = steel("latch-dark", (0.20, 0.19, 0.20), 0.3, 0.3)
+        out.append(tag(lathe("leaf-hinge", [(0, 0), (.0085, 0), (.0085, .11), (0, .11)], (-.007, -t / 2 - .002, z), black_metal(), 12), light="vertex"))
+    m = steel("latch-steel-pale", (0.38, 0.365, 0.38), 0.3, 0.1)
     hz = z0 - .045
     for s in (-1, 1):
         for z in (hz, hz + .082):
-            out += [box("lever-plate", (.026, .010, .050), (w - .040, s * (t / 2 + .005), z), m, .003),
+            out += [box("lever-plate", (.030, .010, .060), (w - .036, s * (t / 2 + .005), z), m, .003),
                     tube("lever-bar", [(w - .040, s * t / 2, z), (w - .040, s * (t / 2 + .045), z), (w - .055, s * (t / 2 + .050), z), (w - .135, s * (t / 2 + .050), z - .004)], .0075, m, 10)]
     pane_ = mesh_obj("leaf-glass", [(stile, 0, z0), (w - stile, 0, z0), (w - stile, 0, z1), (stile, 0, z1)], [(0, 1, 2, 3)], glass or rain_glass(), [(0, 0), (w - 2 * stile, 0), (w - 2 * stile, z1 - z0), (0, z1 - z0)])
     pane_.visible_shadow = pane_.visible_diffuse = False
@@ -1669,7 +1841,7 @@ def garden_door(w, h, material, glass_from, panel, glass=None):
 
 
 @tex.cached
-def cable_knit(cables=13, links=27, size=(1024, 2048), seed=5):
+def cable_knit(cables=13, links=27, kind="cable", size=(1024, 2048), seed=5):
     """Grey picture of a chunky cable blanket, once over: pairs of twisted strands that part and cross again in a
     chain of diamonds, a thin dark line on both sides of each, rows of short stitches between. 0.5 is its flat."""
     w, h = size
@@ -1677,6 +1849,18 @@ def cable_knit(cables=13, links=27, size=(1024, 2048), seed=5):
     n = max(w, h)
     wob = tex.fbm(n, n, 9, 5, 3, seed)[:h, :w] - .5
     c = (x + wob * .010) * cables; r = (y + wob * .006) * links
+    if kind == "lattice":                                    # raised cords crossing in diamonds, a small knot in every second one
+        c = c + (tex.fbm(n, n, 5, 3, 3, seed + 7)[:h, :w] - .5) * .9; r = r + (tex.fbm(n, n, 6, 3, 3, seed + 8)[:h, :w] - .5) * 1.3
+        a, b = c + r, c - r
+        da, db = (np.abs((q % 1) - .5) for q in (a, b))
+        cord = np.maximum(np.exp(-((da - .5) / .11) ** 2), np.exp(-((db - .5) / .11) ** 2))
+        under = np.maximum(np.exp(-((da - .31) / .075) ** 2), np.exp(-((db - .31) / .075) ** 2)) * (1 - cord)
+        knot = np.exp(-((da ** 2 + db ** 2) / .016)) * ((np.floor(a) + np.floor(b)) % 4 < 1)
+        purl = .5 + .5 * np.cos((r * 5 + np.abs(((c * 4) % 1) - .5)) * 2 * np.pi)
+        f = tex.noise(n, n, 420, 300, seed + 2)[:h, :w] - .5
+        worn = .45 + .85 * tex.noise(n, n, 34, 13, seed + 9)[:h, :w]                  # here crisp, there felted
+        t = .42 + (.20 * cord - .26 * under + .14 * knot) * worn + .14 * purl * (1 - cord) + .20 * f
+        return np.repeat(np.clip(t, 0, 1)[..., None], 3, 2)
     col = np.floor(c); cx = (c % 1) - .5; r = r + .5 * (col % 2)
     strand, line = np.zeros((h, w)), np.zeros((h, w))
     for k in (-1, 1):                                        # the two strands of a cable
@@ -1693,13 +1877,14 @@ def cable_knit(cables=13, links=27, size=(1024, 2048), seed=5):
     return np.repeat(np.clip(t, 0, 1)[..., None], 3, 2)
 
 
-def blanket(name, eye, ribs, folds, color, seed=1, n=(60, 250), body=.016, relief=.004, columns=9, ink=.55, side=.24, knit=.62, tone=None, size=(1024, 2048), over=()):
+def blanket(name, eye, ribs, folds, color, seed=1, n=(60, 250), body=.016, relief=.004, columns=9, ink=.55, side=.24, knit=.62, tone=None, size=(1024, 2048), over=(), stitch=(13, 27)):
     """One chunky knitted blanket laid over things. `ribs` are lines across it, from its first end to its last,
     each a few points (x, y, z) from one long edge to the other: the cloth is skinned smoothly through them.
     `folds` = [([pixels of its line], half width in pixels, height in metres (negative: a crease), skew, (fade, fade))]
     run wherever the painting shows them. `ink` darkens the creases, `side` shades the folds from the left, `knit` is how
     strongly the stitches are drawn. tone(px, py) varies the colour over the picture. `over` = [(x0, x1, y0, y1, z0, z1)] are
-    the boxes under it: nothing of them comes through.
+    the boxes under it: nothing of them comes through. `stitch` = (cables across, links along) sets how fine the knit is;
+    a third entry "lattice" makes it diamonds instead of cables.
     Returns (mesh, edge) where edge(pixels) finds the points of the cloth nearest to those pixels, for its fringe."""
     from scipy.interpolate import PchipInterpolator
     from scipy.ndimage import gaussian_filter, map_coordinates
@@ -1757,15 +1942,15 @@ def blanket(name, eye, ribs, folds, color, seed=1, n=(60, 250), body=.016, relie
             crease = np.maximum(crease, np.exp(-(across / 1.9) ** 2) * k ** .5 * min(1, -deep / .012))
     u = np.linspace(0, 1, nt + 1)[None]
     rim = 1 - (np.abs(2 * u - 1) ** 9)                     # the long edges roll under
-    relief_map = np.asarray(Image.open(cable_knit(seed=seed)).convert("L"), float) / 255
+    relief_map = np.asarray(Image.open(cable_knit(*stitch, seed=seed)).convert("L"), float) / 255
     at = np.meshgrid(np.linspace(0, relief_map.shape[0] - 1, ns + 1), np.linspace(0, relief_map.shape[1] - 1, nt + 1), indexing="ij")
     rough = map_coordinates(gaussian_filter(relief_map, 22), at, order=1) - .35
     X = lifted(X + N * (body * rim + H + rough * 2 * relief)[..., None], .003)
 
     @tex.cached
-    def blanket_picture(name, H, crease, tones, color, seed, ink, side, knit, size):
+    def blanket_strokes(name, H, crease, tones, color, seed, ink, side, knit, size, stitch=(13, 27)):
         big = lambda a: np.asarray(Image.fromarray(np.asarray(a, np.float32)).resize(size, Image.BICUBIC))
-        k = np.asarray(Image.open(cable_knit(seed=seed)).convert("L").resize(size), float) / 255
+        k = np.asarray(Image.open(cable_knit(*stitch, seed=seed)).convert("L").resize(size), float) / 255
         slope = np.gradient(big(H), axis=1) * size[0] / 60 / .010
         t = (1 + side * np.tanh(slope * 1.2)) * (1 - ink * np.clip(big(crease), 0, 1)) * (1 + 2.0 * knit * (k - .44)) * big(tones)
         return np.clip(np.asarray(color)[None, None] * np.clip(t, .12, 3)[..., None], 0, 1)
@@ -1773,7 +1958,7 @@ def blanket(name, eye, ribs, folds, color, seed=1, n=(60, 250), body=.016, relie
     rounded = lambda a, k: [[round(float(c), k) for c in row] for row in a]
     # the picture's left is t = 0; light comes from the painting's left, wherever that is on the cloth
     hand = np.sign(np.gradient(px[..., 0], axis=1)); hand = gaussian_filter(np.where(hand == 0, 1, hand).astype(float), 6)
-    m = mat(f"cloth-{name}", (1, 1, 1), .97, image=blanket_picture(name, rounded(H * hand, 5), rounded(crease, 3), rounded(tones, 3), tuple(color), seed, ink, side, knit, size), double=True)
+    m = mat(f"cloth-{name}", (1, 1, 1), .97, image=blanket_strokes(name, rounded(H * hand, 5), rounded(crease, 3), rounded(tones, 3), tuple(color), seed, ink, side, knit, size, tuple(stitch)), double=True)
     g = np.arange((ns + 1) * (nt + 1)).reshape(ns + 1, nt + 1)
     f = np.stack([g[:-1, :-1], g[:-1, 1:], g[1:, 1:], g[1:, :-1]], -1).reshape(-1, 4)
     uu, vv = np.meshgrid(np.linspace(0, 1, nt + 1), np.linspace(0, 1, ns + 1))

@@ -280,6 +280,31 @@ def spread(name, bed, near, far, edge0, edge1, material, relief=None, lift=0.012
     return laid
 
 
+def foot_drop(laid, bed, near, far, edge1, hang, material, r=.10, out=.05, nx=90, name="foot-drop", seed=1, uv=1.2, waves=.012):
+    """What a cover needs at the foot of the bed when it is seen from there: from the `laid` cloth's crosswise edge
+    `edge1(s)` it rolls over and hangs `hang` metres, in a few soft pleats."""
+    path, flat = over_bed(*bed)
+    r_ = np.random.default_rng(seed); ph = r_.uniform(0, 6, 3)
+    low = bed[2] - hang
+    rows = 14
+
+    def at(u, v):
+        s = -near + .004 + (flat + far + near - .008) * u
+        y = edge1(s)
+        x, z, ox, oz = (float(q) for q in path(np.array(s)))
+        h = float(laid.height(np.array([[s]]), np.array([[y]]))[0, 0]) - .001
+        x, z = x + ox * h, z + oz * h
+        d = v * (r * math.pi / 2 + hang)
+        a = min(d / r, math.pi / 2)
+        dy, dz = r * math.sin(a), r * (1 - math.cos(a)) + max(0, d - r * math.pi / 2)
+        wave = waves * (math.sin(s * 9 + ph[0]) + .6 * math.sin(s * 17 + ph[1])) * v
+        return x, y - dy * (out / r + .5) + wave, max(z - dz, min(low + .004 * math.sin(s * 5 + ph[2]), z))
+    o = grid(name, nx, rows, at, material, (uv * 1.5, uv * .4))
+    if sum(p.normal.y for p in o.data.polygons) > 0:
+        o.data.flip_normals()
+    return o
+
+
 def edge_line(points, material, r=0.0013):
     """The thin catch of light the paintings draw along a crisp edge."""
     return tube("edge-line", points, r, material, 6, smooth_path=False)
@@ -456,6 +481,52 @@ def painted_wall(eye, W, y, H, material, area, whole=False):
     return tag(ghost(sheet, True), texel=1.5)
 
 
+def picture_wall(eye, y, H, right, material, area, name="wall-paint"):
+    """`painted_wall` cut to its picture: a sheet just in front of the plain wall at `y`, from the picture's edges to the
+    wall's `right` end, so that nothing is mirrored beyond them. Let the wash run out to 1 along those edges."""
+    x0, y0, x1, y1 = area
+    gap = .002
+    last = min(x1, float(eye.see([(right, y - gap, H / 2)])[0, 0]))
+
+    def at(u, v):
+        x, _, z = eye.on(x0 + (last - x0) * u, y0 + (y1 - y0) * v, y=y - gap)
+        return min(x, right), y - gap, min(max(z, 0), H - .001)
+    sheet = grid(name, 48, 36, at, material, (1, 1))
+    if sheet.data.polygons[0].normal.y > 0:
+        sheet.data.flip_normals()
+    see_uv(sheet, eye, area)
+    return tag(ghost(sheet, True), texel=1.5)
+
+
+def unseen(objs, eye, material, slant=.06, frame=(-70, -70, 1350, 790), uv=1.0):
+    """After see_uv: faces the painter never saw (turned away from him, or outside the picture) take a plain `material` with its
+    own even repeat, instead of a picture stretched over them. For wood and other hard things."""
+    x0, y0, x1, y1 = frame
+    bpy.context.view_layer.update()
+    for o in objs if isinstance(objs, (list, tuple)) else [objs]:
+        me, M = o.data, np.array(o.matrix_world)
+        n = len(me.polygons)
+        c, nr = np.empty(n * 3), np.empty(n * 3)
+        me.polygons.foreach_get("center", c); me.polygons.foreach_get("normal", nr)
+        c, nr = c.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3], nr.reshape(-1, 3) @ np.linalg.inv(M[:3, :3])
+        nr /= np.linalg.norm(nr, axis=1)[:, None]
+        d = np.array(eye.at) - c
+        q = eye.see(c)
+        away = ((nr * d).sum(1) / np.linalg.norm(d, axis=1) < slant) | (-d @ np.array(eye.f) < .05) | (q[:, 0] < x0) | (q[:, 0] > x1) | (q[:, 1] < y0) | (q[:, 1] > y1)
+        me.materials.append(material)
+        slot = len(me.materials) - 1
+        axis = np.abs(nr).argmax(1)
+        lay = me.uv_layers["UVMap"].data
+        for p in me.polygons:
+            if away[p.index]:
+                p.material_index = slot
+                a, b = ((1, 2), (0, 2), (0, 1))[axis[p.index]]
+                for k in p.loop_indices:
+                    w = M[:3, :3] @ np.array(me.vertices[me.loops[k].vertex_index].co) + M[:3, 3]
+                    lay[k].uv = (w[a] * uv, w[b] * uv)
+    return objs
+
+
 def sculpted_pillow(name, eye, material, piping, sides, plane, seam=None, front=.12, back=.09, area=None, folds=(), pipe=.0030, nx=46, ny=34, peak=0.0):
     """A pillow with the outline the painting gives it. `sides` = (top, right, bottom, left): lines of pixels, top and
     bottom from the near end to the far, left and right downward. `plane` = three ((px, py), axis, value) points its
@@ -575,9 +646,58 @@ def folded(name, w, d, material, layers=2, t=0.026, seed=1, wave=0.004, uv=3.0, 
     return soft_pad(name, w, d, t * layers, material, seed, wave, uv, sag=t * .12 * (1 - square), folds=layers, square=square)
 
 
-def wet_glass(amount=1.0):
-    """A pane with the rain strung down it in thin wandering trails of beads; `amount` = how much of it."""
-    return mat("rain-glass-strung", (0.6, 0.62, 0.7), 0.05, alpha=0.06, fx="rainglass", double=True, amount=amount, strings=1.0)
+def towel_fold(name, w, d, t, material, seed=1, corner=.030, slit=.012, uv=3.0):
+    """A thick towel folded once: rounded corners and one round edge all round, open only on its -X side, where a dark slit
+    shows between the two layers and dies away before the corners. Middle of its underside at the origin, w along X."""
+    r = np.random.default_rng(seed); n, R = 132, t / 2
+    X, Y = w / 2 - corner, d / 2 - corner
+    q, out = [], []                                           # the rim: straight sides and round corners, and which way each point faces
+    for k, (x, y) in enumerate(((X, Y), (-X, Y), (-X, -Y), (X, -Y))):
+        for a in np.linspace(0, math.pi / 2, 12) + k * math.pi / 2:
+            q.append((x, y)); out.append((math.cos(a), math.sin(a)))
+        x2, y2 = ((-X, Y), (-X, -Y), (X, -Y), (X, Y))[k]
+        for t2 in np.linspace(0, 1, n // 4 - 11)[1:]:
+            q.append((x + (x2 - x) * t2, y + (y2 - y) * t2)); out.append((math.cos(a), math.sin(a)))
+    q, out, n = np.array(q), np.array(out), len(q)
+    rough, soft = tex.noise(64, n, 40, 66, seed) - .5, tex.fbm(64, 64, 3, 3, 3, seed) - .5
+    slant = r.uniform(-1, 1) * .006
+    rows = np.concatenate([np.linspace(-math.pi / 2, math.pi / 2, 21), [None] * 5])
+    V = []
+    for j, up in enumerate(rows):
+        if up is None:                                        # the top, drawn in to its middle
+            k = 1 - (j - 20) / 5.0
+            for i in range(n):
+                x, y = q[i] * k + out[i] * (corner - R * .8) * k
+                V.append((x, y, t + soft[int((x / w + .5) * 60), int((y / d + .5) * 60)] * .010 * (1 - k ** 4)))
+            continue
+        z, reach = R + R * math.sin(up), corner - R * (1 - math.cos(up)) * .8
+        for i in range(n):
+            open_ = np.clip((-out[i, 0] - .35) / .3, 0, 1) * math.exp(-((z - R * (.95 + .12 * soft[i % 64, 5])) / .0030) ** 2) * slit
+            k = reach - open_ + rough[j, i] * .0024 + soft[i % 64, 20] * .004
+            V.append((q[i, 0] + out[i, 0] * k + slant * (z / t) * (out[i, 0] < 0), q[i, 1] + out[i, 1] * k, z))
+    f = [(j * n + i, j * n + (i + 1) % n, j * n + n + (i + 1) % n, j * n + n + i) for j in range(len(rows) - 1) for i in range(n)]
+    o = mesh_obj(name, V, f, material, None, True)
+    bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); bm.to_mesh(o.data); bm.free()
+    o.data.polygons.foreach_set("use_smooth", [True] * len(o.data.polygons))
+    face_out(o)
+    return box_uv(o, uv)
+
+
+@tex.cached
+def woven(path, step=3.4, amount=.10, seed=5):
+    """A drawn picture with the grain of a coarse weave laid over it: little knots `step` pixels apart, in no direction."""
+    from PIL import Image
+    from scipy.ndimage import gaussian_filter
+    im = np.asarray(Image.open(path).convert("RGB"), np.float32) / 255
+    r = np.random.default_rng(seed)
+    g = gaussian_filter(r.normal(size=im.shape[:2]).astype(np.float32), step * .32) - .6 * gaussian_filter(r.normal(size=im.shape[:2]).astype(np.float32), step * .8)
+    return np.clip(im * (1 + np.clip(g / g.std(), -2.4, 2.4) * amount)[..., None], 0, 1)
+
+
+def wet_glass(amount=1.0, strings=1.0):
+    """A pane with the rain strung down it in thin wandering trails of beads; `amount` = how much of it, `strings` = how
+    much of that hangs in trails."""
+    return mat("rain-glass-strung", (0.6, 0.62, 0.7), 0.05, alpha=0.06, fx="rainglass", double=True, amount=amount, strings=strings)
 
 
 def towelling(name, color, seed=1):
@@ -590,6 +710,46 @@ def terry(color, seed=1, size=512):
     loops = tex.noise(size, size, 230, 230, seed) * .6 + tex.noise(size, size, 120, 120, seed + 1) * .4
     soft = tex.fbm(size, size, 3, 3, 4, seed + 2)
     return tex.tint(color, loops, .10) * (1 + (soft[..., None] - .5) * .16)
+
+
+# -- floorboards ----------------------------------------------------------------------------------------
+
+
+def between(spots, X, Y, reach):
+    """A smooth field through `spots` = [(x, y, (r, g, b)), ...] at the points X, Y; each is felt for about `reach`."""
+    q = np.array([(x, y, *k) for x, y, k in spots], np.float32)
+    w = 1 / ((X[..., None] - q[:, 0]) ** 2 + (Y[..., None] - q[:, 1]) ** 2 + reach ** 2) ** 1.7
+    return np.stack([(w * q[:, c]).sum(-1) / w.sum(-1) for c in (2, 3, 4)], -1)
+
+
+@tex.cached
+def boards(color, floor, light, size=2048, width=.125, seed=7, joint_dark=.72, joint=.0062, shade=()):
+    """Narrow straight polished boards along X over the whole `floor` = (x0, x1, y0, y1). `light` = [(x, y, colour), ...]
+    is what lies in the polish: the bulb's warm shine, the window's violet, the dark by the wall. `shade` =
+    [((x0, x1, y0, y1), soft, k), ...] are soft rectangles k times as light: reflections, and the dark where things stand."""
+    from PIL import Image
+    from scipy.ndimage import gaussian_filter
+    r = np.random.default_rng(seed)
+    x0, x1, y0, y1 = floor
+    X, Y = np.meshgrid(np.linspace(x0, x1, size, dtype=np.float32), np.linspace(y1, y0, size, dtype=np.float32))
+    row = np.floor((Y - y0) / width).astype(int)
+    n = row.max() + 1
+    start = r.uniform(0, 1.9, n)
+    board = np.floor((X - x0 + start[row]) / 1.9).astype(int) + row * 7
+    tone = r.uniform(-1, 1, board.max() + 1)[board]
+    noise = lambda sy, sx: (lambda q: q / q.std())(gaussian_filter(r.normal(size=(size, size)).astype(np.float32), (sy, sx)))
+    grain = noise(1.0, 110) * .05 + noise(4, 170) * .045 + noise(1.6, 26) * .022
+    seam = np.exp(-(((Y - y0) / width - row) * width / joint) ** 2)
+    end = np.exp(-(((X - x0 + start[row]) % 1.9) / .004) ** 2)
+    k = size // 256
+    lit = between(light, X[::k, ::k] + noise(6, 60)[::k, ::k] * .05, Y[::k, ::k], .10)
+    lit = np.stack([np.asarray(Image.fromarray(lit[..., c]).resize((size, size), Image.BICUBIC)) for c in range(3)], -1)
+    sheen = np.clip(lit.mean(-1) - .9, 0, 1.5) * noise(2, 150) * .09                            # the shine lies in streaks
+    c = np.asarray(color)[None, None] * lit * (1 + tone * .055 + grain + sheen)[..., None]
+    for (a, b, lo, hi), soft, k in shade:
+        inside = np.clip(np.minimum(X - a, b - X) / soft + .5, 0, 1) * np.clip(np.minimum(Y - lo, hi - Y) / soft + .5, 0, 1)
+        c = c * (1 + (np.asarray(k, np.float32) - 1) * (inside * inside * (3 - 2 * inside))[..., None])
+    return np.clip(c * (1 - joint_dark * np.maximum(seam, end))[..., None], 0, 1)
 
 
 # -- a chair, a chest ------------------------------------------------------------------------------------

@@ -81,6 +81,32 @@ origin on the hinge or track; `way_out(place, at, facing, part)` marks a doorway
 tap, lamp, stove ... They travel as `extras.kw` on nodes of the GLB: `{part, motion, axis, amount, open}`, `{exit, part}`,
 `{use, part}`. The lamps themselves are listed under `lights` in place.json.
 
+## People and their movements
+
+```bash
+kwpy -m people.make <id>                        # the whole person -> out/people/<id>.glb (keep each under about 6 MB)
+kwpy -m people.make <id> --raw                  # also keeps the unsqueezed copy, which the next line works on
+kwpy -m people.make <id> --clips[=walk,wave]    # only the movements again: a minute or two
+shot kitchen people=<id>:hob clip=wave t=1.2    # any moment of any clip, in a place
+```
+
+Loops: `stand idle2 talk lean cook sit sit2 perch lounge recline lie swim walk turnL turnR`. Once, starting and ending
+in `stand`: `wave nod shake shrug laugh point think beckon reach sip`. All stay on the spot: the app moves the person.
+What it needs to know of each is in the model, `gltf.scene.userData.clips[name]`:
+
+| | |
+|---|---|
+| `seconds` | how long it lasts |
+| `speed` | `walk`: metres per second at which the feet don't slide (play it at `wanted / speed`): shannon 1.15, lucia 1.22, player 1.30, john 1.35 |
+| `turn` | `turnL`, `turnR`: degrees per second, + to their left |
+| `once`, `hand` | plays once; the hand that does it (`L`, `R`) |
+| `peak`, `at` | `reach`: when (seconds) the fingertips are where (x to their left, up, ahead; metres, 1.10 m up) |
+| `cup` | `sip`: the hand `bone`, the cup's middle `at` and its `up`, both in that bone's own axes |
+
+`userData.sole` is the height of the shoe under the foot. Everything done standing or walking wears one cloth shape
+(`fit-stand`), so clips can be blended freely; sitting ones have their own. `smile` and `blink` belong to the app: raise
+`smile` while `laugh` plays. `sit2` wants a backrest 30 to 40 cm above the seat. Hands are kept out of the body by `people/touch.py`.
+
 ## Effects the app adds (`mat(fx=...)` or `tag(fx=...)`)
 
 `rainglass` drops on a window (UVs in metres; `amount=`, `strings=` 0..1 beads strung down wandering trails) · `wet` puddled ground that mirrors the scene (`wet=` 0..1,

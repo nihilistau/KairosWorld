@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { facing, leaves, looking, moved, pair, seats, thingOf } from '../src/play/marks.js'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { HOUSE } from '../src/play/house.js'
+import { facing, homely, leaves, looking, moved, pair, seats, thingOf } from '../src/play/marks.js'
 
 const near = (a, b) => assert.ok(Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) < 1e-9, `${a} is not ${b}`)
 
@@ -36,4 +38,31 @@ test('the world decides which ways are open', () => {
 test('parts slide along and turn about their own axes', () => {
   assert.deepEqual(moved({ motion: 'slide', axis: 'x', amount: 2 }, 0.5), { at: [1, 0, 0], turn: [0, 0, 0] })
   assert.deepEqual(moved({ motion: 'hinge', axis: 'y', amount: -1.6 }, 1), { at: [0, 0, 0], turn: [0, -1.6, 0] })
+})
+
+test('the house\'s marks get their own words', () => {
+  assert.equal(homely({ use: 'fridge', part: 'fridge' }).name, 'Open the fridge')
+  assert.equal(homely({ part: 'freezer' }).off, 'Close the freezer')
+  const c = homely({ use: 'curtain', part: 'curtain-left' })
+  assert.deepEqual([c.name, c.off, c.said, c.saidOff], ['Draw the curtain', 'Open the curtain', 'draws the curtain', 'opens the curtain'])
+  assert.equal(homely({ use: 'tap', name: 'bath-tap', part: 'tap-bath' }).use, 'bath')
+  assert.equal(homely({ use: 'sit', name: 'sofa' }), null); assert.equal(homely({ use: 'lie', name: 'bed' }), null)
+})
+
+// The models themselves: every mark means something, and what house.js says about them is still true.
+const models = new URL('../../worlds/shannon/scene3d/', import.meta.url)
+test('every mark in the modelled house can be used', { skip: !existsSync(models) }, () => {
+  for (const f of readdirSync(models).filter((n) => n.endsWith('.glb') && !n.includes('.lite.'))) {
+    const id = f.slice(0, -4), b = readFileSync(new URL(f, models)), kw = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12))).nodes.map((n) => n.extras?.kw).filter(Boolean), about = HOUSE[id]
+    const parts = new Set(kw.filter((k) => k.motion).map((k) => k.part)), ids = new Set((about.things || []).map((t) => t.id)), keys = new Set()
+    for (const k of kw) {
+      if (k.part) assert.ok(parts.has(k.part), `${id}: nothing moves for ${k.part}`)
+      if (k.exit || !(k.use || k.motion) || (!k.use && kw.some((o) => o.use && o.part === k.part))) continue
+      const t = homely(k)
+      assert.ok(t || /^(sit|lie|swim)$/.test(k.use), `${id}: ${JSON.stringify(k)}`)
+      if (t) { keys.add(t.id); ids.add(about.uses?.[t.id]?.id || t.id) }
+    }
+    for (const k of Object.keys(about.uses || {})) assert.ok(keys.has(k), `${id}: house.js knows ${k}, the model does not`)
+    for (const [k, s] of Object.entries(about.spots || {})) if (s?.starts) assert.ok(ids.has(s.starts), `${id}: ${k} starts ${s.starts}`)
+  }
 })

@@ -2,18 +2,17 @@ import * as THREE from 'three'
 import { disposePlace, loadPlace } from '../world3d/place.js'
 import { activity } from './acting.js'
 import { clipNear } from './doors.js'
-import { Kit, reseed } from './furnish.js'
 import { HOUSE } from './house.js'
 import { daylight, isOutside, roomKind } from './kinds.js'
+import { homely } from './marks.js'
 import { buildGrid, isOpen } from './nav.js'
 import { makePlace, triangles } from './place.js'
 import { skyDome } from './render/sky.js'
-import { made } from './render/surfaces.js'
-import { makeThing } from './things.js'
+import { glow, makeThing, puffs } from './things.js'
 
 // A hand-made model as a place to be in. The model brings its look, with its light baked in; the ways
-// out, spots and things to use come from its own marks (extras.kw), then from house.js, then from
-// what can be worked out. Everything else in the game treats it like any other place.
+// out, what moves and what can be used come from its own marks (extras.kw), house.js adds what they
+// don't say, and what is left is worked out. Everything else in the game treats it like any other place.
 
 const YAW = { '-x': Math.PI / 2, '+x': -Math.PI / 2, '-z': 0, '+z': Math.PI }
 const R = Math.PI / 180
@@ -21,28 +20,6 @@ const R = Math.PI / 180
 const SOFT = /leaf|leaves|frond|palm|grass|tuft|foliage|flower|cane|strap|frangipani|drawn-grass|glint|glow|pool-|steam|halo|ripple/i
 const AIR = new Set(['backdrop', 'flame', 'steam', 'rainglass'])
 const dark = new THREE.DataTexture(new Uint8Array([6, 6, 9, 255]), 1, 1); dark.needsUpdate = true
-
-/** Take the triangles inside a box out of the model and hang them on `pivot`: a door's leaf, usually. */
-function cutOut(group, box, pivot, keep) {
-  const v = new THREE.Vector3(), whole = new THREE.Box3(), inv = pivot.matrixWorld.clone().invert()
-  let n = 0
-  group.traverse((o) => {
-    if (!o.isMesh || o.userData.part || keep.test(o.material.name) || !o.geometry.index) return
-    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox()
-    if (!whole.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).intersectsBox(box)) return
-    const p = o.geometry.attributes.position, ix = o.geometry.index, inside = new Uint8Array(p.count), out = [], rest = []
-    for (let i = 0; i < p.count; i++) inside[i] = box.containsPoint(v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld)) ? 1 : 0
-    for (let i = 0; i < ix.count; i += 3) { const a = ix.getX(i), b = ix.getX(i + 1), c = ix.getX(i + 2); (inside[a] && inside[b] && inside[c] ? out : rest).push(a, b, c) }
-    if (!out.length) return
-    const g = new THREE.BufferGeometry()
-    for (const [k, a] of Object.entries(o.geometry.attributes)) g.setAttribute(k, a)
-    g.setIndex(out); o.geometry.setIndex(rest)
-    const m = new THREE.Mesh(g, o.material); m.userData = { ...o.userData, part: true }
-    m.matrixAutoUpdate = false; m.matrix.multiplyMatrices(inv, o.matrixWorld)
-    pivot.add(m); n += out.length / 3
-  })
-  return n
-}
 
 /** What the model says about itself: nodes with extras.kw. */
 function marks(group) {
@@ -52,13 +29,52 @@ function marks(group) {
     if (!k) return
     o.getWorldPosition(p); f.set(0, 0, 1).transformDirection(o.matrixWorld)
     if (k.motion) {
-      const axis = Array.isArray(k.axis) ? new THREE.Vector3(...k.axis) : new THREE.Vector3(+(k.axis === 'x'), +(k.axis === 'y' || !k.axis), +(k.axis === 'z')), at = o.position.clone(), q = o.quaternion.clone(), from = k.closed || 0, turn = new THREE.Quaternion(), by = new THREE.Vector3()
-      out.parts[k.part] = { node: o, set: (u) => { const a = from + (k.amount - from) * u; if (k.motion === 'hinge' || k.motion === 'turn') o.quaternion.copy(q).multiply(turn.setFromAxisAngle(axis, a)); else o.position.copy(at).add(by.copy(axis).multiplyScalar(a).applyQuaternion(q)) } }
-      out.parts[k.part].set(0)
+      const axis = Array.isArray(k.axis) ? new THREE.Vector3(...k.axis) : new THREE.Vector3(+(k.axis === 'x'), +(k.axis === 'y' || !k.axis), +(k.axis === 'z')), at = o.position.clone(), q = o.quaternion.clone(), from = k.closed || 0, turn = new THREE.Quaternion(), by = new THREE.Vector3(), turns = k.motion !== 'slide'
+      const part = out.parts[k.part] = {
+        node: o, motion: k.motion, axis: k.axis || 'y', amount: k.amount, up: -from,
+        set: (u) => { const a = from + (k.amount - from) * u; if (turns) o.quaternion.copy(q).multiply(turn.setFromAxisAngle(axis, a)); else o.position.copy(at).add(by.copy(axis).multiplyScalar(a).applyQuaternion(q)) },
+        // Hang it on something else while it is shut.
+        move: (to) => { to.attach(o); q.copy(o.quaternion); at.copy(o.position); if (turns) q.multiply(turn.setFromAxisAngle(axis, -from)); else at.sub(by.copy(axis).multiplyScalar(from).applyQuaternion(q)) },
+      }
+      if (k.motion === 'slide' && k.axis === 'y') part.panel = o.clone()
+      part.set(0)
     } else if (k.exit) out.exits[k.exit] = { at: { x: p.x, y: p.y, z: p.z, yaw: Math.atan2(f.x, f.z) }, part: k.part, size: k.size }
-    else if (k.use) out.uses.push({ use: k.use, id: k.part || k.use, at: p.toArray(), part: k.part, name: k.name })
+    else if (k.use) out.uses.push({ use: k.use, at: p.toArray(), yaw: Math.atan2(f.x, f.z), part: k.part, name: k.name })
   })
   return out
+}
+
+// A roller door is painted rolled up, so only its lowest panel is there. The ones above it are the same.
+function panels(p, box) {
+  const h = box.max.y - box.min.y
+  for (let i = 1; (i - 1) * h < p.up; i++) { const c = p.panel.clone(); delete c.userData.kw; c.position.set(0, i * h, 0); c.quaternion.identity(); p.node.add(c) }
+}
+
+// A curtain hangs from its outer end and is pulled out along the window, to the middle where there are two.
+function stretch(p, other) {
+  const a = p.axis, d = Math.sign(p.amount), box = new THREE.Box3().setFromObject(p.node), end = d > 0 ? box.min[a] : box.max[a], wide = box.max[a] - box.min[a], at = p.node.position[a], size = p.node.scale[a]
+  let goes = Math.abs(p.amount)
+  if (other && other !== p) { const b = other.shut || new THREE.Box3().setFromObject(other.node); goes = Math.max(goes, ((d > 0 ? b.max[a] : -b.min[a]) - d * end) / 2 - wide + 0.02) }
+  p.shut = box
+  p.set = (u) => { const s = 1 + u * goes / wide; p.node.position[a] = end + (at - end) * s; p.node.scale[a] = size * s }
+}
+
+// A marked way out: how its door opens and how wide the doorway is, both from the door itself. Two
+// leaves of one doorway (door-x and door-x-2) move as one.
+function doorway(mark, parts, out) {
+  const p = parts[mark.part], twin = parts[`${mark.part}-2`]
+  if (!p) return { at: mark.at, kind: out ? 'path' : 'open', size: mark.size }
+  const box = new THREE.Box3(), v = new THREE.Vector3(), c = Math.cos(mark.at.yaw), s = Math.sin(mark.at.yaw)
+  for (const q of [p, twin]) q?.node.traverse((o) => {
+    if (!o.isMesh) return
+    const a = o.geometry.attributes.position, step = Math.max(1, Math.floor(a.count / 4000))
+    o.updateWorldMatrix(true, false)
+    for (let i = 0; i < a.count; i += step) { v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld); const x = v.x - mark.at.x, z = v.z - mark.at.z; box.expandByPoint(v.set(x * c - z * s, v.y - mark.at.y, x * s + z * c)) }
+  })
+  const kind = p.motion !== 'slide' ? (/gate/.test(mark.part) ? 'gate' : 'hinge') : p.axis === 'y' ? 'lift' : 'slide'
+  // The picture behind it is a little smaller than the door, so that it stays inside the frame.
+  const w = Math.min(4.6, Math.max(0.6, box.max.x - box.min.x)), h = kind === 'gate' ? box.max.y : kind === 'lift' ? 2.3 : Math.max(1.9, Math.min(2.6, box.max.y))
+  return { at: mark.at, kind, size: mark.size || [w, h], part: { set: (u) => { p.set(u); twin?.set(u) }, move: (to) => { p.move(to); twin?.move(to) } } }
 }
 
 // A door for a way out nobody has placed: somewhere along the walls with floor in front of it, as far
@@ -91,26 +107,6 @@ function lampsFrom(info, root, out) {
   })
 }
 
-// Board fence and hedge along the sides the model leaves open, with gaps where the ways out are.
-function closeOff(kit, edges, exits) {
-  const board = made(0x2f231e, 0.75, 0, 'deck'), post = made(0x1b1513, 0.7, 0, 'wood'), leaf = made(0x141d10, 1, 0, 'leaf')
-  for (const [wall, [a, b, at]] of Object.entries(edges)) {
-    const x = wall[1] === 'x', s = wall[0] === '-' ? -1 : 1, put = (u, d) => (x ? [s * (at + d), u] : [u, s * (at + d)]), yaw = x ? Math.PI / 2 : 0
-    const gaps = exits.filter((e) => e.wall === wall).map((e) => [x ? e.at.z : e.at.x, (e.size?.[0] || 2.4) / 2]).sort((p, q) => p[0] - q[0])
-    let from = a
-    for (const [g, half] of [...gaps, [b + 9, 9]]) {
-      const to = Math.min(b, g - half), len = to - from, mid = (from + to) / 2
-      if (len > 0.25) {
-        const [fx, fz] = put(mid, 0.34), [hx, hz] = put(mid, 0.06)
-        kit.box(len, 1.8, 0.04, board, fx, 0, fz, { yaw, r: 0 })
-        for (let u = from; u <= to + 0.01; u += len / Math.max(1, Math.round(len / 2))) { const [px, pz] = put(u, 0.3); kit.box(0.09, 1.9, 0.09, post, px, 0, pz) }
-        kit.box(len, 0.62, 0.3, leaf, hx, 0, hz, { yaw, r: 0.1 }); kit.leaves(Math.round(len * 170), hx, 0.4, hz, x ? 0.24 : len / 2, 0.42, x ? len / 2 : 0.24, { size: 0.06, box: true })
-      }
-      from = g + half
-    }
-  }
-}
-
 export async function modelPlace({ id, name, kind = 'room', url, info, exits = [], now = '', sky = null }) {
   const about = HOUSE[id] || {}, what = roomKind({ id, name, kind }), outside = about.out ?? (isOutside(what) || !!info.plan?.open), time = { value: 0 }
   const model = await loadPlace(url, info, { time }), root = new THREE.Group(), U = model.uniforms, [W, D] = info.size || [6, 6]
@@ -124,21 +120,23 @@ export async function modelPlace({ id, name, kind = 'room', url, info, exits = [
     if (m.isShaderMaterial || o.isSprite || AIR.has(fx)) o.userData.ghost = true
     // Outside, the sky is the world's own and follows its clock.
     if (outside && fx === 'backdrop') o.visible = false
+    if (fx === 'flame') { const p = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld), h = model.halos.find((q) => Math.hypot(q.position.x - p.x, q.position.z - p.z) < 1e-3 && Math.abs(q.position.y - p.y) < 0.03); if (h) h.userData.flame = o }
   })
   U.uReflect.value = dark
-  const said = marks(model.group)
+  const said = marks(model.group), box = new THREE.Box3()
+  for (const [k, p] of Object.entries(said.parts)) if (p.motion === 'slide') { if (p.axis === 'y') panels(p, box.setFromObject(p.node)); else if (/curtain/.test(k)) stretch(p, said.parts[k.replace(/left|right/, (w) => (w === 'left' ? 'right' : 'left'))]) }
 
   // Ways out.
-  const solid = (o) => !SOFT.test(o.material.name) && !AIR.has(o.userData.tags?.fx) && !o.userData.ghost && !o.userData.part
+  const solid = (o) => !SOFT.test(o.material.name) && !AIR.has(o.userData.tags?.fx) && !o.userData.ghost
   const wallAt = (wall, at, edge) => { const x = wall[1] === 'x', e = edge ?? (wall[0] === '-' ? -1 : 1) * (x ? W : D) / 2; return x ? { x: e, z: at } : { x: at, z: e } }
   const list = [], later = [], spare = [...(about.ways || [])]
   for (const e of exits) {
-    const mark = said.exits[e.to], h = about.exits?.[e.to] || spare.shift()
-    if (mark) list.push({ ...e, at: mark.at, size: mark.size, part: said.parts[mark.part] || null, kind: mark.part ? e.kind : outside ? 'path' : 'open' })
+    const mark = said.exits[e.to], h = !mark && spare.shift()
+    if (mark) list.push({ ...e, ...doorway(mark, said.parts, outside) })
     else if (h) {
       const yaw = YAW[h.wall], at = { ...wallAt(h.wall, h.at, h.edge), y: h.y || 0, yaw }, n = 0.013
       at.x += Math.sin(yaw) * n; at.z += Math.cos(yaw) * n
-      list.push({ ...e, wall: h.wall, at, size: h.size, kind: h.kind || (h.size ? 'hinge' : 'path'), look: h.glass ? { glass: true } : {}, leaf: h.leaf })
+      list.push({ ...e, wall: h.wall, at, size: h.size, kind: h.kind || (h.size ? 'hinge' : 'path') })
     } else later.push(e)
   }
   const tris = triangles([root], (o) => !solid(o)), B = about.bounds, bounds = B ? { minX: B[0], maxX: B[1], minZ: B[2], maxZ: B[3] } : { minX: -W / 2 - 0.1, maxX: W / 2 + 0.1, minZ: -D / 2 - 0.1, maxZ: D / 2 + 0.1 }
@@ -147,23 +145,6 @@ export async function modelPlace({ id, name, kind = 'room', url, info, exits = [
     const grid = buildGrid(tris, bounds)
     for (const e of later) { const at = findDoor(grid, [W, D], list.map((q) => q.at)); if (at) list.push({ ...e, at, kind: outside ? 'path' : 'hinge' }) }
   }
-  for (const e of list) {
-    if (!e.leaf) continue
-    // The model's own door: everything in the doorway's thickness, but not its frame or the wall.
-    const [w, h] = e.size, s = Math.sin(e.at.yaw), c = Math.cos(e.at.yaw), pivot = new THREE.Group(), q = new THREE.Vector3(e.at.x, e.at.y, e.at.z), box = new THREE.Box3()
-    for (const a of [-1, 1]) for (const d of [-0.07, 0.13]) box.expandByPoint(new THREE.Vector3(q.x + c * a * (w / 2 + 0.025) + s * d, q.y - 0.02, q.z - s * a * (w / 2 + 0.025) + c * d))
-    box.max.y = q.y + h + 0.03
-    pivot.position.set(q.x + c * e.leaf * w / 2, q.y, q.z - s * e.leaf * w / 2); pivot.rotation.y = e.at.yaw; root.add(pivot); pivot.updateMatrixWorld(true)
-    if (cutOut(model.group, box, pivot, /trim|wall|floor|skirt|plaster|frame/i) < 2) { pivot.removeFromParent(); continue }
-    e.part = { node: pivot, set: (u) => { pivot.rotation.y = e.at.yaw + e.leaf * 1.62 * u } }
-  }
-
-  // What the model leaves open is closed off here.
-  reseed(id)
-  const extra = new THREE.Group(), kit = new Kit(extra, W, D, sky); root.add(extra)
-  if (about.edges) closeOff(kit, about.edges, list)
-  for (const [x0, x1, z] of about.ends || []) kit.box(x1 - x0, 3.1, 0.12, made(0x4b464c, 0.9, 0, 'plaster'), (x0 + x1) / 2, 0, z + 0.06, { r: 0 })
-  kit.merge()
 
   // Where people can be: the model's own list, with what house.js changes.
   const spots = [], change = { ...about.spots }
@@ -171,28 +152,56 @@ export async function modelPlace({ id, name, kind = 'room', url, info, exits = [
     const c = change[s.id]; delete change[s.id]
     if (c === null) continue
     const h = s.at[1], pose = s.pose || 'stand', does = [...new Set((s.for || []).map(activity).filter(Boolean))]
-    spots.push({ kind: pose === 'sit' ? (h > 0.58 ? 'stool' : 'sit') : pose === 'lean' ? 'lean' : pose === 'swim' ? 'float' : /recline|lounge/.test(pose) ? 'recline' : pose === 'lie' ? 'lie' : 'stand', x: s.at[0], z: s.at[2], yaw: (s.yaw || 0) * R, does: does.length ? does : ['phone', ''], ...(h > 0.2 ? { h } : {}), id: s.id, ...c })
+    spots.push({ kind: pose === 'sit' ? (h > 0.58 ? 'stool' : 'sit') : pose === 'lean' ? 'lean' : pose === 'swim' ? 'float' : pose === 'lounge' ? 'sit' : pose === 'recline' ? 'recline' : pose === 'lie' ? 'lie' : 'stand', x: s.at[0], z: s.at[2], yaw: (s.yaw || 0) * R, does: does.length ? does : ['phone', ''], ...(h > 0.2 ? { h } : {}), id: s.id, ...c })
   }
   for (const [k, c] of Object.entries(change)) if (c?.kind) spots.push({ id: k, does: [''], ...c })
+  // Seats, beds and water that are marked in the model and that the list doesn't have.
+  for (const u of said.uses) {
+    const [x, h, z] = u.at, kind = u.use === 'sit' ? (h > 0.58 && !/bed|table/.test(u.name) ? 'stool' : 'sit') : u.use === 'swim' ? 'float' : u.use === 'lie' ? (/lounger/.test(u.name) ? 'recline' : 'lie') : null
+    if (!kind || h < 0.25 && kind !== 'float' || change[u.name] === null || /loo|bed$/.test(u.name) || spots.some((s) => s.id === u.name || (s.kind !== 'stand' && Math.hypot(s.x - x, s.z - z) < 0.5))) continue
+    spots.push({ id: u.name, kind, x, z, yaw: u.yaw, h, does: kind === 'float' ? ['swim'] : /chair|stool|bench/.test(u.name) && outside ? ['read', 'phone', 'drink'] : ['phone', 'read'], ...change[u.name] })
+  }
 
-  const things = [], uses = [...said.uses.map((u) => ({ ...u, part: said.parts[u.part] })), ...(about.things || []).filter((t) => !said.uses.some((u) => u.use === t.use))]
-  uses.forEach((s, i) => { const t = makeThing(root, s, i); if (t) things.push(t) })
-  const lamps = lampsFrom(info, root, outside)
-  // One switch for the room's lamps: down low, or up as they were painted.
-  let k = 1
-  if (about.light) things.push(makeThing(root, { id: 'lights', use: 'lamp', at: about.light, on: true, name: 'Turn the lights up', off: 'Turn the lights down', tick: (t, dt) => {
-    const to = t.on ? 1 : 0; if (Math.abs(to - k) < 1e-3 && k === to) return
-    k += (to - k) * (1 - Math.exp(-dt * 7)); if (Math.abs(to - k) < 2e-3) k = to
-    U.uGain.value = 0.16 + 0.84 * k; for (const l of lamps) l.intensity = l.userData.full * (0.1 + 0.9 * k)
-  } }))
-  if (about.screen) things.push(screen(root, about.screen))
+  // What the marks offer, with what house.js knows about each one (where its water starts, say).
+  const things = [], ways = new Set(list.flatMap((e) => { const m = said.exits[e.to]?.part; return m ? [m, `${m}-2`] : [] })), handled = new Set(), more = { ...about.uses }, dims = [], lum = { value: outside ? 0.45 : 0.32 }, bright = lum.value
+  const add = (s) => { const t = makeThing(root, { lum, ...s }, things.length); if (t) things.push(t); return t }
+  const lamps = lampsFrom(info, root, outside), flames = model.halos.filter((h) => h.userData.flame)
+  for (const u of said.uses) {
+    const s = homely(u), key = s?.id, c = more[key] ?? more[u.use]
+    if (!s || c === null || (s.use === 'open' && ways.has(u.part))) continue
+    const own = u.part && !ways.has(u.part) ? said.parts[u.part] : null
+    if (own && s.use !== 'shower') handled.add(u.part)
+    const spec = { ...s, at: u.at, ...(own && s.use !== 'shower' ? (s.use === 'washer' ? { load: own } : { part: own }) : {}), ...c }
+    if (s.use === 'candle') Object.assign(spec, candle(root, u.at, flames))
+    if (s.use === 'tv' && about.screen) { things.push(screen(root, about.screen)); continue }
+    if (s.use === 'tv') continue
+    const t = add(spec)
+    if (t?.use === 'lamp') dims.push(t)
+  }
+  // Moving parts nothing was said about: drawers, a freezer, a curtain.
+  for (const [part, p] of Object.entries(said.parts)) {
+    const s = !ways.has(part) && !handled.has(part) && !/-2$/.test(part) && more[part] !== null && homely({ part })
+    if (s) add({ ...s, at: box.setFromObject(p.node).getCenter(new THREE.Vector3()), part: p, ...more[part] })
+  }
+  for (const t of about.things || []) add(t)
+  // The light is baked, so a lamp takes its share of the whole room's with it. A switch works them all.
+  const all = dims.find((t) => t.id === 'lights') || (!dims.length && about.light ? add({ id: 'lights', ...homely({ use: 'light' }), at: about.light }) : null), each = dims.filter((t) => t !== all)
+  if (all && each.length) all.set = (on) => { for (const t of each) t.on = on }
+  const near = lamps.map((l) => each.map((t, i) => [t.at.distanceToSquared(l.position), i]).sort((a, b) => a[0] - b[0])[0]?.[1]), k = (each.length ? each : [all]).map(() => 1)
+  const first = all || each[0]
+  if (first) first.tick = (dt) => {
+    let moved = false
+    k.forEach((v, i) => { const to = (each[i] || all)?.on === false ? 0 : 1; if (v === to) return; moved = true; const n = v + (to - v) * (1 - Math.exp(-dt * 7)); k[i] = Math.abs(to - n) < 2e-3 ? to : n })
+    if (!moved) return
+    U.uGain.value = 0.16 + 0.84 * k.reduce((a, b) => a + b) / k.length; lum.value = bright * U.uGain.value; lamps.forEach((l, i) => { l.intensity = l.userData.full * (0.1 + 0.9 * k[near[i] ?? 0]) })
+  }
 
   const spawn = about.spawn || [0, 0, 0]
   const place = makePlace({
     id, name, root, exits: list, spots, things, tris, bounds, spawn: { at: [spawn[0], spawn[1]], yaw: spawn[2] }, bed: about.bed || { loops: outside ? { rainOutside: 0.5, city: 0.7 } : { room: 0.8 }, echo: outside ? 0.02 : 0.16 },
-    surface: about.surface || (outside ? 'concrete' : 'wood'), wet: !!about.wet, steps: about.steps, blocks: [...(about.blocks || []), ...(outside ? [] : [[-W, -W / 2, -D, D], [W / 2, W, -D, D], [-W, W, -D, -D / 2], [-W, W, D / 2, D]])].map(([minX, maxX, minZ, maxZ]) => ({ minX, maxX, minZ, maxZ })),
+    surface: about.surface || (outside ? 'concrete' : 'wood'), wet: !!about.wet, steps: about.steps, blocks: [...(about.blocks || []), ...(outside ? [] : [[-W, -W / 2, -D, D], [W / 2, W, -D, D], [-W, W, -D, -D / 2], [-W, W, D / 2, D]])].map(([minX, maxX, minZ, maxZ]) => ({ minX, maxX, minZ, maxZ })), clears: (about.clears || []).map(([minX, maxX, minZ, maxZ]) => ({ minX, maxX, minZ, maxZ })),
   })
-  for (const e of place.exits) if (e.part?.node) e.group.attach(e.part.node)
+  for (const e of place.exits) e.part?.move(e.group)
   const H = 2.65
   Object.assign(place, {
     model, lamps, ticks: [(t) => { time.value = t }], probe: info.probe || [0, 1.5, 0], walls: outside ? null : { min: [-W / 2, 0, -D / 2], max: [W / 2, H, D / 2] },
@@ -206,6 +215,15 @@ export async function modelPlace({ id, name, kind = 'room', url, info, exits = [
   }
   if (model.wet.length) { const b = new THREE.Box3().setFromObject(model.wet[0]); model.level = info.waterLevel ?? b.max.y }
   return place
+}
+
+/** A candle's flames go out and come back. One that was painted unlit has a flame made for it. */
+function candle(root, at, flames) {
+  const mine = flames.filter((h) => Math.hypot(h.position.x - at[0], h.position.z - at[2]) < 0.45).flatMap((h) => [h, h.userData.flame])
+  if (mine.length) return { on: true, tick: (t) => { for (const o of mine) o.visible = t.on } }
+  const g = glow(0xffa050, 0.3), f = puffs({ n: 10, size: 0.012, rise: 0.035, spread: 0.004, grow: -0.5, color: 0xffb060, speed: 1.8, add: true })
+  f.userData.ghost = true; g.position.set(at[0], at[1] + 0.03, at[2]); f.position.copy(g.position); root.add(g, f)
+  return { on: false, tick: (t, dt, c) => { g.visible = f.visible = t.on; g.material.opacity = 0.35 + 0.05 * Math.sin(c * 9); f.material.uniforms.t.value = c; f.material.uniforms.k.value = 1 } }
 }
 
 /** The television: dark glass until it is on, then moving light. */

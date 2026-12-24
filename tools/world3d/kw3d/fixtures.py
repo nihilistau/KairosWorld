@@ -788,6 +788,68 @@ def door(w=0.82, h=2.04, leaf=(0.20, 0.19, 0.205), trim=(0.16, 0.155, 0.165), ha
     return out
 
 
+def doorway(to, at, turn, w=0.82, h=2.04, leaf=(0.20, 0.19, 0.205), trim=(0.16, 0.155, 0.165), hinge=-1, deep=1.7, wall=0.10, light=5.0, swing=1.75, floor=None,
+            paint=(0.36, 0.35, 0.365), inward=True):
+    """A door that opens, on a wall that would face -Y before it is turned by `turn` degrees: frame, leaf with panels and lever on
+    both faces, and behind it a lit piece of the passage beyond (hidden in the overview), so that an open door shows
+    somewhere. `at` = the middle of the threshold; leave a hole of w by h in the wall there. `hinge` -1 left, 1 right as one
+    stands before it. Marks the way out `to` and the movable "door-<to>"; returns every object."""
+    from kw3d.core import movable, way_out
+    lm, tm = mat(f"door-{leaf}", leaf, 0.55), mat(f"door-trim-{trim}", trim, 0.6)
+    t, far = .055, wall + deep
+    fixed = [box("door-trim", (t, .030, h + t), (s * (w / 2 + t / 2), -.015, 0), tm, .003, base=True) for s in (-1, 1)]
+    fixed.append(box("door-trim", (w, .030, t), (0, -.015, h), tm, .003, base=True))
+    fixed += [box("door-jamb", (.016, wall, h), (s * (w / 2 + .008), wall / 2, 0), tm, .002, base=True) for s in (-1, 1)] + [box("door-head", (w + .03, wall, .016), (0, wall / 2, h), tm, .002, base=True)]
+    fixed.append(box("door-sill", (w, wall + .03, .008), (0, wall / 2, 0), tm, .002, base=True))
+    y, b = .030, w / 2 - .115                                 # the leaf stands a little back in its frame
+    moving = [box("door-leaf", (w - .008, .036, h - .016), (0, y, .012), lm, .002, base=True)]
+    for z0, z1 in ((.18, .92), (1.06, h - .16)):
+        for s in (-1, 1):
+            moving += [box("door-bead", (2 * b, .007, .012), (0, y + s * .0205, z), lm, .002) for z in (z0, z1)] + [box("door-bead", (.012, .007, z1 - z0), (q * b, y + s * .0205, (z0 + z1) / 2), lm, .002) for q in (-1, 1)]
+    x, m = -hinge * (w / 2 - .06), black_metal()
+    for s in (-1, 1):
+        moving += [lathe("handle-rose", [(0, 0), (.025, 0), (.025, .008), (0, .008)], (x, y + s * .018, 1.0), m, 20, rot=(-s * 90, 0, 0)),
+                   tube("handle", [(x, y + s * .024, 1.0), (x, y + s * .060, 1.0), (x + hinge * .012, y + s * .065, 1.0), (x + hinge * .115, y + s * .065, 1.0)], .0085, m, 8, True)]
+    # the passage: floor, far wall, two ends, a ceiling, all looking inward
+    pm, sk = mat("passage-wall", paint, .95), mat("passage-skirting", (.17, .165, .175), .6)
+    fl = floor or mat("passage-floor", (.20, .155, .14), .5)
+    X, Z = 1.35, 2.5
+    P = lambda *q: [tuple(p) for p in q]
+    beyond = [mesh_obj("passage-floor", P((-X, wall, 0), (X, wall, 0), (X, far, 0), (-X, far, 0)), [(0, 1, 2, 3)], fl), mesh_obj("passage-far", P((-X, far, 0), (X, far, 0), (X, far, Z), (-X, far, Z)), [(0, 1, 2, 3)], pm),
+              mesh_obj("passage-left", P((-X, wall, 0), (-X, far, 0), (-X, far, Z), (-X, wall, Z)), [(0, 1, 2, 3)], pm), mesh_obj("passage-right", P((X, far, 0), (X, wall, 0), (X, wall, Z), (X, far, Z)), [(0, 1, 2, 3)], pm),
+              mesh_obj("passage-ceiling", P((-X, wall, Z), (-X, far, Z), (X, far, Z), (X, wall, Z)), [(0, 1, 2, 3)], pm), box("passage-skirting", (2 * X, .014, .10), (0, far - .007, 0), sk, .003, base=True)]
+    for a, c, z0, z1 in ((-X, -w / 2, 0, Z), (w / 2, X, 0, Z), (-w / 2, w / 2, h, Z)):          # its near wall, seen through the open door in a mirror or by a free camera
+        beyond.append(mesh_obj("passage-near", P((c, wall + .001, z0), (a, wall + .001, z0), (a, wall + .001, z1), (c, wall + .001, z1)), [(0, 1, 2, 3)], pm))
+    tag(beyond, part="vista", texel=.35)
+    tag(fixed + moving, texel=.6)
+    lamp = area(f"passage-{to}", (0, wall + deep * .5, Z - .05), (0, wall + deep * .55, 0), WARM, light, (1.4, .5))
+    lamp["nolight"] = 1
+    everything = fixed + moving + beyond
+    move(everything + [lamp], at, turn)
+    a = math.radians(turn); c, s = math.cos(a), math.sin(a)
+    world = lambda px, py, pz=0.0: (at[0] + px * c - py * s, at[1] + px * s + py * c, at[2] + pz)
+    movable(moving, f"door-{to}", "hinge", world(hinge * w / 2, y - .018 if inward else y + .018), swing * hinge * (1 if inward else -1))
+    way_out(to, world(0, 0), world(0, -1)[:2], f"door-{to}")
+    return everything
+
+
+def floor_lamp(at, h=1.52, watts=16, shade=(.16, .20, .24), color=WARM, name="lamp-floor"):
+    """A slim standing lamp with a linen drum shade, for the half of a room the painter had behind him. `shade` = radius at
+    the top, at the foot, height. It lights the floor and a soft patch of wall and ceiling round it."""
+    m, (r0, r1, d) = black_metal(), shade
+    out = [lathe("floor-lamp-foot", [(0, 0), (.13, 0), (.13, .014), (.12, .020), (.012, .026), (0, .026)], (0, 0, 0), m, 36), tube("floor-lamp-stem", [(0, 0, .02), (0, 0, h - d * .3)], .008, m, 10, smooth_path=False)]
+    cloth = mat("lamp-linen", (0, 0, 0), .9, emit=(.80, .60, .43), emit_strength=1.0, double=True)
+    drum = lathe("floor-lamp-shade", [(r1, h - d), (r0, h)], (0, 0, 0), cloth, 40)
+    core_ = lathe("floor-lamp-bulb", [(0, h - d * .75), (.028, h - d * .62), (.030, h - d * .45), (0, h - d * .3)], (0, 0, 0), mat("floor-lamp-bulb", (0, 0, 0), .5, emit=(1, .93, .82), emit_strength=1.2), 14)
+    tag([drum, core_], light="none", nolight=1)
+    for o in (drum, core_):
+        o.visible_shadow = o.visible_diffuse = o.visible_glossy = False
+    low = spot(name, (0, 0, h - d * .5), (0, 0, 0), color, watts, 118, .5, .06)
+    up = spot(f"{name}-up", (0, 0, h - d * .5), (0, 0, 9), color, watts * .45, 120, .7, .06); up["nolight"] = 1
+    move(out + [drum, core_, low, up], at)
+    return out + [drum, core_]
+
+
 def toilet(m=None):
     """Close-coupled toilet with its back to a wall at y=0, facing -Y."""
     m = m or mat("china-dark", (0.24, 0.235, 0.25), 0.25)
@@ -1238,8 +1300,8 @@ def street_night(rect, scale=1.2):
 
 
 @tex.cached
-def lane_night(rect, scale=2.0):
-    """The wet lane behind the garage: dark trees, a few far lamps, one lit upstairs room."""
+def lane_night(rect, scale=2.0, rain=True, trails=True):
+    """The wet lane behind the garage: dark trees, a few far lamps, one lit upstairs room; `rain` draws the drops too, `trails` the lamps mirrored in the wet."""
     s = Sheet(rect, scale)
     s.sky([(100, (.225, .23, .30)), (215, (.245, .25, .325)), (250, (.27, .27, .345)), (330, (.22, .22, .275)), (700, (.17, .17, .215))], .22, 21, 1.4)
     r = np.random.default_rng(8)
@@ -1292,12 +1354,13 @@ def lane_night(rect, scale=2.0):
         p.line([(1040, 441), (1096, 402)], (.42, .41, .50), 1.6)
     s.layer(ripples, .7)
 
-    def trails(p):
+    def mirrored(p):
         for x, y0, y1, w, c in ((1056, 392, 432, 4, (.80, .56, .44)), (1141, 385, 458, 6, (.78, .56, .47)), (1131, 392, 430, 4, (.45, .34, .31)), (1150, 388, 440, 4, (.45, .34, .31)), (1018, 384, 400, 3, (.6, .6, .7)), (1290, 385, 450, 8, (.7, .5, .4))):
             for _ in range(34):                             # lamps drawn down the wet lane, broken by its ripples
                 q = r.random(); f = (1 - .8 * q) * (.4 + .8 * r.random()); m = x + r.normal() * w * .5
                 p.line([(m - w * (.2 + .8 * r.random()), y0 + (y1 - y0) * q), (m + w * (.2 + .8 * r.random()), y0 + (y1 - y0) * q)], tuple(v * f for v in c), 1 + .8 * r.random())
-    s.light(trails, .6, 5, .4, .85)
+    if trails:
+        s.light(mirrored, .6, 5, .4, .85)
 
     def drops(p):                                           # rain as the painter puts it: columns of fine dots, a few drawn out
         for _ in range(150):
@@ -1308,7 +1371,8 @@ def lane_night(rect, scale=2.0):
                 p.line([(x, y), (x, y + L)], (q * .93, q * .93, q * 1.08), .8 + .6 * r.random())
         for _ in range(500):
             q = .25 + .5 * r.random(); p.dot(rect[0] + r.random() * (rect[2] - rect[0]), 160 + 320 * r.random(), .5 + .35 * r.random(), (q * .93, q * .93, q * 1.05))
-    s.layer(drops, .22)
+    if rain:
+        s.layer(drops, .22)
     return s.image()
 
 

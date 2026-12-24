@@ -59,6 +59,12 @@ def smooth(a, b, x):
 def mix(a, b, t):
     t = np.asarray(t)
     if t.ndim == 2:
+        if t.size > 200000 and np.shape(a) == (*t.shape, 3):          # a spot on a big picture: work only where it is
+            on = np.abs(t) > 1e-4; r, c = np.nonzero(on.any(1))[0], np.nonzero(on.any(0))[0]; a = np.array(a, np.float32)
+            if len(r):
+                box = np.s_[r[0]:r[-1] + 1, c[0]:c[-1] + 1]; b = np.asarray(b); s = t[box][..., None]
+                a[box] = a[box] * (1 - s) + (b[box] if b.ndim == 3 else b) * s
+            return a
         t = t[..., None]
     return a * (1 - t) + np.asarray(b) * t
 

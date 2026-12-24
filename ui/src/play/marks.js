@@ -43,6 +43,35 @@ export function thingOf(kw) {
   return { id: kw.part, use: 'open', name: kw.motion === 'hinge' ? `Open the ${w}` : `Move the ${w}`, off: kw.motion === 'hinge' ? `Close the ${w}` : 'Move it back' }
 }
 
+// The house's own words (tools/world3d/README.md): what each one offers.
+const look = (name, said, shot) => ({ use: 'look', name, said, shot })
+const HOUSE = {
+  bath: look('Feel the water', 'trails a hand in the bath', 'splash'), shower: { use: 'shower' }, washer: { use: 'washer' }, bbq: { use: 'bbq' }, books: { use: 'book' },
+  wine: { use: 'glass', name: 'Have a sip of wine' }, mirror: look('Look in the mirror', 'looks in the mirror'), window: look('Look out of the window', 'looks out of the window'),
+  toilet: look('Flush the toilet', 'flushes the toilet', 'flush'), towel: look('Take a towel', 'takes a towel', 'fabric'), towels: look('Straighten the towels', 'straightens the towels', 'fabric'),
+  clothes: look('Look through the clothes', 'looks through the clothes', 'fabric'), coats: look('Look through the coats', 'looks through the coats', 'fabric'), hamper: look('Look in the hamper', 'looks in the hamper', 'fabric'), iron: look('Iron something', 'irons something', 'fabric'),
+  flower: look('Smell the flowers', 'smells the flowers'), plant: look('Look at the plant', 'looks at the plant'), oil: look('Smell the oils', 'smells the oils', 'clink'), picture: look('Look at the picture', 'looks at the picture'),
+  puddle: look('Splash in the puddle', 'splashes in the puddle', 'splash'), box: look('Look in the boxes', 'looks in the boxes', 'fabric'), boxes: look('Look in the boxes', 'looks in the boxes', 'fabric'), mail: look('Check the mailbox', 'checks the mailbox', 'click'),
+  easel: look('Paint a little', 'paints a little', 'fabric'), workbench: look('Tinker at the workbench', 'tinkers at the workbench', 'clink'), tools: look('Look through the tools', 'looks through the tools', 'clink'), car: look('Look at the car', 'looks at the car'),
+}
+const PARTS = [
+  [/curtain/, 'the curtain', 'fabric', ['Draw', 'draws', 'Open', 'opens']], [/^slider-shower/, 'the shower door', 'slide'], [/^door-linen/, 'the linen cupboard', 'hinge'], [/^shutter/, 'the garage door', 'lift'], [/^gate/, 'the gate', 'hinge'], [/^drawer/, 'the drawer', 'drawer'],
+  [/^fridge/, 'the fridge', 'seal'], [/^freezer/, 'the freezer', 'seal'], [/^oven-lower/, 'the lower oven', 'seal'], [/^oven/, 'the oven', 'seal'], [/^cooler/, 'the cooler', 'seal'], [/^slider/, 'the glass door', 'slide'], [/^door/, 'the door', 'hinge'],
+]
+/** What a mark in the house offers: {use, name, part} with a word to use it by, or a moving part alone ({part}). Null for places to be. */
+export function homely({ use, name = '', part = '' }) {
+  if (/^(sit|lie|swim)$/.test(use || '')) return null
+  const id = part || name || use
+  if (use === 'lamp') return { id, use: 'lamp', on: true, ...(/light|bulb/.test(name) ? { name: 'Turn the light on', off: 'Turn the light off', said: 'turns the light on', saidOff: 'turns the light off' } : {}) }
+  if (use === 'light') return { id: 'lights', use: 'lamp', on: true, name: 'Turn the lights up', off: 'Turn the lights down', said: 'turns the lights up', saidOff: 'turns the lights down' }
+  if (/^tap-bath/.test(part)) return { id, use: 'bath' }
+  if (HOUSE[use]) return { id, ...HOUSE[use] }
+  if (USES[use]) return { id, ...USES[use], ...(use === 'read' && name ? { name: `Read the ${name}`, said: `reads the ${name}` } : {}) }
+  const p = PARTS.find(([re]) => re.test(part))
+  if (p) { const [, what, shot, [open, opens, shut, shuts] = ['Open', 'opens', 'Close', 'closes']] = p; return { id, use: 'open', name: `${open} ${what}`, off: `${shut} ${what}`, said: `${opens} ${what}`, saidOff: `${shuts} ${what}`, shot } }
+  return use === 'drawer' ? { id, ...look('Look in the drawers', 'looks through the drawers', 'drawer') } : null
+}
+
 /** Two leaves of one doorway: door-street-w and door-street-e, or doors that share one name. */
 export const leaves = (part, all) => all.filter((p) => p === part || (/-[a-z]$/.test(part) && /-[a-z]$/.test(p) && p.slice(0, -2) === part.slice(0, -2)))
 

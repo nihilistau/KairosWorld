@@ -13,7 +13,7 @@ from scipy.spatial import ConvexHull, cKDTree
 from . import base
 from .body import cut
 from .paint import smooth
-from .pose import four
+from .pose import few
 from .raster import normals
 from .tailor import CACHE, remesh
 
@@ -106,7 +106,7 @@ class Garment:
             CACHE.mkdir(parents=True, exist_ok=True); np.savez(f, *remesh(self.v[first], t, size))
         x, tris, k, w = np.load(f).values(); at = lambda a: np.einsum("ij,ijk->ik", w, a[first][t[k]])
         rest, W = at(self.rest), at(self.W)
-        self.uv, self.tris, self.v, self.rest, self.W = np.zeros((len(x), 2)), tris, x, rest, four(W)
+        self.uv, self.tris, self.v, self.rest, self.W = np.zeros((len(x), 2)), tris, x, rest, few(W)
         self.arm = self.m.arm(self.W); self.cut = self.v.copy()              # the shape it was cut in, for seams and pockets
         self.flat = flat(self) if flat else self.v
         return self

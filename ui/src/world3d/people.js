@@ -75,6 +75,14 @@ export function chooseSpot(spots, doing, taken) {
   return free.map((s, i) => [score(s), -i, s]).sort((a, b) => b[0] - a[0] || b[1] - a[1])[0]?.[2] || null
 }
 
+// Whether a spot can be seen from where the painter stood. Rooms also have spots behind the painter, for the walkable 2.0.
+export function inPicture(spot, hero) {
+  if (!hero) return true
+  const [f, d] = [[hero.look[0] - hero.at[0], hero.look[2] - hero.at[2]], [spot.at[0] - hero.at[0], spot.at[2] - hero.at[2]]], n = Math.hypot(...f)
+  const ahead = (d[0] * f[0] + d[1] * f[1]) / n, side = (d[1] * f[0] - d[0] * f[1]) / n
+  return ahead > 0.3 && Math.abs((side / ahead) * (9 / 16) / Math.tan(hero.fov * Math.PI / 360) - 2 * (hero.shift?.[0] || 0)) < 0.95
+}
+
 const FIGURE = 1.42       // how much bigger than life the figures are
 const onFeet = (spots) => (spots || []).filter((s) => ['stand', 'talk', 'lean', 'cook'].includes(s.pose || 'stand'))
 
@@ -119,7 +127,7 @@ export class People {
       const place = w.places[p.location]
       if (!place || this.on[p.id]) continue
       const used = (taken[p.location] ||= new Set())
-      const spot = p.spot ? (place.info.spots || []).find((s) => s.id === p.spot) : (w.mode === 'mini' && chooseSpot(onFeet(place.info.spots), p.doing, used)) || chooseSpot(place.info.spots, p.doing, used)
+      const spot = p.spot ? (place.info.spots || []).find((s) => s.id === p.spot) : (w.mode === 'mini' && chooseSpot(onFeet(place.info.spots), p.doing, used)) || chooseSpot(w.mode === 'mini' ? place.info.spots : (place.info.spots || []).filter((q) => inPicture(q, place.info.hero)), p.doing, used)
       if (!spot || !models[p.id]) { this.absent.push({ id: p.id, place: p.location }); continue }
       used.add(spot.id)
       this.on[p.id] = this.put(p, models[p.id], place, spot)

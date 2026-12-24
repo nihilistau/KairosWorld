@@ -2,6 +2,7 @@
 // One modelled place through the real 2.0 game: ?id=john-lucia-lounge&w=1280&time=22:00&level=ultra
 // &free=1 starts the loop, to walk about in it. Without it nothing moves by itself, and a script can use
 //   area.still({at: [x, y, z], yaw, pitch, fov, frames})  the painter's eye when left out; returns the picture as a data URL
+//     and shift: slides the picture up by a share of its height instead of tilting the eye, so uprights stay upright (view.shift)
 //   area.go(seconds)       lets the game run on, without drawing
 //   game                   the Game itself
 // &ways=a,b sets the ways out the world has (by default: the ones the model has).
@@ -20,7 +21,7 @@ await game.sync([{id:'you',you:true,place:id,build:'male',name:'You'},...(q.get(
 const p=await game.enter(id),cam=new THREE.PerspectiveCamera(40,16/9,.02,400)
 window.area={place:p,
  go(s=1){for(let t=0;t<s;t+=1/30){source.begin?.(1/30);game.step(1/30)}},
- still({at,yaw,pitch,fov,frames=24}={}){const v=p.view||{at:[p.spawn.at[0],1.6,p.spawn.at[1]],yaw:0,pitch:0,fov:50},r=Math.PI/180;cam.position.set(...(at||v.at));cam.rotation.set((pitch??v.pitch)*r,-(yaw??v.yaw)*r,0,'YXZ');cam.fov=fov||v.fov;cam.aspect=game.size.w/game.size.h;cam.updateProjectionMatrix();cam.updateMatrixWorld(true)
+ still({at,yaw,pitch,fov,shift,frames=24}={}){const v=p.view||{at:[p.spawn.at[0],1.6,p.spawn.at[1]],yaw:0,pitch:0,fov:50},r=Math.PI/180;cam.position.set(...(at||v.at));cam.rotation.set((pitch??v.pitch)*r,-(yaw??v.yaw)*r,0,'YXZ');cam.fov=fov||v.fov;cam.aspect=game.size.w/game.size.h;const up=shift??(at?0:v.shift||0),{w,h}=game.size;if(up)cam.setViewOffset(w,h,0,-up*h,w,h);else cam.clearViewOffset();cam.updateProjectionMatrix();cam.updateMatrixWorld(true)
   source.jumped();for(let i=0;i<frames;i++){source.tick(1/60,game.clock+i/60,game.here);source.begin(1/60);source.draw(game.here,cam,null,1/60,false)}
   return game.canvas.toDataURL('image/png')},
  info:()=>({calls:source.pipe.calls,things:p.things.map((t)=>[t.id,t.use,t.name,t.at.toArray().map((n)=>+n.toFixed(2))]),spots:p.spots.length,exits:p.exits.map((e)=>[e.to,e.kind,+e.at.x.toFixed(2),+e.at.z.toFixed(2)]),cutOff:p.cutOff,spawn:p.spawn})}

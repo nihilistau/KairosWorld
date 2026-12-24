@@ -1,6 +1,6 @@
 import { World3D } from '../../../ui/src/world3d/engine.js'
 
-// The page shot.mjs photographs. ?place=<id> [&yaw= &pitch= &zoom=] [&people=id:spot,...] or ?house=1
+// The page shot.mjs photographs. ?place=<id> [&yaw= &pitch= &zoom=] [&people=id:spot,...] [&shape=open:1,blink:0.5] [&clip=walk] [&open=1] or ?house=1
 const q = new URLSearchParams(location.search)
 const canvas = document.querySelector('canvas')
 const w = new World3D(canvas, { base: '/out/', still: true, pixelRatio: 1 })
@@ -25,6 +25,19 @@ const run = async () => {
     for (const k of ['yaw', 'pitch', 'zoom']) if (q.get(k)) w.goal[k] = Number(q.get(k))
     if (q.get('set')) Object.assign(w.post.settings, JSON.parse(q.get('set')))
     if (q.get('cam')) { const v = q.get('cam').split(',').map(Number); w.hero = { at: v.slice(0, 3), look: v.slice(3, 6), fov: v[6] || 50, shift: [0, 0], limits: { yaw: 9, up: 9, down: 9 } } }
+  }
+  if (q.get('clip')) for (const [id, x] of Object.entries(w.people.on)) {      // another of their clips than the spot's own, at t seconds
+    const a = (await w.people.model(id)).animations.find((k) => k.name === q.get('clip'))
+    if (a) { x.mixer.stopAllAction(); const c = x.mixer.clipAction(a); c.play(); c.time = w.moment % a.duration; x.mixer.update(0) }
+  }
+  if (q.get('open')) w.scene.traverse((o) => {      // every movable part this far open, 0..1
+    const m = o.userData?.kw; if (!m?.motion) return
+    if (m.motion === 'hinge') o.rotation[m.axis] += m.amount * q.get('open'); else o.position[m.axis] += m.amount * q.get('open')
+  })
+  if (q.get('shape')) {      // shape=open:1,round:0.5   faces: blink, smile, open, round, brows
+    const want = Object.fromEntries(q.get('shape').split(',').map((s) => { const [n, x] = s.split(':'); return [n, Number(x ?? 1)] }))
+    Object.values(w.people.on).forEach((p) => p.body.traverse(face))
+    function face(o) { for (const n in want) { const i = o.morphTargetDictionary?.[n]; if (i !== undefined) o.morphTargetInfluences[i] = want[n] } }
   }
   w.time.value = Number(q.get('t') || 3)
   w.frame(0.016); w.frame(0.016)

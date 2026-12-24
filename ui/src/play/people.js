@@ -32,7 +32,7 @@ export class Person {
     this.look = null           // a THREE.Vector3 to look at, or null
     this.weight = 1; this.nextShift = 3; this.nextIdle = 8 + Math.random() * 12
     this.nextBlink = 2; this.blinkT = -1
-    this.mouth = 0; this.fits = {}
+    this.mouth = 0; this.round = 0; this.fits = {}
     this.pace = build === 'male' ? 1.3 : 1.22
     this.prop = null; this.seat = null
     this.eyes = this.body.bones?.filter((b) => /^eye[._]?(l|r)$/i.test(b.name)) || []
@@ -109,7 +109,7 @@ export class Person {
     this.lookAt(p, camera)
     // Ease every number: quick when walking, soft otherwise.
     const slow = 1 - Math.exp(-dt * (this.speed > 0.1 ? 14 : 7)), quick = 1 - Math.exp(-dt * 26)
-    for (const k of KEYS) this.cur[k] += (p[k] - this.cur[k]) * (k === 'mouth' || k === 'blink' ? quick : slow)
+    for (const k of KEYS) this.cur[k] += (p[k] - this.cur[k]) * (k === 'mouth' || k === 'round' || k === 'blink' ? quick : slow)
     const wear = FIT[this.posture.name]
     for (const n of new Set(Object.values(FIT))) { const to = n === wear ? 1 : 0, w = this.fits[n] || 0; if (w !== to) this.body.fit(n, this.fits[n] = Math.abs(to - w) < 0.01 ? to : w + (to - w) * slow) }
     this.body.apply(this.cur)
@@ -221,7 +221,7 @@ export class Person {
         if (g.on) { const o = g.on(g.t); for (const k in o) p[k] += o[k] * w }
       }
     }
-    if (this.talking || this.mouth > 0.01) { p.mouth = Math.max(p.mouth, this.mouth); p.hdP += Math.sin(t * 5.1) * 0.018 * (this.talking ? 1 : 0) }
+    if (this.talking || this.mouth > 0.01) { p.mouth = Math.max(p.mouth, this.mouth); p.round = this.round; p.hdP += Math.sin(t * 5.1) * 0.018 * (this.talking ? 1 : 0) }
     if (t > this.nextBlink) { this.blinkT = t; this.nextBlink = t + 2 + Math.random() * 4 }
     if (t - this.blinkT < 0.13) p.blink = 1
     return p

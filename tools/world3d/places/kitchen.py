@@ -3,6 +3,7 @@ splashback, rain on the window over the sink."""
 
 import math
 
+import bpy
 import numpy as np
 
 from kw3d import tex
@@ -10,9 +11,10 @@ from kw3d.core import *
 from kw3d.core import glow as halo
 from kw3d.fixtures import map_uv
 from kw3d.living import *
-from kw3d.outlook import Sheet, card
-from kw3d.plants import pot, vase_stems
+from kw3d.outlook import Sheet, round_card
+from kw3d.plants import pot, shrub, vase_stems
 from kw3d.props import *
+from kw3d.ways import cavity, doorway
 
 W, D, H = 5.8, 5.8, 2.7
 HERO = ((-1.447, -2.679, 1.303), (1.300, 1.016, 1.303), 25.53, (-0.0094, -0.0818))
@@ -21,14 +23,15 @@ TOP = 0.912                                              # every bench is this h
 BACK_Y, RIGHT_X = 2.262, 2.424                           # bench fronts
 CAB_Z, CAB_Y = 1.592, 2.438                              # bottom and front of the wall cupboards
 WINDOW = (-1.95, 1.768, 0.937, 2.247)
+HALL, LOUNGE, PATIO = (-1.63, -.70), (-2.77, -1.95), (-2.83, -2.05)    # doors: y in the left wall, x in the wall behind the painter, y in the right wall
 ISLAND = (-0.192, 1.377, -0.810, 1.033)                  # x0, x1, y0, y1
 
 
 def materials():
     return {
-        "splash": mat("splash", (1, 1, 1), 0.7, image=veined_stone((0.385, 0.358, 0.346), (0.72, 0.655, 0.62), 7, 1024, (11, 11), 1.15, 0.40, 0.14, .80, .5, 1.0, net=.85)),
-        "bench": mat("bench", (1, 1, 1), 0.30, image=crackled_stone((0.322, 0.282, 0.270), (0.60, 0.525, 0.495), 9, 1024, (52, 15), .52, .26, 40, .10), fx="wet", wet=0.95, wetblur=1.5, ripple=0.0),
-        "edge": mat("bench-edge", (1, 1, 1), 0.55, image=veined_stone((0.212, 0.197, 0.192), (0.66, 0.57, 0.53), 12, 1024, (10, 10), 2.0, 0.66, 0.70, .95, .9, .22, net=.55)),
+        "splash": mat("splash", (1, 1, 1), 0.7, image=stone_strokes((0.330, 0.312, 0.306), (0.74, 0.67, 0.63), 7, veins=300, step=20, wide=(1.2, 3.2), power=.62, cloud=.07, pits=5200, cracks=.40)),
+        "bench": mat("bench", (1, 1, 1), 0.30, image=stone_strokes((0.285, 0.250, 0.240), (0.62, 0.54, 0.51), 9, veins=900, step=17, wander=.85, wide=(1.4, 4.4), power=.80, cloud=.13, pits=2600, cracks=.55), fx="wet", wet=0.95, wetblur=0.9, ripple=0.0),
+        "edge": mat("bench-edge", (1, 1, 1), 0.55, image=stone_strokes((0.235, 0.214, 0.206), (0.62, 0.53, 0.49), 12, veins=520, step=20, wander=.40, lean=(-48, 22), wide=(1.2, 4.0), power=.80, cloud=.20, pits=4200, cracks=.55)),
         "sill-bench": mat("sill-bench", (1, 1, 1), 0.30, image=crackled_stone((0.425, 0.400, 0.420), (0.72, 0.665, 0.68), 19, 1024, (40, 12), .40, .22, 26), fx="wet", wet=0.85, wetblur=1.8, ripple=0.0),
         "timber": mat("timber", (1, 1, 1), 0.6, image=veneer((0.155, 0.143, 0.137), 22, 1024, .17)),
         "cab": mat("cabinet", (1, 1, 1), 0.6, image=veneer((0.182, 0.180, 0.181), 23, 1024, .09)),
@@ -48,9 +51,9 @@ def slab(m, x0, x1, y0, y1, thick, arris=(), top="bench"):
         for l in q.loop_indices:
             p = o.matrix_world @ v[o.data.loops[l].vertex_index].co
             if q.normal.z > .5:
-                uv[l].uv = ((p.x * EYE.r[0] + p.y * EYE.r[1]) * .62, (p.x * EYE.f[0] + p.y * EYE.f[1]) * .215)
+                uv[l].uv = ((p.x * EYE.r[0] + p.y * EYE.r[1]) * .62, (p.x * EYE.f[0] + p.y * EYE.f[1]) * .44)
             else:
-                uv[l].uv = ((p.x if abs(q.normal.y) > .5 else -p.y) * 1.9, p.z * 1.9)
+                uv[l].uv = ((p.x if abs(q.normal.y) > .5 else -p.y) * 1.1, p.z * 1.1)
     for a, b, bright in arris:
         c = tuple(k * bright for k in (.64, .575, .535))
         gloss_pipe("arris", [(*a, TOP - .0012), (*b, TOP - .0012)], .0015, EYE.at, ((0, c), (1, c)), ((0, 1.1), (.5, .92), (1, .66)), 6)
@@ -115,14 +118,24 @@ def benches(m):
     ring = [(sx0, sy0), (sx1, sy0), (sx1, sy1), (sx0, sy1), (sx0, sy0)]
     tag(tube("sink-rim", [(x, y, TOP + .0005) for x, y in ring], .0022, mat("sink-rim", (0.20, 0.19, 0.20), 0.3, 0.4), 6, False), light="vertex")
     at = (2.868, EYE.on(1052, 366, "x", 2.868)[1], TOP)
-    move(gooseneck(.415, .16, seen_from(EYE.at, at, 150)), at, 150)
+    tap = move(gooseneck(.415, .16, seen_from(EYE.at, at, 150), -1), at, 150)
+    turn = math.radians(150)
+    movable([o for o in tap if o.name.startswith("tap-lever")], "tap-sink", "hinge", (at[0] - math.sin(turn) * .078, at[1] + math.cos(turn) * .078, TOP + .088), .5, "x")
 
-    drawers = [(.150, .465), (.480, .666), (.681, .852)]
+    drawers = [(.150, .463), (.477, .668), (.673, .852)]
     doors = [(.150, .852)]
     top = TOP - .040
     box("bench-core", (RIGHT_X + .073, .55, top - .14), ((RIGHT_X - .073) / 2, BACK_Y + .33, .14), m["gap"], base=True)
     box("bench-core", (.44, back - y0, top), (RIGHT_X + .28, (back + y0) / 2, 0), m["gap"], base=True)
-    fronts(m, [(-.073, .558), (.558, 1.49), (1.49, 2.02), (2.02, RIGHT_X)], "x", BACK_Y + .022, [drawers, drawers, doors, doors])
+    run = fronts(m, [(-.073, .558), (.558, 1.49), (1.49, 2.02), (2.02, RIGHT_X)], "x", BACK_Y + .022, [drawers, drawers, doors, doors])
+    # the drawers beside the oven slide out, each a front with a shallow box behind it
+    for n, (o, (z0, z1)) in enumerate(zip(run[:3], drawers)):
+        xa, xb, ya, yb, za = -.055, .540, BACK_Y + .045, BACK_Y + .47, z0 + .020
+        tall = min(.13, z1 - z0 - .06)
+        tray = [box("drawer-floor", (xb - xa, yb - ya, .010), ((xa + xb) / 2, (ya + yb) / 2, za), m["low"], base=True), box("drawer-back", (xb - xa, .012, tall), ((xa + xb) / 2, yb, za), m["low"], base=True),
+                *(box("drawer-side", (.012, yb - ya, tall), (x, (ya + yb) / 2, za), m["low"], base=True) for x in (xa, xb))]
+        tag(tray, texel=.4)
+        movable([o, *tray], f"drawer-{n + 1}", "slide", (.24, BACK_Y, z0), -.38, "depth")
     fronts(m, [(1.62, BACK_Y), (1.10, 1.62), (.381, 1.10), (-.150, .381), (-.75, -.150), (-1.35, -.75), (y0, -1.35)], "y", RIGHT_X + .022, [doors])
     box("kick", (RIGHT_X + .073, .02, .14), ((RIGHT_X - .073) / 2, BACK_Y + .250, 0), mat("kick", (.30, .29, .30), .8), base=True)
     box("kick", (.02, BACK_Y - y0, .14), (RIGHT_X + .075, (BACK_Y + y0) / 2, 0), m["low"], base=True)
@@ -169,9 +182,9 @@ def hood():
         d = lathe("hood-lamp", [(0, 0), (.026, 0)], (x, y, z), glow("hood-lamp", (1.0, .90, .80), 3.0), 24, rot=(180, 0, 0))
         tag(d, light="none"); d.visible_diffuse = d.visible_shadow = False
         halo((x, y, z - .004), .075, (1.0, .84, .70), 1.0)
-    wall_cone(EYE, (205, 134, 472, 352), D / 2 - .0135, (.93, .76, .66), .50)
-    wall_cone(EYE, (165, 130, 330, 300), D / 2 - .0132, (.93, .76, .66), .10)
-    spot("hood-light", (1.02, D / 2 - .26, 1.762), (1.02, D / 2 - .18, 1.0), LAMP, 4, 130, 1.0, .03)
+    wall_cone(EYE, (222, 128, 440, 352), D / 2 - .0135, (.95, .80, .71), .52)
+    wall_cone(EYE, (150, 130, 310, 290), D / 2 - .0132, (.93, .76, .66), .05)
+    spot("hood-light", (1.02, D / 2 - .26, 1.762), (1.02, D / 2 - .18, 1.0), LAMP, 1.6, 130, 1.0, .03)
     bx, by, _ = EYE.on(118, 376, "z", TOP)
     area("bench-left", (bx, by, 1.45), (bx, by, TOP), LAMP, 1.6, (.45, .10))
     area("hood-spill", (1.02, D / 2 - .25, 1.75), (1.02, D / 2 - .2, TOP), LAMP, 1.6, (.7, .1))
@@ -186,29 +199,55 @@ def tower(m):
     map_uv(box("tower-stile", (.024, y1 - y0 + .01, H), (-.085, (y0 + y1) / 2 - .005, 0), c, .002, base=True), 1)
     x0, x1 = -.73, -.099
     xc, w = (x0 + x1) / 2, x1 - x0 - .006
-    box("tower-core", (w, y1 - y0 - .03, H), (xc, (y0 + y1) / 2 + .02, 0), m["gap"], base=True)
+    box("tower-core", (w, y1 - y0 - .45, H), (xc, y1 - (y1 - y0 - .45) / 2, 0), m["gap"], base=True)
+    parts = {}
     for z0, z1, q, d in ((.167, .406, c, 0), (.415, .474, st, 0), (.483, .930, glass, 0), (.937, 1.052, st, 0), (1.059, 1.440, glass, 0), (1.447, 1.582, st, 0), (1.592, H - .002, m["cab"], 0)):
-        map_uv(box("tower-front", (w, .022, z1 - z0), (xc, y0 + .011, z0), q, .003, base=True), 1)
+        o = map_uv(box("tower-front", (w, .022, z1 - z0), (xc, y0 + .011, z0), q, .003, base=True), 1)
+        if q is glass:
+            parts[z0] = [o]
     line = catch("oven-line", (.20, .185, .18))
     for z0, z1 in ((.483, .930), (1.059, 1.440)):          # a steel surround to each oven's glass, a hairline round it
-        box("oven-side", (.030, .006, z1 - z0), (x1 - .018, y0 - .001, z0), st, .001, base=True)
-        box("oven-foot", (w, .006, .028), (xc, y0 - .001, z0), st, .001, base=True)
-        tag(tube("oven-line", [(x1 - .034, y0 - .0045, z1), (x1 - .034, y0 - .0045, z0 + .028), (x0, y0 - .0045, z0 + .028)], .0012, line, 5, False), light="none")
+        parts[z0] += [box("oven-side", (.030, .006, z1 - z0), (x1 - .018, y0 - .001, z0), st, .001, base=True), box("oven-foot", (w, .006, .028), (xc, y0 - .001, z0), st, .001, base=True),
+                      tag(tube("oven-line", [(x1 - .034, y0 - .0045, z1), (x1 - .034, y0 - .0045, z0 + .028), (x0, y0 - .0045, z0 + .028)], .0012, line, 5, False), light="none")]
+        cavity("oven-inside", x0 + .05, x1 - .05, y0 + .023, y0 + .40, z0 + .03, z1 - .04, (.105, .092, .088))
+        rack = mat("oven-rack", (0, 0, 0), .5, emit=(.24, .22, .21), emit_strength=1.0)
+        for zz in (z0 + .13, z0 + .25):
+            tag([tube("oven-rack", [(x, y0 + .05, zz), (x, y0 + .38, zz)], .002, rack, 4, False) for x in np.linspace(x0 + .07, x1 - .07, 9)] + [tube("oven-rack", [(x0 + .05, y, zz), (x1 - .05, y, zz)], .003, rack, 4, False) for y in (y0 + .05, y0 + .38)], light="none")
     for z in (.474, 1.052, 1.582):
         tag(tube("oven-line", [(x0, y0 - .001, z), (x1 - .003, y0 - .001, z)], .0012, line, 5, False), light="none")
     for z in (.905, 1.418):
-        gloss_pipe("oven-handle", [(x0 + .05, y0 - .035, z), (x1 - .03, y0 - .035, z)], .010, EYE.at, ((0, (.12, .11, .115)), (.22, (.46, .41, .385)), (.45, (.26, .235, .225)), (1, (.085, .08, .085))), (), 14)
+        mine = parts[.483 if z < 1 else 1.059]
+        mine.append(gloss_pipe("oven-handle", [(x0 + .05, y0 - .035, z), (x1 - .03, y0 - .035, z)], .010, EYE.at, ((0, (.12, .11, .115)), (.22, (.46, .41, .385)), (.45, (.26, .235, .225)), (1, (.085, .08, .085))), (), 14))
         for x in (x0 + .07, x1 - .06):
-            tube("oven-handle-post", [(x, y0, z), (x, y0 - .035, z)], .006, st, 10, False)
+            mine.append(tube("oven-handle-post", [(x, y0, z), (x, y0 - .035, z)], .006, st, 10, False))
+    movable(parts[.483], "oven-lower", "hinge", (xc, y0 + .011, .487), 1.45, "x")
+    movable(parts[1.059], "oven-upper", "hinge", (xc, y0 + .011, 1.063), 1.45, "x")
     box("tower-kick", (w, .02, .15), (xc, y0 + .06, 0), c, base=True)
     # fridge and pantry
     for i, (a, b) in enumerate(((-1.62, -.74), (-2.26, -1.63), (-2.89, -2.27))):
         q = steel("fridge", (0.20, 0.195, 0.205), 0.4, 0.4) if i == 0 else c
-        box("tall-core", (b - a, y1 - y0 - .03, H), ((a + b) / 2, (y0 + y1) / 2 + .02, 0), m["gap"], base=True)
+        deep = .10 if i == 0 else y1 - y0 - .03
+        box("tall-core", (b - a, deep, H), ((a + b) / 2, y1 - deep / 2 + .005, 0), m["gap"], base=True)
         if i == 0:
-            for z0, z1 in ((.10, .72), (.73, 1.95)):
-                box("fridge-door", (b - a - .012, .04, z1 - z0), ((a + b) / 2, y0, z0), q, .008, base=True)
-            tube("fridge-pull", [(b - .06, y0 - .055, .85), (b - .06, y0 - .055, 1.55)], .009, st, 12, False)
+            chest, door = (box("fridge-door", (b - a - .012, .04, z1 - z0), ((a + b) / 2, y0, z0), q, .008, base=True) for z0, z1 in ((.10, .72), (.73, 1.95)))
+            pulls = [tube("fridge-pull", [(b - .06, y0 - .055, .85), (b - .06, y0 - .055, 1.55)], .009, st, 12, False), *(tube("fridge-pull", [(b - .06, y0 - .055, z), (b - .06, y0 - .018, z)], .007, st, 8, False) for z in (.90, 1.50))]
+            movable([door, *pulls], "fridge", "hinge", (a + .006, y0 + .015, .73), -1.75)
+            low = [tube("fridge-pull", [(a + .20, y0 - .055, .64), (b - .20, y0 - .055, .64)], .009, st, 12, False), *(tube("fridge-pull", [(x, y0 - .055, .64), (x, y0 - .018, .64)], .007, st, 8, False) for x in (a + .24, b - .24)),
+                   box("freezer-box", (b - a - .10, .36, .40), ((a + b) / 2, y0 + .21, .16), mat("freezer-box", (.40, .41, .44), .6), .01, base=True)]
+            movable([chest, *low], "freezer", "slide", ((a + b) / 2, y0, .10), -.34, "depth")
+            cavity("fridge-inside", a + .035, b - .035, y0 + .022, y1 - .11, .76, 1.92, (.70, .73, .78))
+            white, r = mat("fridge-shelf", (0, 0, 0), .5, emit=(.80, .83, .88), emit_strength=1.0), np.random.default_rng(6)
+            for zz in (1.02, 1.30, 1.58):
+                tag(box("fridge-shelf", (b - a - .08, y1 - y0 - .20, .008), ((a + b) / 2, y0 + .24, zz), white), light="none")
+            for zz in (.765, 1.03, 1.31, 1.59):
+                x = a + .10
+                while x < b - .10:
+                    hh, rr = r.uniform(.07, .20), r.uniform(.028, .045)
+                    food = [(.46, .30, .20), (.30, .38, .24), (.52, .47, .38), (.40, .22, .20), (.55, .55, .56)][r.integers(5)]
+                    tag(lathe("fridge-food", [(0, 0), (rr, 0), (rr, hh * .75), (rr * .55, hh * .86), (rr * .55, hh), (0, hh)], (x, y0 + r.uniform(.14, .30), zz), mat(f"food-{food}", (0, 0, 0), .6, emit=food, emit_strength=1.0), 14), light="none")
+                    x += rr * 2 + r.uniform(.02, .09)
+            for x in (a, b):
+                box("fridge-cheek", (.030, y1 - y0 - .06, 1.86), (x + (.017 if x == a else -.017), (y0 + y1) / 2 + .02, .10), q, base=True)
             map_uv(box("fridge-top", (b - a - .006, .02, H - 1.965), ((a + b) / 2, y0 + .01, 1.96), m["cab"], .002, base=True), 1)
         else:
             map_uv(box("tall-door", (b - a - .006, .02, H - .152), ((a + b) / 2, y0 + .01, .15), q, .002, base=True), 1, (i * .3, 0))
@@ -244,7 +283,8 @@ def on_the_benches(m):
     for tip in ((606, 246), (621, 229), (632, 226), (648, 224), (662, 213), (676, 218), (690, 224), (703, 228), (715, 236), (716, 251), (709, 263), (713, 278), (700, 289), (611, 263), (618, 279), (629, 291), (641, 291),
                 (688, 291), (655, 246), (672, 242), (687, 252), (644, 262), (660, 266), (634, 252), (700, 268), (676, 270), (650, 282), (668, 286), (625, 246), (694, 240)):
         foot = (665 + (tip[0] - 665) * .22, 300); mid = ((foot[0] * .45 + tip[0] * .55), 300 + (tip[1] - 300) * .68)
-        g.spray((foot, mid, tip), 17.0, .26 + .24 * (300 - tip[1]) / 85, g.r.uniform(-.13, .12), .34, 9.0, .0018, .40, .70)
+        tip = (tip[0], 300 - (300 - tip[1]) * .86)
+        g.spray((foot, mid, tip), 15.5, .28 + .26 * (300 - tip[1]) / 75, g.r.uniform(-.13, .12), .34, 8.6, .0014, .44, .45)
     g.mesh("bush-leaves", leaf_tones((.085, .090, .068), (.205, .205, .135), (.40, .385, .25), (.52, .48, .36)), (.17, .16, .11))
     # on the sill: a small upright one and a big arching one
     at = (2.66, 1.312)
@@ -283,62 +323,84 @@ def on_the_island():
                         ("538,404 527,341 546,326 558,320 567,330", -.09), ("526,402 525,338 536,311 545,290 549,264 551,247", -.09), ("541,400 518,341 508,327 494,323 486,326", .05),
                         ("528,398 521,338 510,310 500,285 498,262 494,248", -.10), ("520,398 526,338 538,316 556,304 574,303 585,307", .03), ("518,398 522,338 531,312 536,285 540,268", .08)):
         pts = [tuple(map(float, k.split(","))) for k in path.split()]
-        g.spray([(x + 4 * (y < 320), y + 12 * (y < 320)) for x, y in pts], 12.0, .08, depth + .07, .36, 10.5, .0016, .50)
-        g.spray(pts, 13.2, .50, depth, .42, 9.4, .0027, .50)
-    g.mesh("vase-leaves", leaf_tones((.105, .105, .080), (.200, .195, .130), (.43, .40, .275), (.92, .82, .65)), (.27, .235, .17))
-    for (mx, my), r, h, turn in (((.500, -.045), .047, .118, 148), ((.375, -.405), .045, .120, 150)):
+        g.spray([(x + 4 * (y < 320), y + 12 * (y < 320)) for x, y in pts[1:]], 13.0, .22, depth + .07, .16, 11.5, .0008, .52)
+        g.spray(pts, 15.0, .56, depth, .42, 9.8, .0013, .52)
+    g.mesh("vase-leaves", leaf_tones((.115, .115, .085), (.215, .21, .14), (.40, .375, .25), (.95, .86, .68)), (.215, .185, .130))
+    for (mx, my), r, h, turn in (((.500, -.045), .047, .118, 148), ((.366, -.398), .045, .120, 150)):
         move(mug(r, h, None, seen_from(EYE.at, (mx, my, z), turn)), (mx, my, z), turn)
     at = (.9265, -.0015, z)
     move(espresso(seen_from(EYE.at, at, -90)), at, -90)
 
 
 def lamps():
-    for n, (px, py, x, y) in enumerate(((582, 53, .344, -.038), (813, 55, .750, -.274))):
+    for px, py, x, y in ((582, 53, .344, -.038), (813, 55, .750, -.274)):
         p = EYE.on(px, py, "y", y)
         move(pendant_dome(.150, H - p[2], 30, (EYE.at[0] - x, EYE.at[1] - y)), (p[0], y, p[2]))
+        halo((p[0], y, p[2] - .004), .20, (1.0, .90, .78), .55)
+
+
+SKY = (-650, -300, 5450, 520)              # the drawing outside, in the painting's pixels; past ONWARD it turns on round the room
+ONWARD = 1400
 
 
 @tex.cached
-def kitchen_city(rect, scale=0.8, seed=18):
-    """Night city, softly out of focus: one blue screen, a pink upright sign, amber traffic."""
+def kitchen_night(rect, cut, scale=1.0, seed=18):
+    """Night city through wet air: one blue screen, a pink upright sign, dark crowns of trees, amber traffic. `cut` =
+    (x0, x1) is the piece wanted."""
     s = Sheet(rect, scale)
     r = np.random.default_rng(seed)
-    s.sky([(-300, (.19, .19, .23)), (20, (.225, .225, .275)), (110, (.275, .275, .335)), (200, (.285, .28, .355)), (320, (.21, .205, .265)), (600, (.12, .12, .15))], .20, seed)
+    x0, _, x1, _ = rect
+    s.sky([(-300, (.19, .19, .23)), (20, (.225, .225, .275)), (110, (.27, .27, .33)), (200, (.31, .30, .375)), (300, (.26, .25, .31)), (420, (.13, .125, .155))], .18, seed)
 
-    def blocks(shade, lo, hi, step):
+    def blocks(tone, lo, hi, step):
         def go(p):
-            x = rect[0]
-            while x < rect[2]:
-                w = step * (.5 + r.random()); top = lo + (hi - lo) * r.random()
-                p.rect(x, top, x + w, 460, tuple(shade * q for q in (1, 1, 1.22)))
-                x += w * (.8 + r.random() * .8)
+            x = x0
+            while x < x1:
+                w = step * (.4 + r.random()); top = lo + (hi - lo) * r.random()
+                p.rect(x, top, x + w, 520, tuple(q * r.uniform(.94, 1.06) for q in tone))
+                x += w * (.7 + r.random() * .7)
         return go
-    s.layer(blocks(.20, 175, 260, 70), 9)
-    s.layer(lambda p: (p.rect(1185, 75, 1400, 420, (.125, .125, .155)), p.rect(1135, 130, 1200, 420, (.14, .14, .172)), p.rect(1210, 105, 1300, 420, (.11, .11, .14))), 7)
-    s.layer(lambda p: [p.dot(x, y, q, (.125, .125, .152)) for x, y, q in ((955, 165, 30), (985, 175, 32), (930, 200, 34), (970, 215, 40), (1000, 210, 26), (900, 230, 40), (1150, 170, 26), (1170, 200, 40))], 7)
-    s.layer(blocks(.13, 225, 300, 80), 7)
-    s.layer(blocks(.095, 285, 330, 90), 6)
-    far = [(1420 + q * 120, 110 + 90 * r.random(), 40 + 50 * r.random(), 18 + 60 * r.random()) for q in range(6)]
-    specks = []
-    for _ in range(170):
-        c = [(1, .76, .5), (1, .88, .74), (.75, .82, 1), (1, .45, .6)][r.integers(4)]
-        g = .10 + .42 * r.random() ** 2.2
-        specks.append((rect[0] + r.random() * (rect[2] - rect[0]), 225 + 105 * r.random(), 1.8 + 3.6 * r.random(), tuple(q * g for q in c)))
+    s.layer(blocks((.265, .255, .32), 150, 235, 50), 8)
+    s.layer(lambda p: (p.rect(1185, 78, 1420, 520, (.165, .16, .20)), p.rect(1135, 128, 1200, 520, (.20, .195, .245)), p.rect(1210, 104, 1300, 520, (.145, .142, .178)), *(p.rect(x, y, x + w, 520, (.18, .175, .22)) for x, y, w in ((1700, 90, 130), (2300, 60, 110), (3150, 100, 160), (4200, 70, 120), (-420, 110, 110), (420, 120, 130)))), 5)
+
+    def crown(p, x, y, rx, ry, c, n):
+        for _ in range(n):
+            a, q = r.uniform(0, 6.28), r.random() ** .5
+            d = 1 + .2 * math.sin(3 * a + x) + .14 * math.sin(7 * a + y); t = r.uniform(3, 10) * (1.25 - q)
+            p.dot(x + math.cos(a) * rx * q * d, y + math.sin(a) * ry * q * d, t, tuple(k * r.uniform(.88, 1.12) for k in c), t * r.uniform(.5, .9))
+    s.layer(lambda p: [crown(p, x, y, a, b, (.145, .143, .175), n) for x, y, a, b, n in ((960, 172, 46, 40, 420), (985, 215, 50, 46, 420), (915, 232, 34, 40, 260), (1152, 188, 30, 40, 240), (1560, 200, 70, 44, 300), (2050, 190, 90, 50, 320), (2800, 205, 100, 50, 320), (3700, 195, 90, 48, 300), (700, 200, 60, 44, 260), (120, 195, 80, 44, 300))], 3.5)
+
+    def specks(n, lo, hi, small, big, k):
+        """Lights of a town through wet air: mostly amber, here and there white, blue or red."""
+        out = []
+        for _ in range(n):
+            c = [(1, .74, .5), (1, .80, .60), (1, .88, .76), (.75, .8, 1), (1, .45, .55)][r.choice(5, p=(.36, .24, .16, .18, .06))]
+            g = k * (.18 + .82 * r.random() ** 2.6)
+            out.append((x0 + r.random() * (x1 - x0), lo + (hi - lo) * r.beta(2, 2), r.uniform(small, big), tuple(q * g for q in c)))
+        return lambda p: [p.dot(*q) for q in out]
+    s.light(specks(700, 165, 330, 1.1, 2.8, .66), 1.0, 9, .6, 1.0)
+    s.layer(blocks((.165, .16, .195), 236, 300, 60), 6)
+    s.light(specks(560, 220, 345, 1.1, 2.6, .62), 1.0, 9, .6, 1.0)
+    s.layer(blocks((.115, .112, .138), 300, 345, 80), 6)
 
     def panels(p):
-        p.rect(906, 160, 934, 174, (.74, .84, .95)); p.rect(896, 176, 944, 212, (.06, .07, .10))
+        p.rect(906, 160, 934, 174, (.74, .84, .95)); p.rect(896, 176, 944, 212, (.10, .11, .145))
         for i in range(5):
-            p.rect(900, 180 + i * 7, 942, 183 + i * 7, (.27, .31, .39))
+            p.rect(900, 180 + i * 7, 942, 183 + i * 7, (.25, .29, .37))
         p.rect(1162, 209, 1183, 223, (.52, .62, .82)); p.rect(1050, 154, 1075, 159, (.55, .48, .52))
         p.rect(1136, 215, 1146, 228, (.38, .46, .6)); p.rect(1000, 178, 1006, 210, (.34, .36, .46))
-        for x, y, w, h in far:                             # office floors with some of their windows lit
-            for i in range(int(w / 9)):
-                for j in range(int(h / 11)):
-                    if (i * 7 + j * 5 + int(x)) % 3:
-                        p.rect(x + i * 9, y + j * 11, x + i * 9 + 5, y + j * 11 + 5, (.42, .44, .52) if (i + j) % 4 else (.70, .58, .46))
-    s.light(panels, 2.4, 14, .5, .95)
-    s.light(lambda p: (p.rect(1192, 160, 1214, 238, (.88, .42, .78), 2), p.rect(994, 235, 1003, 250, (.80, .35, .62)), p.rect(995, 256, 1003, 268, (.85, .35, .60))), 1.5, 22, .85, 1.0)
-    s.layer(lambda p: [p.rect(1198, 166 + i * 11.5, 1208, 173 + i * 11.5, (1, .84, .98), 2) for i in range(6)], 1.1, True, .6)
+        for x, y, w, h in ((1720, 120, 60, 18), (2320, 100, 70, 14), (3180, 150, 90, 16), (4230, 120, 60, 20), (-400, 140, 70, 14), (450, 160, 60, 16), (2650, 210, 50, 9), (3900, 205, 60, 10)):
+            p.rect(x, y, x + w, y + h, (.46, .54, .72))
+        for x in (*np.arange(1330.0, x1 - 80, 130), *np.arange(x0 + 20, 840, 130)):          # office floors, some windows lit
+            x += r.uniform(-40, 40); y, cols, rows = r.uniform(120, 215), r.integers(3, 8), r.integers(3, 8)
+            for i in range(cols):
+                for j in range(rows):
+                    if r.random() < .40:
+                        p.rect(x + i * 9, y + j * 11, x + i * 9 + 5, y + j * 11 + 5, (.36, .38, .47) if r.random() < .7 else (.62, .50, .40))
+    s.light(panels, 1.9, 14, .5, .95)
+    s.light(lambda p: (p.rect(1192, 160, 1214, 238, (.88, .42, .76), 2), p.rect(994, 235, 1003, 250, (.80, .35, .62)), p.rect(995, 256, 1003, 268, (.85, .35, .60)), p.rect(2940, 140, 2958, 206, (.62, .32, .58), 2)), 1.4, 22, .85, 1.0)
+    s.layer(lambda p: p.rect(1196, 164, 1210, 234, (.42, .36, .40), 3), 1.4, True, .8)
+    s.layer(lambda p: [p.rect(1198, 166 + i * 11.5, 1208, 174 + i * 11.5, (1, .90, 1), 2) for i in range(6)], .9, True, .7)
 
     def dots(p):
         for x, y, q, c in [(910, 260, 7.5, (1, .80, .56)), (1096, 262, 7, (1, .80, .56)), (994, 224, 6, (.95, .90, .74)), (972, 246, 5.5, (1, .84, .66)), (985, 245, 5, (1, .84, .66)),
@@ -346,18 +408,21 @@ def kitchen_city(rect, scale=0.8, seed=18):
                            (1050, 224, 4, (.72, .62, .55)), (940, 241, 5, (.62, .45, .38)), (1144, 327, 8, (.86, .48, .42)), (1249, 226, 7, (.60, .55, .50)), (1232, 88, 4, (.72, .80, .85)),
                            (1249, 87, 4.5, (.80, .88, .92)), (1171, 134, 4.5, (.55, .70, .80)), (1192, 120, 3, (.5, .6, .7)), (1270, 180, 5, (.45, .48, .55)), (1075, 227, 7, (.40, .46, .58)),
                            (1142, 268, 6, (.55, .48, .42)), (1140, 295, 7, (.62, .50, .44)), (1238, 300, 7, (.45, .38, .40)), (905, 235, 4, (.7, .5, .4)), (1085, 300, 6, (.5, .42, .46))]:
-            p.dot(x, y, q, tuple(v * .92 for v in c))
-        for q in specks:
-            p.dot(*q)
-    s.light(dots, 1.8, 13, .6, .95)
-    return s.image()
+            p.dot(x, y, q * .9, tuple(v * .92 for v in c))
+        for _ in range(110):
+            x = r.uniform(1310, x1) if r.random() < .8 else r.uniform(x0, 860)
+            g = r.uniform(.4, 1)
+            p.dot(x, r.uniform(215, 320), r.uniform(2.5, 6.5), (g, g * .78, g * .57))
+    s.light(dots, 1.7, 13, .6, 1.0)
+    k0, k1 = (int(round((q - x0) * scale)) for q in cut)
+    return s.image()[:, k0:k1]
 
 
 def window_wall():
     a, b, z0, z1 = WINDOW
     frame = mat("window-frame", (0.092, 0.088, 0.102), 0.45, 0.3)
     mat("window-bead", (.17, .165, .19), .5)
-    rain = mat("rain-glass", (0.6, 0.62, 0.7), 0.05, alpha=0.06, fx="rainglass", double=True, amount=1.15, strings=1.0)
+    rain = mat("rain-glass", (0.6, 0.62, 0.7), 0.05, alpha=0.06, fx="rainglass", double=True, amount=1.0, strings=1.0)
     w = window(b - a, z1 - z0, glass=rain, frame=.062, depth=.10, material=frame, mull=.040, split=[(b - .662) / (b - a), (b + .62) / (b - a)])
     move(w, (W / 2 + .045, (a + b) / 2, z0), -90)
     for y0, y1, stile in ((.665, b - .062, b - .075), (-.578, .620, -.565)):     # inner casements, none beside the post
@@ -366,9 +431,21 @@ def window_wall():
             box("casement", (.05, y1 - y0, .026), (W / 2 + .03, (y0 + y1) / 2, z), frame, .003, base=True)
     rev = mat("reveal", (0.38, 0.35, 0.36), 0.9)
     reveal("x", W / 2, (a, b), (z0, z1), .12, rev)
-    box("trim", (.02, .075, z1 - z0 + .1), (W / 2 - .008, b + .055, z0 - .02), mat("trim", (0.52, 0.485, 0.53), 0.7), .003, base=True)
-    rect = (700, -240, 2300, 480)
-    card(HERO, rect, 14, kitchen_city(rect), "city")
+    trim = mat("trim", (0.52, 0.485, 0.53), 0.7)           # a slim casing all round, standing on the bench
+    for y in (b + .034, a - .034):
+        box("trim", (.018, .066, z1 - z0 + .066), (W / 2 - .008, y, z0), trim, .003, base=True)
+    box("trim", (.018, b - a, .066), (W / 2 - .008, (a + b) / 2, z1), trim, .003, base=True)
+    for y in (.620, -.640):                                # what the night lends the edge of the posts
+        gloss_pipe("post-edge", [(W / 2 + .012, y, z0 + .07), (W / 2 + .012, y, z1 - .07)], .0045, EYE.at, ((0, (.20, .20, .27)), (1, (.15, .15, .20))), (), 5)
+    x0, _, x1, _ = SKY
+    round_card(HERO, SKY, 14, [(p, q, kitchen_night(SKY, (p, q))) for p, q in ((x0, ONWARD), (ONWARD, x1))], ONWARD, "city", foot=-.25)
+    # what lies under the window, for someone who leans to the glass: wet paving and a hedge
+    pave = mat("patio-pavers", (1, 1, 1), 0.4, image=tex.tiles((0.215, 0.205, 0.262), 3, 3, 14, 1024, grout=(0.030, 0.029, 0.042), gap=14, vary=0.34, stagger=0.5, veins=0.1, bevel=0.5))
+    g = mesh_obj("patio-ground", [(W / 2 + .12, -11, -.12), (10, -11, -.12), (10, 11, -.12), (W / 2 + .12, 11, -.12)], [(0, 1, 2, 3)], pave)
+    map_uv(g, .62)
+    hedge = [move(shrub(.75 + .2 * (i % 3), 50 + i, 1.7, 150, (.20, .08), (.060, .066, .066), 5), (x, y, -.12)) for i, (x, y) in enumerate([(9.4, y) for y in np.arange(-8, 9, 1.7)])]
+    tag([g, *(o for q in hedge for o in q)], part="vista")
+    tag(g, texel=.3)
 
 
 def rest_of_room(m):
@@ -380,6 +457,26 @@ def rest_of_room(m):
     for a in (25, 205):
         move(stool(.19, .46, .06), (x + math.cos(math.radians(a)) * .62, y + math.sin(math.radians(a)) * .62, 0))
     move(tag(vase_stems(.16, 41, .13, 7, (.036, .02), "leaf", .045, .11, "round", (.2, .185, .185)), light="vertex"), (x, y, .745))
+    # the corner behind him: a lamp over the little table, a picture, a shelf of jars, and the three doors
+    lamp = pendant_dome(.13, .92, 9, (.5, -3), 118, soft=.8)
+    move(lamp, (x, y, H - .92))
+    move(picture(.60, .80, ink_print(21, 480, 640), .085, .022, .03, 93, (.44, .41, .405)), (-W / 2 + .001, 1.25, 1.52), 90)
+    move(picture(.80, .60, misty_view(22, 640, 480, hi=(.48, .44, .42)), .080, .022, .03, 94, (.44, .41, .405)), (1.75, -D / 2 + .001, 1.55), 180)
+    board = mat("shelf-oak", (1, 1, 1), .6, image=tex.wood((.30, .215, .165), .6, 31, 1024, 14))
+    for z in (1.32, 1.68):
+        map_uv(box("jar-shelf", (.95, .16, .024), (-.55, -D / 2 + .081, z), board, .002, base=True), 1.0)
+        r = np.random.default_rng(int(z * 10))
+        for i in range(6):
+            q, tall = r.uniform(.035, .050), r.uniform(.09, .19)
+            c = [(.33, .305, .295), (.22, .205, .20), (.42, .36, .31), (.27, .27, .25)][r.integers(4)]
+            tag(lathe("jar-stored", [(0, 0), (q, 0), (q, tall * .82), (q * .8, tall * .9), (q * .8, tall), (0, tall)], (-.95 + i * .16, -D / 2 + .085, z + .024), mat(f"jar-{c}", c, .5), 20), light="vertex")
+    leaf, trim, plain, boards = mat("room-door", (1, 1, 1), .6, image=veneer((.205, .185, .178), 32, 1024, .12)), mat("skirting", (0.34, 0.32, 0.335), 0.6), mat("nook-wall", (.40, .38, .385), .95), mat("nook-floor", (.33, .245, .205), .6)
+    out = lambda to, span, at, turn, hinge, *k: doorway(to, at, turn, leaf, trim, plain, boards, span[1] - span[0], 2.06, hinge, *k)
+    out("hallway", HALL, (-W / 2, sum(HALL) / 2, 0), 90, "right")
+    out("lounge-room", LOUNGE, (sum(LOUNGE) / 2, -D / 2, 0), 180, "right")
+    for o in out("patio", PATIO, (W / 2, sum(PATIO) / 2, 0), -90, "left"):
+        if o.name.startswith("nook"):                      # this one opens on the night itself
+            bpy.data.objects.remove(o)
     rug_m = mat("runner", (1, 1, 1), 0.98, image=woven_runner((.44, .38, .36), 6, 1024, 40))
     map_uv(box("runner", (.62, 1.9, .010), (1.90, .35, 0), rug_m, .004, base=True), (1 / .62, 1 / .62))
 
@@ -390,25 +487,35 @@ def build():
     wall = mat("wall", (1, 1, 1), 0.95, image=tex.plaster((0.44, 0.415, 0.42), 1, 0.08), scale=(1, 1))
     ceil = mat("ceiling", (1, 1, 1), 0.95, image=tex.plaster((0.44, 0.41, 0.415), 4, 0.06))
     floor = mat("floor", (1, 1, 1), 0.5, image=long_boards((0.52, 0.385, 0.32), 6, 5, 1024, .4, .10))
-    room_shell(W, D, H, wall, floor, ceil, right=[WINDOW], skirting=mat("skirting", (0.34, 0.32, 0.335), 0.6))
+    room_shell(W, D, H, wall, floor, ceil, right=[WINDOW, (*PATIO, 0, 2.06)], left=[(*HALL, 0, 2.06)], front=[(*LOUNGE, 0, 2.06)], skirting=mat("skirting", (0.34, 0.32, 0.335), 0.6))
     splashback(m); benches(m); cupboards(m); hood(); tower(m); island(m)
     on_the_benches(m); on_the_island(); lamps(); window_wall(); rest_of_room(m)
     for x, y in ((.222, -.945), (.800, -.962)):
         move(stool(.188, .757, .072, (EYE.at[0] - x, EYE.at[1] - y)), (x, y, 0))
 
     area("window-light", (W / 2 - .08, .1, 1.6), (0, .1, .8), (.60, .57, .80), 25, (3.2, 1.2))
-    area("island-cool", (2.25, .15, 1.75), (1.15, .0, TOP), (.60, .57, .95), 14, (.3, 1.6))
+    area("island-cool", (2.25, .10, 1.75), (1.20, -.1, TOP), (.60, .57, .95), 19, (.3, 1.6))
     x, y, _ = EYE.on(596, 462, "z", TOP)                    # the pendants' pool in the middle of the island
     spot("island-pool", (x, y, 1.62), (x, y, TOP), LAMP, 9, 58, 1.0, .10)
     area("floor-light", (-1.1, 1.0, 2.4), (-.75, 1.5, 0), LAMP, 22, (.5, .5))
     area("bench-light", (1.3, 2.36, 1.57), (1.3, 2.42, TOP), LAMP, 9, (2.6, .2))
-    area("sill-light", (2.0, .3, 2.4), (2.6, .3, TOP), (.66, .64, .78), 22, (.4, 2.4))
+    area("sill-light", (2.35, .3, 1.95), (2.62, .3, TOP), (.66, .64, .78), 13, (.3, 2.4))
     area("room-light", (-.6, -1.2, 2.55), (.2, -.2, .6), LAMP, 14, (2.4, 2.0))
-    area("recess-light", (.60, -.78, .55), (.60, -.45, .42), LAMP, 3.2, (1.0, .3))
+    area("recess-light", (.60, -1.0, .30), (.60, -.45, .56), (.95, .90, .92), 5.5, (1.3, .4))
+    area("front-fill", (.6, -2.55, 1.9), (.7, -.9, .55), (1, .93, .90), 9, (1.6, 1.0))
     hero(*HERO)
-    someone("stool", (.815, -.980, .735), (-.75, -2.2), "sit", ("stool", "sitting", "coffee", "breakfast", "talking"))
+    someone("stool", (.815, -.930, .735), (-.75, -2.2), "sit", ("stool", "sitting", "coffee", "breakfast", "talking"))
     someone("hob", (1.00, 1.84, 0), (-.5, -.8), "stand", ("cooking", "stove", "dinner", "kettle"))
     someone("sink", (1.88, .32, 0), (.1, -1.4), "stand", ("dishes", "sink", "washing up", "water"))
     someone("island-end", (.36, 1.44, 0), (-.6, -.9), "lean", ("leaning", "chatting", "tea", "waiting"))
-    return {"waterLevel": TOP, "probe": [0.2, 1.35, 0.6], "halo": 0.3, "look": {"bloom": .25, "brush": .25, "neutral": .5, "ink": .45, "lift": [.002, .002, .003]},
+    usable("coffee", (.93, 0, TOP + .2), (.70, -.98, 0))
+    usable("stove", (1.02, 2.587, TOP), (1.02, 1.75, 0))
+    usable("oven", (-.415, BACK_Y, 1.25), (-.415, 1.45, 0), "oven-upper")
+    usable("oven", (-.415, BACK_Y, .70), (-.415, 1.35, 0), "oven-lower", "oven-below")
+    usable("fridge", (-1.18, BACK_Y, 1.25), (-1.10, 1.45, 0), "fridge")
+    usable("tap", (2.80, .85, TOP + .25), (1.92, .85, 0), "tap-sink")
+    usable("sit", (.815, -.980, .757), (1.0, -1.55, 0), name="stool")
+    usable("drawer", (.24, BACK_Y, .76), (.24, 1.55, 0), "drawer-3")
+    usable("lamp", (-1.95, .35, 1.75), (-1.45, -.35, 0), name="table-lamp")
+    return {"limits": {"yaw": .42, "left": .42, "up": .30, "down": .10}, "waterLevel": TOP, "probe": [0.2, 1.35, 0.6], "halo": 0.3, "look": {"bloom": .25, "brush": .25, "neutral": .5, "ink": .45, "lift": [.002, .002, .003]},
             "key": {"power": 1.6, "side": -1}, "rim": {"from": [4, 2.6, -2], "color": "#a89ad0", "power": .35}}

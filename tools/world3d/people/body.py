@@ -18,13 +18,14 @@ class Body:
 
     def __init__(self, P):
         self.P = P
-        v = base.macro(**P.BODY)
+        v = getattr(P, "BASE", lambda v: v)(base.macro(**P.BODY))       # BASE: a change to the plain head before anything is fitted
         like = getattr(P, "FACE", P.__name__.split(".")[-1])       # whose fitted face
         fitted = json.loads((FACES / f"{like}.json").read_text()) if like else {"sliders": {}}
         face = dict(fitted["sliders"])
         v = apply(v, face)
         if "bumps" in fitted:
             v = warp(v, fitted["bumps"])
+        self.drawn = v.copy()            # the face as fitted, before any tweak: what the portrait's pixels lie on
         for k, x in getattr(P, "FACE_TWEAK", {}).items():
             face[k] = face.get(k, 0) + x
         v = apply(v, getattr(P, "FACE_TWEAK", {}))
@@ -42,7 +43,7 @@ class Body:
         used = np.unique(self.quads); self.grown = (np.zeros(3), 1.0)
         if hasattr(P, "HEAD"):
             v = self._size_head(v, used)
-        self._seat_lids(v)
+        self._seat_lids(v); self._close_lips(v)
         self.scale = P.HEIGHT / np.ptp(v[used, 1]); self.floor = v[used, 1].min()
         self.v = self.real(v)
         self.sk = base.skeleton(self.v)
@@ -89,6 +90,18 @@ class Body:
             d = v - c; l = np.linalg.norm(d, axis=1); near = (l < r * 1.35) & (d[:, 2] > 0); near[ball] = False; near[self._pocket(s)] = False
             v[near] = c + d[near] * (np.maximum(l[near], r * 1.03) / l[near])[:, None]
             v[rim] = c + d[rim] * (np.clip(l[rim], r * 1.03, r * 1.05) / l[rim])[:, None]
+
+    @staticmethod
+    def _close_lips(v):
+        """The lower lip comes up to the upper one, all along, so no dark step shows between them."""
+        R = rings()
+        for s in "LR":
+            up, low = v[R["slit." + s]], v[R["slit-low." + s]]; o = np.argsort(np.abs(up[:, 0])); x = np.abs(low[:, 0])
+            to = np.stack([low[:, 0], *(np.interp(x, np.abs(up[o, 0]), up[o, i]) for i in (1, 2))], 1) + [0, 0.00015, -0.0002]
+            near = np.nonzero(np.linalg.norm(v[:, None] - low, axis=2).min(1) < 0.012)[0]
+            near = near[(v[near, 1] < np.interp(np.abs(v[near, 0]), np.abs(up[o, 0]), up[o, 1]) + 0.0001) | np.isin(near, R["slit-low." + s])]; near = near[~np.isin(near, R["slit." + s]) & (v[near, 0] * (1 if s == "L" else -1) > -1e-5)]
+            d = np.linalg.norm(v[near][:, None] - low, axis=2); w = np.exp(-(d / 0.004) ** 2) + 1e-12
+            v[near] += (w @ (to - low)) / w.sum(1, keepdims=True) * np.exp(-(d.min(1) / 0.0045) ** 2)[:, None]
 
     @staticmethod
     def _pocket(s):
@@ -155,7 +168,7 @@ class Body:
         """Offsets of face units, e.g. {'eyeBlink': 1} on both sides."""
         d = np.zeros_like(self.v)
         for k, x in amounts.items():
-            for s in ("Left", "Right"):
+            for s in ("Left", "Right") if k + "Left" in base._index() else ("",):
                 i, o = base.target(k + s); d[i] += o * x * self.scale * self.grown[1]
         return d
 

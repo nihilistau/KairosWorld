@@ -14,7 +14,7 @@ from scipy.spatial import cKDTree
 
 from .clothes import Hem, Measures, neck_line, opening
 from .paint import Canvas, mix, noise, rgb, smooth
-from .pose import four, part_of
+from .pose import few, four, part_of
 from .raster import normals, spread, triangles
 from .tailor import CACHE, Surface, hollow, rim, settle, thin, unwrap
 from . import folds as F
@@ -28,7 +28,7 @@ class Dresser:
         self.b, self.rig = body, rig
         clips = {k: f for k, f in clips.items() if not hasattr(f, "drape")}      # those borrow another clip's folds
         self.poses = [k for k in clips if k == "stand" or not quick]
-        self.solved = {k: rig.solve(f(0.0)) for k, f in clips.items()}
+        self.solved = {k: rig.solve(getattr(f, "neutral", f)(0.0)) for k, f in clips.items()}      # a moving clip may name a calmer pose for its cloth
         self.soft_n = normals(body.soft, body.tris)
 
     def motion(self, pose, v, W, turn=None, frames=36):
@@ -76,13 +76,15 @@ class Dresser:
             CACHE.mkdir(parents=True, exist_ok=True); np.save(f, x); out[pose] = x
         return out
 
-    def tuck(self, g, draped, above=None, below=None, off=-0.003):
-        """Flatten a garment against the body where another one covers it: above or below a height."""
+    def tuck(self, g, draped, above=None, below=None, off=-0.003, soft=0.012, amount=1.0, poses=None, where=None):
+        """Flatten a garment against the body where another one covers it: above or below a height, or `where` (0..1 per thread point) says. off: metres from the skin (None: as it was cut). poses: only in these."""
         b = self.b; first, _ = g.welds(); r = g.rest[first]; W = g.W[first]
-        _, j = cKDTree(b.v).query(r); base = b.soft[j] + self.soft_n[j] * off
-        k = (smooth(above, above + 0.02, r[:, 1]) if above is not None else smooth(below, below - 0.012, r[:, 1]))[:, None]
+        _, j = cKDTree(b.v).query(r); off = off if off is None or np.isscalar(off) else np.asarray(off)[first, None]; base = b.soft[j] + self.soft_n[j] * (0 if off is None else off)
+        k = (where[first] if where is not None else smooth(above, above + max(soft, 0.02), r[:, 1]) if above is not None else smooth(below, below - soft, r[:, 1]))[:, None] * amount
         k[g.arm[first] > 0.5] = 0
-        return {pose: x * (1 - k) + self.rig.skin(base, W, *self.solved[pose]) * k for pose, x in draped.items()}
+        if where is not None:                          # as it was cut, only nearer: ribs and hems stay straight
+            n = self.soft_n[j]; base = r + (0 if off is None else n * (off - ((r - b.soft[j]) * n).sum(1, keepdims=True)))
+        return {pose: x * (1 - k) + self.rig.skin(base, W, *self.solved[pose]) * k if poses is None or pose in poses else x for pose, x in draped.items()}
 
     def beneath(self, g, draped, over, draped_over, gap=0.006):
         """Press a garment in wherever it would come through the one worn over it."""
@@ -95,6 +97,23 @@ class Dresser:
             out[pose] = x - n * (np.maximum(0, high + gap) * smooth(0.032, 0.022, d[:, 0]))[:, None]
         return out
 
+    def outside(self, g, draped, part, gap=0.007, reach=0.030):
+        """Lift a garment off a finished part worn under it (a hem off the shaft of a boot), in every pose."""
+        out = {}; c = np.array([np.abs(part["v"][part["v"][:, 1] > 0.10, k]).mean() if k == 0 else part["v"][part["v"][:, 1] > 0.10, k].mean() for k in (0, 1, 2)]); n0 = normals(part["v"], part["tris"])
+        away = part["v"] - c * np.stack([np.sign(part["v"][:, 0]), *np.ones((2, len(n0)))], 1); away[:, 1] = 0; face = np.nonzero(((n0 * away).sum(1) > 0) & (part["v"][:, 1] > 0.06))[0]
+        _, _, _, A = g.graph()
+        for pose, x in draped.items():
+            v, W = part["v"][face], part["weights"][face]; G = self.solved[pose]; v = self.rig.skin(v, W, *G); n = self.rig.turn(n0[face], W, G[0]); tree = cKDTree(v); x = x.copy()
+            for _ in range(3):
+                d, j = tree.query(x, k=6); w = 1 / (d + 0.003); w /= w.sum(1, keepdims=True); m = (n[j] * w[..., None]).sum(1); m /= np.linalg.norm(m, axis=1, keepdims=True) + 1e-9
+                low = (((x[:, None] - v[j]) * n[j]).sum(2) * w).sum(1); push = m * (np.maximum(0, gap - low) * smooth(reach, reach * 0.6, d[:, 0]))[:, None]
+                x += push
+                for _ in range(3):
+                    push = A @ push
+                x += 0.5 * push
+            out[pose] = x
+        return out
+
     def finish(self, g, draped, want, panels, even=8, calm=1, stiff=None, keep=None, lines=(), over=None, **hk):
         """The garment as a mesh part of about `want` triangles: standing shape, hems, one shape per pose,
         laid flat in `panels` (a label per triangle centre), with the fine folds kept for its normal map.
@@ -103,6 +122,10 @@ class Dresser:
         _, _, _, A = g.graph()
         for _ in range(calm):                          # still the ripple of single threads
             raw = {k: x + 0.5 * (A @ x - x) for k, x in raw.items()}
+        for k in set(raw) & set(SEATS):                # sitting, cloth bunches: what the solver leaves crumpled is eased, the drawn folds stay
+            for _ in range(5):
+                raw[k] = raw[k] + 0.6 * (A @ raw[k] - raw[k]); raw[k] = raw[k] - 0.45 * (A @ raw[k] - raw[k])
+            raw[k] = raw[k] + 0.5 * (A @ raw[k] - raw[k])
         for _ in range(0 if stiff is None else 14):     # and where it is sewn double (plackets) it lies flat
             raw = {k: x + 0.6 * stiff[:, None] * (A @ x - x) for k, x in raw.items()}
         if lines:                                       # judged as they are seen, in each pose
@@ -128,6 +151,8 @@ class Dresser:
         def shape(pose, x):
             v, n = h.shape(self.rig.skin(x, light.W[h.first], *self.solved[pose])); return (v, n), self.kept(v, n, h.W, pose)
         (pv, pn), (v0, n0) = shape("stand", low.pop("stand"))
+        arm = light.arm[h.ends]; _, same = np.unique(v0.round(5), axis=0, return_inverse=True); same = same.ravel(); bent = normals(np.stack([np.bincount(same, x) / np.bincount(same) for x in v0.T], 1), same[h.tris])[same]
+        k = (4 * arm * (1 - arm)).clip(0, 1) ** 0.5 * smooth(0.35, -0.25, bent[:, 1]); n0 = n0 + (bent - n0) * k[:, None]; n0 /= np.linalg.norm(n0, axis=1, keepdims=True) + 1e-9      # under the arm, shaded as when it is raised: only then is it seen
         part = {"v": v0, "n": n0, "uv": h.uv, "tris": h.tris, "weights": h.W, "rest": h.rest, "cut": light.cut[h.ends], "arm": light.arm[h.ends], "at": pv, "up": pn,
                 "edge": h.src_of, "rim": len(uv) + np.arange(len(h.own)), "morphs": {}, "fine": (at, n, hollow(at, n))}
         for pose, x in low.items():
@@ -178,7 +203,7 @@ class Line:
 
 
 _VERSION = 11
-SEATS = {"sit": (0.002, -0.30, 0.20), "lounge": (0.002, -0.30, 0.20), "recline": (0.002, -9, 9), "lie": (0.002, -9, 9)}      # height, from, to
+SEATS = {"sit": (0.002, -0.30, 0.20), "sit2": (0.002, -0.30, 0.20), "lounge": (0.002, -0.30, 0.20), "recline": (0.002, -9, 9), "lie": (0.002, -9, 9)}      # height, from, to
 
 
 def top_panels(g, p, arm):
@@ -361,7 +386,7 @@ def neckband(D, part, line, wide=0.020, proud=0.0030, n=120):
     b, rig = D.b, D.rig; m = Measures(b); on = np.unique(b.quads); ids = part["edge"]; ids = ids[neck_line(m, part["rest"][ids], **line) < 0.012]
     a = evenly(neck_turn(m, part["rest"][ids]), part["rest"][ids], True); at = np.linspace(-np.pi, np.pi, n, endpoint=False)
     M = np.exp(-(np.angle(np.exp(1j * (a - at[:, None]))) / 0.10) ** 2); M /= M.sum(1, keepdims=True)
-    W = np.maximum(around((M @ part["weights"][ids])[None], 6)[0], 0); W = four(W); rows = 9; Wn = np.tile(W, (rows, 1))
+    W = np.maximum(around((M @ part["weights"][ids])[None], 6)[0], 0); W = few(W); rows = 9; Wn = np.tile(W, (rows, 1))
     t = np.array([q for i in range(rows - 1) for j in range(n) for q in ((i * n + j, i * n + (j + 1) % n, (i + 1) * n + j), (i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j))])
 
     def make(pose, v):
@@ -512,8 +537,9 @@ def linear_of(colour):
     return linear(colour)
 
 
-def shirt_cloth(b, part, colour, hem, cuff, size=(1536, 1536), pocket=True, drop=0.012, shade=0.6, draw=None):
-    """A heavy cotton overshirt: placket and hem stitching, chest pocket, side pockets, yoke, cuffs. draw(sheet): folds to add by hand."""
+def shirt_cloth(b, part, colour, hem, cuff, size=(1536, 1536), pocket=True, drop=0.012, shade=0.6, draw=None, over=None):
+    """A heavy cotton overshirt: placket and hem stitching, chest pocket, side pockets, yoke, cuffs. draw(sheet): folds to add by hand.
+    over: the edge of the collar where it lies on the shirt (points as seen, standing), which throws a shadow."""
     m = Measures(b)
     c = Fabric(part, size, 1.15, shade, low=part["cut"][:, 1] * 0 + part["cut"][part["arm"] < 0.3, 1].min()); p = c.cut; is_arm = c.arm > 0.5
     c.a["gap"] = np.where((p[..., 2] > m.neck[2]) & ~is_arm, np.abs(p[..., 0]) - opening(m, p), 9.0).astype(np.float32)
@@ -541,6 +567,9 @@ def shirt_cloth(b, part, colour, hem, cuff, size=(1536, 1536), pocket=True, drop
         col = col * (1 - np.where(on, 0.55 * smooth(0.0011, 0.0005, slot), 0) + np.where(on, 0.25 * np.exp(-((slot - 0.0018) / 0.0006) ** 2), 0))[..., None]
     line(np.where(body, y - c.fill(c.low) - 0.014, 9))
     line(np.where(body & ~front, y - m.shoulder[1] + 0.045, 9)); line(np.where(body & front, y - m.shoulder[1] - 0.012 - 0.10 * (np.abs(p[..., 0]) - 0.06), 9))
+    if over is not None:
+        near = c.on & body & (np.abs(p[..., 1] - m.shoulder[1]) < 0.16); d = np.full(c.on.shape, 9.0); d[near] = cKDTree(over).query(c.at[near])[0]
+        col = col * (1 - 0.42 * smooth(0.013, 0.001, d))[..., None]
     s = armhole(m, p, drop); line(np.where((y > m.shoulder[1] - 0.12) & (np.abs(s) < 0.02), s, 9))
     line(np.where(body & (np.abs(p[..., 2] - m.shoulder[2]) < 0.02) & (y < m.shoulder[1] - 0.13), p[..., 2] - m.shoulder[2], 9))
     if pocket:                                  # a patch pocket with a flap, on their left
@@ -579,7 +608,7 @@ def edged(strip, n, rows):
 
 def binding(D, part, bone, pick, order, rows, closed, n=44, relax=6, after=None):
     """Cloth sewn along an open edge (a collar, a turned-up cuff), made afresh in every pose, seen from `bone`. pick: which edge
-    points, order: how they come along it, rows(points) -> the band's own lines, from the seam outward; after(points, garment's points): last touches."""
+    points, order: how they come along it, rows(points, body's points) -> the band's own lines, from the seam outward; after(points, garment's points): last touches."""
     rest = part["rest"]; ids = part["edge"]; ids = ids[pick(rest[ids])]; a = evenly(order(rest[ids]), rest[ids], closed)
     at = np.linspace(-np.pi, np.pi, n, endpoint=False) if closed else np.linspace(a.min(), a.max(), n); d = a - at[:, None]; d = np.angle(np.exp(1j * d)) if closed else d
     M = np.exp(-(d / (np.ptp(at) / min(n, len(ids)) * 0.9)) ** 2); M /= M.sum(1, keepdims=True)
@@ -587,10 +616,11 @@ def binding(D, part, bone, pick, order, rows, closed, n=44, relax=6, after=None)
         M = 0.5 * M + 0.25 * (np.roll(M, 1, 0) + np.roll(M, -1, 0)) if closed else np.vstack([M[:1], 0.5 * M[1:-1] + 0.25 * (M[:-2] + M[2:]), M[-1:]])
     out, N = None, n if closed else n - 1
     for pose in ["stand", *(k[4:] for k in part["morphs"])]:
-        sv = D.seen(part, pose, bone)[0]; base = M @ sv[ids]; V = np.stack(rows(base)); m = len(V); v = V.reshape(-1, 3); v = after(v, sv) if after else v
+        i = D.rig.i[bone]; G = D.solved[pose]; body = G[0][i].inv().apply(D.rig.skin(D.b.v, D.b.W, *G) - G[1][i]) + D.rig.head[i]
+        sv = D.seen(part, pose, bone)[0]; base = M @ sv[ids]; V = np.stack(rows(base, body)); m = len(V); v = V.reshape(-1, 3); v = after(v, sv) if after else v
         if out is None:
             t = np.array([q for i in range(m - 1) for j in range(N) for q in ((i * n + j, i * n + (j + 1) % n, (i + 1) * n + j), (i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j))])
-            t = t[:, ::-1] if (normals(v, t)[n:-n] * (V[1:-1].reshape(-1, 3) - base.mean(0) + [0, 0.06, 0])).sum() < 0 else t; W = np.tile(four(M @ part["weights"][ids]), (m, 1))
+            t = t[:, ::-1] if (normals(v, t)[n:-n] * (V[1:-1].reshape(-1, 3) - base.mean(0) + [0, 0.06, 0])).sum() < 0 else t; W = np.tile(few(M @ part["weights"][ids]), (m, 1))
         x, nn = D.kept(v, normals(v, t), W, pose, bone)
         if out is None:
             out = {"v": x, "n": nn, "tris": t, "uv": sheet(v.reshape(m, n, 3)), "weights": W, "morphs": {}}
@@ -604,27 +634,34 @@ def collar_turn(m, p):
     return np.arctan2(p[:, 0], m.neck[2] + 0.022 - p[:, 2])
 
 
-def collar(D, part, stand=0.030, fall=0.036, point=0.026, lift=0.008):
-    """A shirt collar: a stand round the neck and a leaf folded over it, longer at the front points."""
-    m = Measures(D.b); c = m.neck + [0, 0, 0.022]
+def collar(D, part, stand=0.033, fall=0.047, point=0.042, lift=0.0035, clear=0.0075):
+    """A shirt collar: a stand that rises round the neck, `clear` metres off it, and a leaf folded over it, longer at the front points."""
+    m = Measures(D.b); c = m.neck + [0, 0, 0.022]; used = np.unique(D.b.quads[np.isin(D.b.region, ["torso", "head"])]); used = used[(m.arm(D.b.W)[used] < 0.3) & (np.abs(D.b.v[used, 1] - m.neck[1]) < 0.11)]
     edge = lambda p: neck_line(m, p, 0.004) < 0.006
     back = lambda p: collar_turn(m, p)
 
-    def rows(e):
-        k = np.arange(9); B = np.cos(np.linspace(0, np.pi, len(e))[:, None] * k); e = B @ np.linalg.lstsq(B, e, rcond=None)[0]
-        o = (e - c) * [1, 0, 1]; o /= np.linalg.norm(o, axis=1, keepdims=True); up = np.array([0, 1.0, 0]) - o * 0.18
-        end = np.abs(np.linspace(-1, 1, len(e)))[:, None]; tip = smooth(0.62, 1.0, end); s = stand * (1 - 0.35 * tip)
-        down = np.stack([0.25 * np.sign(o[:, 0]), -1.0 + 0 * o[:, 0], 0.35 + 0 * o[:, 0]], 1); down /= np.linalg.norm(down, axis=1, keepdims=True)
-        leaf = o * (1 - tip) * 0.45 - up * (1 - tip) * 0.89 + (down * 0.75 + o * 0.45) * tip; leaf /= np.linalg.norm(leaf, axis=1, keepdims=True)
-        L = fall + point * tip; top_ = e + up * s
-        r = [e - up * 0.004, e + up * s * 0.55 - o * 0.001, top_ - o * 0.002, top_ + o * 0.003 - up * 0.001, top_ + o * 0.006 + leaf * L * 0.33, top_ + o * 0.008 + leaf * L * 0.68, top_ + o * 0.009 + leaf * L]
-        inner = [x - o * 0.0025 for x in r[:3:-1]]
-        return r + inner
+    def even(x, k=8):
+        """Without its small ripples along the collar."""
+        B = np.cos(np.linspace(0, np.pi, len(x))[:, None] * np.arange(k + 1)); return B @ np.linalg.lstsq(B, x, rcond=None)[0]
+
+    def rows(e, body):
+        e = even(e); o = (e - c) * [1, 0, 1]; r = np.linalg.norm(o, axis=1); o /= r[:, None]; end = np.abs(np.linspace(-1, 1, len(e)))[:, None]; tip = smooth(0.55, 1.0, end)
+        s = (stand * (1 - 0.30 * tip))[:, 0]; q = body[used] - c; far = np.linalg.norm(q[:, [0, 2]], axis=1); way = q[:, [0, 2]] / far[:, None]
+
+        def neck(y):                          # how far out the neck is on that side at that height
+            near = np.exp(-((way[None] - o[:, None, [0, 2]]) ** 2).sum(2) / 0.03 - ((body[used, 1][None] - y[:, None]) / 0.008) ** 2) + 1e-12; return (near * far).sum(1) / near.sum(1)
+        at = [np.clip(neck(e[:, 1] + s * k) + clear + 0.0015 * (1 - k), r - 0.046 * k, r + 0.002) for k in (0.55, 1.0)]; half, full = (even((c * [1, 0, 1] + o * d[:, None]) + np.array([0, 1.0, 0]) * (e[:, 1] + s * k)[:, None]) for d, k in zip(at, (0.55, 1.0)))
+        up = full - e; up /= np.linalg.norm(up, axis=1, keepdims=True)
+        down = np.stack([0.50 * np.sign(o[:, 0]), -1.0 + 0 * o[:, 0], 0.30 + 0 * o[:, 0]], 1); down /= np.linalg.norm(down, axis=1, keepdims=True)
+        leaf = (o * 0.34 - up * 0.94) * (1 - tip) + (down * 0.80 + o * 0.35) * tip; leaf /= np.linalg.norm(leaf, axis=1, keepdims=True)
+        L = fall + point * tip
+        r = [e - up * 0.004, half, full, full + o * 0.0028 + up * 0.0012, full + o * 0.0062 + leaf * L * 0.33 - up * 0.0005, full + o * 0.0072 + leaf * L * 0.68, full + o * 0.0075 + leaf * L]
+        return r + [x - o * 0.0025 for x in r[:3:-1]]
 
     n = 60
     # the leaf lies on the shirt, never under it; its points are pressed down onto it
     outer = part["tris"][(part["tris"] < part["rim"][0]).all(1)]; row = np.arange(10 * n) // n; end = np.abs(np.tile(np.linspace(-1, 1, n), 10))
-    free = (row >= 3) * smooth(2.5, 4.5, np.minimum(row, 9.5 - row + 3.0)); need = np.where(row > 6, lift - 0.0025, lift); press = (0.45 + 0.55 * smooth(0.55, 0.95, end)) * smooth(4, 6, np.minimum(row, 13.0 - row)) * 0.85
+    free = (row >= 3) * smooth(2.5, 4.5, np.minimum(row, 9.5 - row + 3.0)); need = np.where(row > 6, lift - 0.0025, lift); press = (0.80 + 0.20 * smooth(0.55, 0.95, end)) * smooth(4, 6, np.minimum(row, 13.0 - row)) * 0.85
 
     def rest_on(v, sv):
         S = Surface(sv, outer); sn = normals(sv, outer); from_ = v
@@ -643,7 +680,7 @@ def rolled(D, part, side, wide=0.034, thick=0.005):
     b = D.b; m = Measures(b); sg = 1 if side == "L" else -1
     e0, w0 = b.at(f"lowerarm01.{side}"), b.at(f"wrist.{side}"); d = (e0 - w0) / np.linalg.norm(e0 - w0)
 
-    def rows(e):
+    def rows(e, body):
         c = e.mean(0); o = e - c; o -= d * (o @ d)[:, None]; o /= np.linalg.norm(o, axis=1, keepdims=True)
         return [e - o * 0.004 + d * 0.006, e - o * 0.001 - d * 0.002, e + o * thick * 0.7 - d * 0.003, e + o * (thick + 0.001) + d * 0.004, e + o * (thick + 0.002) + d * wide * 0.5, e + o * thick + d * wide, e - o * 0.001 + d * (wide + 0.001)]
     return binding(D, part, f"lowerarm01.{side}", lambda p: (m.sleeve(p) > 1.05) & (p[:, 0] * sg > 0.2), m.round_arm, rows, True, n=26)

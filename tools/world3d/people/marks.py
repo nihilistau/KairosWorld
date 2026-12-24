@@ -2,11 +2,13 @@
 
 L is the person's left (the viewer's right). `points` are single places; `curves` are lines drawn along
 the lids and lips, from the nose or the middle outward (as much of them as can be seen); `edge` runs
-along the outline of cheek, jaw and chin."""
+along the outline of cheek, jaw and chin. `canon`, if given, is what the face should be from straight in front (fit._canon) and how far
+the painted head tilts (degrees, minus = chin up)."""
 
 MARKS = {
     "shannon": {
         "picture": "shannon-heads.jpg", "crop": (1150, 90, 1716, 560),
+        "canon": dict(tilt=-15, nose=0.405, slit=0.60, low=0.695, dip=0.53, tip=0.27, mouth=0.385, biz=1.20, ala=0.245),
         "points": {
             "eye-in.L": (1427, 333), "eye-out.L": (1501, 338), "iris.L": (1462, 331), "iris.R": (1346, 328),
             "nose-tip": (1377, 370), "nose-base": (1377, 398), "ala.L": (1415, 387), "ala.R": (1352, 386), "wing.L": (1404, 401), "wing.R": (1361, 400),
@@ -49,6 +51,7 @@ MARKS = {
     },
     "lucia": {
         "picture": "m-lucia-base.jpg", "crop": (180, 160, 720, 640),
+        "canon": dict(tilt=-7, nose=0.405, slit=0.60, low=0.70, dip=0.53, tip=0.27, mouth=0.41, biz=1.18, ala=0.245),
         "points": {
             "eye-in.L": (433, 374), "eye-out.L": (491, 383), "iris.L": (466, 375), "eye-in.R": (388, 367), "iris.R": (368, 358),
             "nose-tip": (392, 407), "nose-base": (391, 429), "ala.L": (422, 420), "ala.R": (367, 416), "wing.L": (412, 432), "wing.R": (375, 426),

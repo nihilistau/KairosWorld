@@ -115,6 +115,20 @@ void main(){ vec2 px=1./size, s=uv0*size, c=floor(s)+.5; float z=2.; vec2 near=c
   vec3 old=Y(cat(h)); float mv=length(v*out_); vec3 r=sd*mix(1.5,1.,min(mv*.1,1.))+.002, e=old-m, k=abs(e)/r; float u=max(k.x,max(k.y,k.z)); if(u>1.) old=m+e/u;
   float a=mix(.05,.13,min(mv*.06,1.))*clamp(best*1.3,.35,1.3); a=max(a,.03); o=vec4(iY(mix(old,now,a)),1.); if(any(isnan(o))) o=vec4(iY(now),1.); }`
 
+// A lens that is sharp up to some distance and softer behind it. What is sharp never smears into what is not.
+export const FAR = `${CAM} out vec4 o; uniform sampler2D color, depth, keep; uniform vec2 out_; uniform vec3 blur;
+float soft(vec2 uv){ float z=TX(depth,uv).r; return z>=1.?blur.z:smoothstep(blur.x,blur.y,-at(uv,z).z)*blur.z; }
+void main(){ vec2 e=.5/size; float R=(soft(uv0+e)+soft(uv0-e)+soft(uv0+vec2(e.x,-e.y))+soft(uv0+vec2(-e.x,e.y)))*.25; vec3 c=TX(color,uv0).rgb; vec2 d=vec2(2.*e.x,0.), u=vec2(0.,2.*e.y);
+  R*=1.-max(TX(keep,uv0).r,max(max(TX(keep,uv0+d).r,TX(keep,uv0-d).r),max(TX(keep,uv0+u).r,TX(keep,uv0-u).r))); if(R<.4){ o=vec4(c,1.); return; }
+  float w=1.; for(int i=0;i<TAPS;i++){ float r=sqrt((float(i)+.5)/float(TAPS))*R, a=float(i)*2.39996; vec2 q=uv0+vec2(cos(a),sin(a))*r/out_; float k=clamp(soft(q)-r+1.,0.,1.)*(1.-TX(keep,q).r); c+=TX(color,q).rgb*k; w+=k; } o=vec4(c/w,1.); }`
+
+// What stays sharp in front of the soft distance: drops on a window, which leave no depth of their own.
+export const KEEP_V = `uniform mat3 at; out vec2 v;
+void main(){ v=(at*vec3(uv,1.)).xy; vec3 transformed=position;
+  #include <project_vertex>
+}`
+export const KEEP_F = 'precision highp float; in vec2 v; out vec4 o; uniform sampler2D map; uniform float some; void main(){ o=vec4(smoothstep(.06,.3,texture(map,v).a*some)); }'
+
 export const TILES = `${TX}precision highp float; in vec2 uv0; out vec4 o; uniform sampler2D vel; uniform vec2 size;
 void main(){ vec2 b=vec2(0.); float m=0.; for(int y=0;y<4;y++) for(int x=0;x<4;x++){ vec2 v=TX(vel,uv0+(vec2(x,y)-1.5)*4./size).xy; float l=dot(v,v); if(l>m){ m=l; b=v; } } o=vec4(b,0.,1.); }`
 export const MOTION = `${TX}precision highp float; in vec2 uv0; out vec4 o; uniform sampler2D color, vel, tiles; uniform float amount, frame; uniform vec2 out_;

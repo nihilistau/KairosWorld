@@ -96,7 +96,8 @@ class Geo:
         for p in v:
             k = r * (1 + rnd.uniform(-rough, rough))
             out.append((x + p[0] * k, y + p[1] * k, z + p[2] * k * squash))
-        self.add(mat, out, faces)
+        # nobody ever looks up at one, so the faces underneath are left out
+        self.add(mat, out, [q for q in faces if sum(v[i][2] for i in q) > -1.35])
 
     # roofs ---------------------------------------------------------------------------------------------------------
     def hip(self, mat, w, d, z, h, over=0.45, under='trim'):

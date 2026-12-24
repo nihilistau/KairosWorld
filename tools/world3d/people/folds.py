@@ -95,7 +95,7 @@ def gathers(S, seed, y0, y1, half, deep=0.003, wide=0.010, n=11):
             S.stroke(face, [(x, y0 - 0.004), (x + r.normal() * 0.006, y0 + h * 0.5), (x * 0.94 + r.normal() * 0.014, y0 + h)], wide * (0.7 + 0.5 * r.random()), deep * (0.7 + 0.5 * r.random()))
 
 
-def legs(S, seed, hip, knee, hem, deep=0.0035, wide=0.012, stack=4):
+def legs(S, seed, hip, knee, hem, deep=0.0035, wide=0.012, stack=2):
     """Trousers: creases from the crotch over the thigh, a fan behind the knee, slack above the shoe."""
     r = np.random.default_rng(seed); j = lambda x: r.normal() * x
     for side in ("legL", "legR"):

@@ -391,4 +391,52 @@ All milestones M0 to M7 done.
   how each place is graded.
 - Every way in and out was walked both ways, every seat sat on and every thing used, by a script driving the real game code.
 - The places stay at night, as painted, whatever the hour. Not measured yet on a real graphics card.
-- Known differences: the street's houses are browner than painted and its near roof darker; the mall's floor mirrors less.
+- Wet and polished ground is a real mirror of the place (`mirror` in `LOOK`), and deep shadows are pulled to charcoal (`dark`).
+- Feet and the camera follow small rises such as a footpath or a verandah; `rises` in `areas.js` finds them in the model.
+- First review round: two reviewers compared every place with its painting, and all eight were reworked and baked again.
+- Second review round: far things go soft (`blur`), rain on windows stays crisp, table tops catch windows and signs (`gloss`),
+  and all eight places and the block map were reworked and baked again after three more reviews.
+- Known differences: leaves, blossom and brick have less fine detail than painted; the library's table is a little bright and
+  the far tables of the food court a little dim.
+
+## 2026-12-23 — 2.0: a soft distance
+
+- A place can ask for a lens that is sharp up close and softer far off: `place.look.blur = {from, to, max}`,
+  in metres and as a share of the picture's height. Off unless a place asks, and off at picture level Low.
+- See-through things marked `material.userData.sharp` stay crisp in front of it, like drops on a window.
+- `ui/dev/area.html` can slide the picture up or down (`shift`) instead of tilting the eye, so walls stay
+  upright when a place is compared with its painting.
+
+## 2026-12-23 — The house and its people in 3D
+
+- `tools/world3d` (README there): sixteen places of the house, modelled in code to match their paintings, and
+  four avatars: Shannon, Lucia, John and the player. `publish.py` puts finished models into a world's `scene3d/`.
+- The world panel shows the place in 3D with whoever is there, instead of the location's pictures. The Map's
+  house opens as a miniature with a figure for everyone; places without a model keep their pictures.
+- Three rounds of independent review against the paintings, each followed by a rebuild of every place and person.
+- Every place is closed on all sides and can be walked in. Doors, sliders, gates, the garage shutter, taps, washers, fridge,
+  ovens, lids, drawers and curtains are parts of their own, and exits and things to use are marked in the
+  models (`extras.kw`), so 2.0 reads them from there.
+- Avatars have 25 movements (idles, sitting, lying, walking, turning, ten gestures) and faces that can blink,
+  smile, raise the brows and open or round the mouth. Eyes and head turn to whoever speaks.
+- Known: rooms keep their evening light at any hour; not measured on a real graphics card yet.
+
+## 2026-12-24 — 2.0: the house can be used
+
+- 2.0 reads every way out, moving part, seat and thing to use from the house models' own marks; `play/house.js` keeps
+  only what they don't say (where water and flames start, a few more places to stand).
+- Doors, sliders and garden gates are the models' own and show the next place through them, two at once if two are open.
+  Curtains close, drawers, fridge, freezer, ovens and the cooler open, taps have handles, the barbecue has its lid, and a
+  washing machine is opened, loaded and shut. The garage door comes all the way down.
+- Each lamp takes its share of the room's light with it, a switch works them all, and candles go out.
+- Mouths open and round with the vowels people say.
+- Water and steam are as dim as the room they are in.
+- A node test reads the shipped models: every mark must mean something, and house.js may only name marks that exist.
+- Fixed: walking on quickly could put you back in the room before, when an older answer from the engine came in late.
+- Known: the garage door leads nowhere yet, because the front of the house has no garage in its painting.
+
+## 2026-12-24 — New faces
+
+- All four avatars have refitted heads: the fit now allows for how far the painted heads tilt up, which had made mouths
+  wide and jaws long at eye level. New skin, lips, brows and stubble, hair with tapered ends, and a gentler `smile`.
+- Known: closed eyes on John and the player show two lines; the player's look is made up, as there is no painting.

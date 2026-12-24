@@ -14,7 +14,7 @@ from kit import *
 
 ID = 'john-lucia-home'
 VIEW = View((0, 0, 1.28), -41.23, 2.31, 932.1)
-CLEAR = [(-6.5, 4.6, -4.2, 5.6)]                                         # the path from the gate to the verandah
+CLEAR = [(-7.8, 4.3, -4.2, 6.3)]                                         # the path from the gate to the verandah
 R = random.Random(7)
 HX, PX, WX = -7.84, -6.45, -4.53                                     # house front, verandah posts, brick wall
 POSTS = [2.92, 5.11, 7.05, 8.90, 11.04]
@@ -197,76 +197,86 @@ def surfaces():
     mat('wall', tex=t, height=h, depth=1.6, rough=.62, size=(4.5, 2.4))
     mat('upwall', tex=np.clip(t * .74 * np.array([.90, .95, 1.10]), 0, 1), height=h, depth=1.6, rough=.5, size=(4.5, 2.4))
     mat('farwall', tex=np.clip(t * .62, 0, 1), rough=.8, size=(4.5, 2.4))
-    haze('farwall', '#57525c', .19)
+    haze('farwall', '#57525c', .06)
     t, h, g = bricks()
-    mat('brick', tex=t, height=h, depth=2.2, rough=.6, size=(1.96, 1.38))
+    mat('brick', tex=t, height=h, depth=2.2, rough=.6, size=(1.84, 1.22))
     gloss('brick', g)
     t, h, g = slates()
     mat('slate', tex=t, height=h, depth=3, rough=.3, size=(2.4, 2.4))
     gloss('slate', g)
     t = t * .55 + t.mean((0, 1)) * .45
-    mat('farslate', tex=np.clip(t * 1.65, 0, 1), height=h, depth=2, rough=.42, size=(2.4, 2.4))
-    haze('farslate', '#5e5e76', .10)
+    mat('farslate', tex=np.clip(t * 1.35 * np.array([.98, 1.0, 1.03]), 0, 1), height=h, depth=2, rough=.42, size=(2.4, 2.4))
+    haze('farslate', '#5a5d70', .04)
     mat('ghost', '#2b2a30', .9)
-    haze('ghost', '#5c545c', .36)
+    haze('ghost', '#4a4450', .11)
     mat('ghostroof', '#2c2c36', .8)
-    haze('ghostroof', '#5a5868', .46)
+    haze('ghostroof', '#4a4c62', .15)
     t, h, g = sheets()
     mat('vroof', tex=t, height=h, depth=1.2, rough=.3, size=(2.4, 2.4))
     gloss('vroof', g)
     plain = .5 + (noise(256, 256, 5, 4, 4) - .5) * .5
     mat('stone', '#696160', .42, tex=plain, height=noise(256, 256, 14, 5, 4), depth=2, size=1.2)
-    mat('kerb', '#544e4d', .2, tex=plain, height=noise(256, 256, 14, 5, 4), depth=2.5, size=1.2)
+    mat('kerb', '#474241', .2, tex=plain, height=noise(256, 256, 14, 5, 4), depth=2.5, size=1.2)
     mat('moss', '#4a493f', .7, tex=plain, height=noise(256, 256, 22, 16, 3), depth=3, size=.7)
     t, h, g = pavers()
     mat('path', tex=t, height=h, depth=2.4, rough=.25, size=(3, 3))
     gloss('path', g)
     t, h, g = setts()
-    mat('lane', tex=t, height=h, depth=1.9, rough=.2, size=(3.2, 3.2))
+    mat('lane', tex=t, height=h, depth=1.7, rough=.2, size=(3.2, 3.2))
     gloss('lane', g)
     for n in ('lane', 'path'):
         MATS[n].node_tree.nodes['Principled BSDF'].inputs['IOR'].default_value = 2.3
     mat('soil', '#1d1a17', .85, tex=plain, height=noise(256, 256, 30, 6, 3), depth=3, size=.8)
     # iron, wood, glass
-    mat('iron', '#17171d', .34, metal=.25)
+    mat('iron', '#0f1117', .34, metal=.2)
     mat('lace', tex=lace(), rough=.45, metal=.2, size=1)
     mat('bracket', tex=bracket(), rough=.45, metal=.2, size=1)
     mat('frame', '#25211f', .38)
     mat('door', '#262524', .32, tex=.5 + (noise(256, 256, 6, 8, 4, (.3, 5)) - .5) * .35, size=1)
     mat('glass', '#9a9184', .04, alpha=.07)
     mat('brass', '#a98a5c', .3, metal=.9)
+    mat('lining', '#7d6b5c', .7, tex=np.tile(.5 - .22 * (np.abs(np.linspace(-1, 1, 64)) > .9), (64, 1)), size=.14)   # painted boards under the verandah roof: the lace stands dark before them
     # indoors
-    mat('room', '#bfa38a', .9, tex=.5 + (noise(256, 256, 4, 7, 3) - .5) * .16, size=3)
-    mat('curtain', tex=drape(), rough=.95, size=1, glow=.48)
+    mat('room', '#c69c72', .9, tex=.5 + (noise(256, 256, 4, 7, 3) - .5) * .16, size=3)
+    mat('curtain', tex=drape(), rough=.95, size=1, glow=.55)
     mat('timber', '#664c3c', .5, tex=.5 + (noise(256, 256, 5, 9, 4, (5, .4)) - .5) * .5, size=1)
     mat('paper', '#dcc4a4', .7)
     mat('shade', '#ffcf94', glow=2.2)
     mat('lit', tex=lit(), rough=.9, glow=1.0, size=1)
     # lamps
-    mat('lantern', '#ffcb8e', glow=2.6)
+    mat('lantern', '#ffb468', glow=4.4)                             # over 4: the bake lets the lamp inside shine through it
     mat('lamp', '#ffd09a', glow=32)
-    mat('lamplet', '#ffcf98', glow=9)
+    mat('lamplet', '#ffcf98', glow=6)
     mat('halo', tex=halo(), rough=1, glow=.6, size=1)
     # green things
-    mat('leaf', tex=leaves_picture(), rough=.3, size=1)
-    mat('farleaf', tex=leaves_picture() * .85, rough=.6, size=1)
+    mat('leaf', tex=np.clip(leaves_picture() * np.array([1.12, 1.08, .92]), 0, 1), rough=.5, size=1)
+    mat('farleaf', tex=leaves_picture() * .55, rough=.6, size=1)
     haze('farleaf', '#4a4c60', .03)
     mat('blade', tex=blade(), rough=.32, size=1)
+    mat('hedge', tex=mix('#141a13', '#3a4630', np.clip(noise(512, 512, 40, 17, 3) * 2.4 - .8, 0, 1)), rough=.8, size=.9)
+    mat('sheer', tex=sheer(), rough=.95, size=1, glow=.35)
     mat('bark', '#4d4743', .7, tex=.5 + (noise(256, 256, 8, 11, 4, (.5, 3)) - .5) * .9, height=noise(256, 256, 10, 12, 4, (.4, 3)), depth=4, size=.6)
     mat('clay', '#6d4a3a', .6, tex=plain, size=.5)
     # bicycles
-    mat('chrome', '#92929f', .2, metal=.8)
+    mat('chrome', '#8e8e98', .13, metal=.75)
     mat('rubber', '#1b1a1f', .5)
     mat('saddle', '#17151a', .3)
-    for n, much in (('leaf', .05), ('blade', .05), ('iron', .035), ('door', .09), ('brick', .035), ('lane', .07), ('path', .03), ('rubber', .03), ('soil', .03), ('frame', .03), ('moss', .04), ('kerb', .04), ('vroof', .05), ('slate', .05), ('upwall', .04)):
+    for n, much in (('leaf', .012), ('blade', .02), ('iron', .012), ('door', .04), ('brick', .01), ('lane', .008), ('path', .008), ('rubber', .01), ('soil', .02), ('frame', .02), ('moss', .02), ('kerb', .015), ('vroof', .015), ('slate', .015), ('upwall', .015)):
         haze(n, '#57525f' if n != 'lane' else '#4f4f66', much)
     haze('chrome', '#8d8c9e', .05)
-    mat('edge', '#c3c2da', .18)
-    haze('edge', '#b9b8d6', .05)
+    haze('saddle', '#6a6874', .03)
+    mat('shine', '#dcdce6', .12, metal=.6)                             # where wet metal catches a lamp: thin lines on the bicycles
+    haze('shine', '#b8b6c6', .16)
+    mat('spoke', '#a4a4b0', .25, metal=.4)
+    haze('spoke', '#9a98aa', .07)
+    mat('edge', '#8f8ea3', .2)
+    haze('edge', '#b9b8d6', .02)
     # weather
     mat('sky', tex=clouds(), rough=1, glow=1.0, size=1)
     mat('mist', tex=mist(), rough=1, glow=.55, size=1)
-    mat('streaks', tex=streaks(), rough=1, glow=.4, size=1)
+    mat('streaks', tex=streaks(), rough=1, glow=.5, size=1)
+    from night import rain
+    mat('drops', tex=rain(), rough=.3, glow=.05, size=1)
     mat('splash', '#c2bcc4', .3, glow=.5)
 
 
@@ -302,11 +312,11 @@ def bricks():
     e = np.minimum(ex, ey)
     line = np.clip((e - .0022) / .0035, 0, 1)
     r = np.random.default_rng(5)
-    a, b = r.uniform(0, 1, (16, 8))[j % 16, i % 8], r.uniform(.86, 1.12, (16, 8))[j % 16, i % 8]
-    c = mix('#58433f', '#675048', a) * b[..., None]
+    a, b = r.uniform(0, 1, (16, 8))[j % 16, i % 8], r.uniform(.72, 1.34, (16, 8))[j % 16, i % 8]
+    c = mix('#54403a', '#6c5046', a) * b[..., None]
     c = c * (.72 + .5 * noise(w, h, 30, 23, 4))[..., None]
     c = c * (1 - .45 * np.clip(noise(w, h, 5, 24, 4) * 3 - 1.6, 0, 1))[..., None]
-    m = mix('#5d5553', '#8d8481', noise(w, h, 16, 25, 3))
+    m = mix('#5a5350', '#8d8580', noise(w, h, 16, 25, 3))
     c = c * line[..., None] + m * (1 - line[..., None])
     rough = .62 - .3 * np.clip(noise(w, h, 9, 26, 4) * 2.5 - .9, 0, 1) * line
     return np.clip(c, 0, 1), line * .7 + .3 * noise(w, h, 44, 27, 3) * line, rough
@@ -325,9 +335,9 @@ def slates():
     line = np.clip(ex / .006, 0, 1) * np.clip(fy / .07, 0, 1)
     r = np.random.default_rng(6)
     tone = r.uniform(.6, 1.35, (12, 8))[j % 12, i % 8]
-    c = mix('#505062', '#77788f', noise(w, h, 12, 32, 4)) * (tone * (.3 + .7 * line))[..., None]
+    c = mix('#3c3f50', '#686d8a', noise(w, h, 12, 32, 4)) * (tone * (.3 + .7 * line))[..., None]
     lip = np.exp(-((fy - .1) / .05) ** 2) * np.clip(noise(w, h, 18, 33, 3) * 4 - 1.9, 0, 1)    # water on the lower edge
-    c = c + lip[..., None] * np.array(linear_free('#9a9cc0')) * .8
+    c = c + lip[..., None] * np.array(linear_free('#a2a8d0')) * .85
     rough = np.clip(r.uniform(.2, .5, (12, 8))[j % 12, i % 8] + (noise(w, h, 30, 34, 3) - .5) * .3, .12, .7)
     return np.clip(c, 0, 1), (1 - fy) * .75 * line + .2 * noise(w, h, 40, 35, 3), rough
 
@@ -337,9 +347,9 @@ def sheets():
     w, h = 1024, 1024
     run = noise(w, h, 22, 41, 4, (.5, 7))
     big = noise(w, h, 5, 42, 4, (.7, 2))
-    c = mix('#4c4c5e', '#73748c', np.clip(big * 2.6 - .8, 0, 1))
+    c = mix('#363a4c', '#5e637e', np.clip(big * 2.6 - .8, 0, 1))
     wet = np.clip(run * 4 - 2.35, 0, 1) * np.clip(big * 3 - 1, 0, 1)
-    c = c + wet[..., None] * np.array(linear_free('#a2a4cc')) * .55
+    c = c + wet[..., None] * np.array(linear_free('#aab0dc')) * .8
     lap = (np.arange(h) * 4 / h % 1)[:, None]
     c = c * (.55 + .45 * np.clip(lap / .03, 0, 1))[..., None]
     return np.clip(c, 0, 1), run * .5 + lap * .5, np.clip(.42 - wet * .28 + (noise(w, h, 24, 43, 3) - .5) * .2, .1, .7)
@@ -349,7 +359,7 @@ def pavers():
     """The footpath: worn brick pavers of uneven size in wavy courses along the kerb, with puddles."""
     w = 1024
     X, Y = np.meshgrid(np.arange(w) * 3 / w, np.arange(w) * 3 / w)
-    X, Y = X + (noise(w, w, 7, 51, 3) - .5) * .09, Y + (noise(w, w, 7, 52, 3) - .5) * .09
+    X, Y = X + (noise(w, w, 7, 51, 3) - .5) * .028, Y + (noise(w, w, 7, 52, 3) - .5) * .028
     j = np.floor(X / .25).astype(int)
     r = np.random.default_rng(8)
     q = Y / .5 + r.uniform(0, 1, 12)[j % 12]
@@ -361,10 +371,10 @@ def pavers():
     k = i % 6 * 2 + (half & (f > .5))
     line = np.clip((np.minimum(ex, ey) - .002) / .009, 0, 1)
     tone = r.uniform(.62, 1.3, (12, 12))[j % 12, k]
-    c = mix('#483f3c', '#62554d', r.random((12, 12))[j % 12, k]) * (tone * (.7 + .6 * noise(w, w, 24, 53, 4)))[..., None]
+    c = mix('#37302e', '#51463f', r.random((12, 12))[j % 12, k]) * (tone * (.7 + .6 * noise(w, w, 24, 53, 4)))[..., None]
     c = c * (.3 + .7 * line)[..., None]
     pool = np.clip(noise(w, w, 6, 54, 4) * 4 - 1.9, 0, 1)
-    rough = np.clip(.27 - .20 * pool - .08 * (1 - line) + (noise(w, w, 40, 55, 3) - .5) * .12, .05, .6)
+    rough = np.clip(.23 - .19 * pool - .08 * (1 - line) + (noise(w, w, 40, 55, 3) - .5) * .12, .05, .6)
     dome = np.clip(np.minimum(ex, ey) / .05, 0, 1) ** .5
     tilt = r.uniform(0, .35, (12, 12))[j % 12, k]
     ht = (line * .4 + dome * .35 + tilt + .3 * noise(w, w, 18, 56, 4)) * (1 - .75 * pool)
@@ -392,14 +402,14 @@ def setts():
     e = np.minimum(ex, ey)
     line = np.clip((e - .003) / .010, 0, 1)
     tone, hue = r.uniform(.66, 1.28, (m, n))[j % m, i % n], r.random((m, n))[j % m, i % n]
-    c = mix('#3b3a43', '#565259', noise(w, w, 20, 63, 4))
-    c = np.where((hue > .84)[..., None], mix('#4a3f38', '#5d4f45', noise(w, w, 20, 64, 4)), c)
+    c = mix('#212127', '#35333a', noise(w, w, 20, 63, 4))
+    c = np.where((hue > .84)[..., None], mix('#2e2825', '#3f3731', noise(w, w, 20, 64, 4)), c)
     c = c * (tone * (.38 + .62 * line) * (.75 + .5 * noise(w, w, 46, 65, 3)))[..., None]
     pool = np.clip(noise(w, w, 5, 66, 4) * 4.5 - 2.2, 0, 1)
     dome = np.clip(e / .045, 0, 1) ** .55
     tilt = r.uniform(0, .5, (m, n))[j % m, i % n]
-    ht = (line * .35 + dome * .5 + tilt + .35 * noise(w, w, 16, 67, 4, (2, 1))) * (1 - .8 * pool)
-    rough = np.clip(.15 + r.uniform(-.07, .09, (m, n))[j % m, i % n] - .1 * pool + (noise(w, w, 60, 68, 2) - .5) * .10, .04, .5)
+    ht = (line * .4 + dome * .5 + tilt * .7 + .12 * noise(w, w, 60, 67, 3)) * (1 - .8 * pool)
+    rough = np.clip(.12 + r.uniform(-.06, .08, (m, n))[j % m, i % n] - .1 * pool + (noise(w, w, 60, 68, 2) - .5) * .10, .04, .5)
     return np.clip(c, 0, 1), ht, rough
 
 
@@ -516,6 +526,16 @@ def drape():
     return mix('#745340', '#cfae90', np.clip(f * .8 + n * .3, 0, 1))
 
 
+def sheer():
+    """A thin inner curtain that lets the room through, thicker in its folds."""
+    a = np.empty((256, 512, 4), np.float32)
+    n = noise(512, 256, 9, 85, 3, (8, .5))
+    f = .5 + .5 * np.sin((np.linspace(0, 1, 512)[None] + (n - .5) * .03) * math.tau * 13 + 2.5 * np.sin(np.linspace(0, 9, 512))[None])
+    a[..., :3] = mix('#a87c58', '#e2bd94', f)
+    a[..., 3] = .10 + .34 * f ** 2
+    return a
+
+
 def lit():
     """Lit windows of the neighbours, two by two: curtains, lamps, glazing bars."""
     from PIL import Image, ImageDraw, ImageFilter
@@ -527,8 +547,10 @@ def lit():
         for i in range(0, 256, 16):
             d.rectangle([x + i, y, x + i + 7, y + 256], fill=b if i < 80 or i > 170 else a)
         if k < 3:
-            d.ellipse([x + 100, y + 120, x + 160, y + 170], fill='#ffd7a0')
-            d.rectangle([x + 90, y + 190, x + 200, y + 256], fill=b)
+            q, z, w = ((62, 150, 46), (168, 176, 38), (118, 96, 52))[k]
+            d.ellipse([x + q, y + z, x + q + w, y + z + w * .7], fill=('#f3c892', '#b98a5e', '#ffd7a0')[k])
+            d.rectangle([x + 90 - k * 30, y + 190 + k * 12, x + 200 - k * 24, y + 256], fill=b)
+            d.rectangle([x + 150 - k * 50, y + 50, x + 190 - k * 40, y + 90 + k * 9], fill=b)
     im = im.filter(ImageFilter.GaussianBlur(4))
     d = ImageDraw.Draw(im)
     for k in range(4):
@@ -544,8 +566,8 @@ def halo():
     x = np.linspace(-1, 1, n)
     q = np.clip(1 - np.hypot(*np.meshgrid(x, x)), 0, 1)
     a = np.empty((n, n, 4), np.float32)
-    a[..., :3] = linear_free('#ffc490')
-    a[..., 3] = q ** 3 * .55
+    a[..., :3] = linear_free('#d9b195')
+    a[..., 3] = q ** 2.6 * .18 + q ** 8 * .6
     return a
 
 
@@ -577,11 +599,12 @@ def blade():
 def clouds():
     """The rainy night all round: x is the compass, y the height (the horizon is at the middle)."""
     w, h = 2048, 1024
-    n = noise(w, h, 7, 21, 6, (1.4, .55)) * .62 + noise(w, h, 3, 22, 4, (1, .6)) * .38
-    t = np.clip((n - .42) * 4.6, 0, 1)
+    n = noise(w, h, 9, 21, 7, (1.5, .5)) * .6 + noise(w, h, 4, 22, 5, (1.2, .5)) * .4
+    dark = np.clip((noise(w, h, 7, 23, 6, (1.6, .5)) - .46) * 5, 0, 1)   # torn banks before a paler sky
+    t = np.clip((n - .42) * 5.2, 0, 1) * (1 - .75 * dark)
     up = np.clip(np.linspace(1, -1, h), 0, 1)[:, None]
-    low = mix('#4a4b5c', '#66677a', t)
-    high = mix('#1c1d25', '#3b3c4a', t)
+    low = mix('#30313d', '#55566a', t)
+    high = mix('#14151b', '#3d3f4e', t)
     k = np.clip(up / .42, 0, 1)[..., None] ** .8
     return np.clip((low * (1 - k) + high * k), 0, 1)
 
@@ -590,7 +613,7 @@ def mist():
     n = 128
     X, Y = np.meshgrid(np.linspace(0, 1, n), np.linspace(1, 0, n))
     a = np.empty((n, n, 4), np.float32)
-    a[..., :3] = linear_free('#5a5866')
+    a[..., :3] = linear_free('#3d3b48')
     a[..., 3] = np.clip((1.02 - Y) * 2.2, 0, 1) ** 1.2 * .18 * (.8 + .4 * noise(n, n, 3, 5, 3))
     return a
 
@@ -601,16 +624,16 @@ def streaks():
     n, r = 1024, random.Random(12)
     im = Image.new('L', (n * 2, n * 2))
     d = ImageDraw.Draw(im)
-    for _ in range(420):
-        x, y, ln, v = r.uniform(0, 2 * n), r.uniform(-100, 2 * n), r.uniform(30, 260) * r.uniform(.4, 1), r.randint(50, 215)
+    for _ in range(360):
+        x, y, ln, v = r.uniform(0, 2 * n), r.uniform(-100, 2 * n), r.uniform(60, 420) * r.uniform(.4, 1), r.randint(60, 255)
         for k in range(12):                                             # brighter towards the drop
             a, b = k / 12, (k + 1) / 12
             d.line([x - a * ln * .075, y + a * ln, x - b * ln * .075, y + b * ln], fill=int(v * (.25 + .75 * b)), width=2)
-    a = np.asarray(im.filter(ImageFilter.GaussianBlur(.9)).resize((n, n), Image.LANCZOS), np.float32) / 255
+    a = np.asarray(im.filter(ImageFilter.GaussianBlur(.5)).resize((n, n), Image.LANCZOS), np.float32) / 255
     out = np.empty((n, n, 4), np.float32)
     out[..., :3] = linear_free('#a5a8c4')
     e = np.minimum(np.arange(n), np.arange(n)[::-1]) / n
-    out[..., 3] = np.clip(a * .7, 0, .55) * np.clip(e * 12, 0, 1)[None] * np.clip(e * 12, 0, 1)[:, None]
+    out[..., 3] = np.clip(a * .5, 0, .45) * np.clip(e * 12, 0, 1)[None] * np.clip(e * 12, 0, 1)[:, None]
     return out
 
 
@@ -819,7 +842,7 @@ def verandah(H, W, posts, front, hip=.78, top=4.40, gutter=3.46, fine=True, floo
         for i in range(3):
             H.pipe('edge', [line[i] + Vector((0, 0, .032)), line[i + 1] + Vector((0, 0, .032))], .007, 5)
     # a lining under the roof
-    H.quad('iron', [W(a, front, gutter - .05), W(b, front, gutter - .05), W(b + skew, 0, gutter - .05), W(a, 0, gutter - .05)])
+    H.quad('lining' if fine else 'iron', [W(a, front, gutter - .05), W(b, front, gutter - .05), W(b + skew, 0, gutter - .05), W(a, 0, gutter - .05)])
     # posts
     zt = gutter - .1
     for u in posts:
@@ -912,7 +935,7 @@ def windows():
     for k, (a, b, z0, z1) in enumerate((WIN_A, WIN_B)):
         sash(H, W, a, b, z0, z1, .19)
         # curtains to both sides: hung cloth
-        for u0, u1, s in ((a + .02, a + (.46 if k == 0 else .74), 1), (b - (.16 if k == 0 else .06), b + .30, 2)):
+        for u0, u1, s in ((a + .02, a + (.50 if k == 0 else .74), 1), (b - (.34 if k == 0 else .10), b + .30, 2)):
             n = 40
             V, T = [], []
             for j in range(7):
@@ -923,6 +946,7 @@ def windows():
                     T.append((i / n * .8, t))
             H.add('curtain', V, [(j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i) for j in range(6) for i in range(n)], T, smooth=True)
         H.rod('brass', W(a - .15, .42, z1 + .05), W(b + .15, .42, z1 + .05), .014)
+        H.quad('drops', [W(a, .188, z0), W(b, .188, z0), W(b, .188, z1), W(a, .188, z1)], [(.2 * k, 0), (.2 * k + .72, 0), (.2 * k + .72, 1), (.2 * k, 1)])
         # the room behind: walls, ceiling, floor
         r0, r1, d, zc = (2.75, 6.36, 3.4, 3.75) if k == 0 else (7.75, 11.55, 3.4, 3.75)
         for m, q in (('room', ((r0, d, .4), (r1, d, .4), (r1, d, zc), (r0, d, zc))), ('room', ((r0, .25, .4), (r0, d, .4), (r0, d, zc), (r0, .25, zc))), ('room', ((r1, d, .4), (r1, .25, .4), (r1, .25, zc), (r1, d, zc))),
@@ -941,7 +965,7 @@ def windows():
     H.box('timber', (5.46, far - .46, 1.92), (6.36, far - .3, 1.98), W)
     H.box('soil', (5.70, far - .31, .42), (6.20, far - .30, 1.6), W)
     H.box('brass', (5.72, far - .33, 2.42), (6.30, far - .31, 3.2), W)
-    H.box('paper', (5.76, far - .34, 2.46), (6.26, far - .32, 3.16), W)
+    H.box('timber', (5.76, far - .34, 2.46), (6.26, far - .32, 3.16), W)
     H.turned('clay', W(6.12, far - .38, 1.98), [(.05, 0), (.07, .06), (.02, .14), (.015, .2)], 12)
     H.turned('shade', W(6.12, far - .38, 2.14), [(.13, 0), (.085, .2)], 16)
     H.box('timber', (5.60, far - .44, 1.98), (5.80, far - .34, 2.30), W)
@@ -971,6 +995,26 @@ def windows():
         H.box('timber', (u - .22, .68, .88), (u + .22, 1.06, .92), W)
         for z in (1.12, 1.32, 1.54):
             H.box('timber', (u - .19, .655, z), (u + .19, .68, z + .10), W)
+    # and what fills it: a dresser with plates against the end wall, a hanging lamp, a garland, more on the mantelpiece, armchair, fern
+    H.box('timber', (6.02, 2.55, .42), (6.36, 3.02, 2.9), W)
+    H.turned('brass', W(5.25, 1.55, 2.98), [(.012, .8), (.012, .22), (.05, .2)], 8)
+    H.turned('shade', W(5.25, 1.55, 2.86), [(.24, 0), (.20, .16), (.07, .30)], 18)
+    for u, w, z, h, m in ((5.62, far - .38, 1.98, .26, 'clay'), (5.90, far - .39, 1.98, .34, 'brass'), (5.98, far - .39, 1.98, .22, 'paper'), (6.28, far - .37, 1.98, .3, 'clay')):
+        H.turned(m, W(u, w, z), [(.045, 0), (.05, h * .3), (.02, h * .7), (.03, h)], 10)
+    for i in range(9):
+        t = i / 8
+        H.turned('shade', W(5.5 + .86 * t, far - .42, 3.36 - .16 * math.sin(math.pi * t)), [(0, -.02), (.02, 0), (0, .02)], 6)
+    for k in range(4):                                                                   # books and jars on shelves beside the chimney
+        z = 1.25 + k * .42
+        H.box('timber', (4.98, far - .62, z - .03), (5.50, far - .34, z), W)
+        for i in range(6):
+            H.box(('clay', 'paper', 'timber', 'brass', 'clay', 'paper')[(i + k) % 6], (5.0 + i * .08, far - .56, z), (5.06 + i * .08, far - .38, z + .16 + .05 * ((i * 7 + k * 3) % 4)), W)
+    H.box('clay', (5.35, .85, .42), (6.0, 1.5, 1.05), W)
+    H.box('clay', (5.35, .80, 1.05), (6.0, .98, 1.72), W)
+    H.turned('timber', W(4.62, .95, .42), [(.16, 0), (.03, .04), (.03, .78), (.2, .8), (.2, .83), (0, .83)], 14)
+    H.turned('paper', W(4.62, .95, 1.25), [(.06, 0), (.09, .1), (.095, .16)], 12)
+    for a, b, z0, z1 in (WIN_A, WIN_B):                                                  # sheer curtains on both windows
+        H.quad('sheer', [W(a - .05, .50, z0 - .2), W(b + .25, .50, z0 - .2), W(b + .25, .50, z1 + .1), W(a - .05, .50, z1 + .1)], [(0, 0), (1, 0), (1, 1), (0, 1)])
     # room two: a wardrobe, a lamp on a chest, a picture on the far wall
     H.box('paper', (10.95, 1.6, .42), (11.5, 2.6, 2.7), W)
     H.box('brass', (10.3, far - .04, 1.9), (11.1, far - .01, 2.9), W)
@@ -982,6 +1026,7 @@ def windows():
     H.flush('rooms')
     F = Foliage()
     F.bush(W(4.13, .37, 1.72), (.17, .17, .2), 220, .085, .55, 5, floor=1.5)
+    F.bush(W(4.62, .95, 1.62), (.26, .26, .3), 420, .11, .3, 6, floor=1.35)
     F.flush('sill-plant', 'leaf')
 
 
@@ -1017,7 +1062,7 @@ def front_door():
     D.box('brass', (mid - .025, w0 - .012, 1.94), (mid + .025, w0, 2.02), W)               # knocker
     D.pipe('brass', [W(mid + math.sin(t_) * .045, w0 - .02, 1.92 - .05 * math.cos(t_)) for t_ in (math.tau * k / 14 for k in range(14))], .008, 6, closed=True)
     mark(D.flush('door-front', W(b, w1, z0)), part='door-front', motion='hinge', axis='y', amount=-1.5, open=0)
-    way('john-lucia-lounge', W((a + b) / 2, -.1, DECK), 90, 'door-front', (b - a, 2.4))
+    way('john-lucia-lounge', W((a + b) / 2 - .45, -.1, DECK), 90, 'door-front', (b - a, 2.4))         # a little south of the middle, so that one does not come out facing a post
 
 
 def lantern():
@@ -1136,7 +1181,7 @@ def garden_wall():
     pier(H, 9.62, 9.94, WL(9.8) - .30, WL(9.8) + .10, 1.14)
     pier(H, -.25, .05, -4.72, -4.42, 1.12)
     # the step under the gate
-    H.box('stone', (-4.72, P1[1], .1), (-4.40, P2[0], .185), skip=(0,))
+    H.box('kerb', (-4.72, P1[1], .1), (-4.40, P2[0], .185), skip=(0,))
     # on from the third pier: a low wall with railings, neighbour after neighbour
     for a, b in ((9.94, 13.9), (14.2, 18.4), (18.7, 23.3), (23.6, 28.6)):
         brick_wall(H, a, b, top=.52, crown=False)
@@ -1188,9 +1233,9 @@ def gardens():
     # the back of the side passage
     H.box('farwall', (-9.9, 12.1, .1), (-9.7, 16.4, 2.3), skip=(0,))
     # strappy plants
-    blades(H, (-5.45, 4.10, .45), 95, 1.36, .036, 1, .95, .95)
-    blades(H, (-5.35, 4.50, .42), 50, 1.15, .032, 2, .95, .9)
-    blades(H, (-5.72, 3.75, .3), 40, .95, .032, 3, 1.0, .7)
+    blades(H, (-5.45, 4.08, .72), 420, 1.28, .036, 1, 1.0, .8)
+    blades(H, (-5.35, 4.48, .62), 190, 1.08, .032, 2, 1.1, .8)
+    blades(H, (-5.72, 3.72, .55), 130, .95, .030, 3, 1.1, .7)
     blades(H, (-5.55, 6.15, GARDEN), 46, .66, .028, 4, 1.0, .7)
     blades(H, (-5.2, 7.7, GARDEN), 40, .6, .026, 5)
     # weeds along the wall's foot and in the joints
@@ -1214,24 +1259,30 @@ def gardens():
             H.beam('iron', HOME(u, 0, z - .06), HOME(u, -.28, z - .02), .02, .015)
     H.flush('garden')
     F = Foliage()
-    big, small = .108, .078
+    big, small = .060, .058
     # the great shrub at the painter's left, by the next house's wall
-    F.bush((-5.55, 1.65, 1.10), (.80, 1.0, 1.05), 2900, big, .62, 31, .6, lumps=14)
-    F.bush((-5.35, .75, .95), (.75, .9, .95), 1700, big, .62, 32, .6, lumps=10)
-    F.bush((-5.50, 2.35, .75), (.55, .55, .60), 500, big * .8, .6, 33, .6)
+    F.bush((-5.55, 1.65, 1.10), (.80, 1.0, 1.05), 8600, big, .62, 31, .6, lumps=14)
+    F.bush((-5.35, .75, .95), (.75, .9, .95), 5000, big, .62, 32, .6, lumps=10)
+    F.bush((-5.50, 2.35, .75), (.55, .55, .60), 1500, big * .9, .6, 33, .6)
     # beside the path and the gate
     F.bush((-5.65, 5.95, 1.10), (.42, .52, .75), 620, .10, .32, 34, .5)
     F.bush((-5.10, 3.62, .72), (.3, .5, .42), 420, .055, .6, 35)
     F.bush((-5.55, 5.05 + .85, .55), (.5, .4, .4), 380, .07, .5, 36)
     # the hedge north of the gate, up to the corner
-    F.bush((-5.75, 8.75, .85), (.70, .9, .85), 2300, small, .62, 37, .6, lumps=12)
-    F.bush((-5.75, 10.1, 1.10), (.75, .95, 1.05), 3000, small, .62, 38, .6, lumps=14)
-    F.bush((-5.9, 11.5, 1.15), (.75, .95, 1.1), 2800, small, .62, 39, .6, lumps=14)
+    F.bush((-5.75, 8.75, .95), (.70, .95, .95), 4000, small * 1.15, .62, 37, .6, lumps=12)
+    F.bush((-5.75, 10.1, 1.22), (.75, 1.0, 1.15), 5000, small * 1.15, .62, 38, .6, lumps=14)
+    F.bush((-5.9, 11.5, 1.15), (.75, .95, 1.1), 4500, small * 1.15, .62, 39, .6, lumps=14)
     F.bush((-5.35, 7.3, .62), (.5, .8, .5), 800, small, .6, 40, .6)
     # window box
     a, b, z, _ = WIN_B
     F.bush(HOME((a + b) / 2, -.19, z + .24), (.2, .66, .20), 620, .075, .5, 41, floor=z + .05, cells=(3, 6, 9, 10, 13, 14, 1, 7), droop=.5, lumps=12)
     F.flush('shrubs', 'leaf')
+    C = Heap()                                                        # dark hearts, so that a hedge is a mass and not a net
+    for c, q in (((-5.55, 1.65, 1.0), (.62, .8, .8)), ((-5.35, .75, .85), (.58, .7, .75)), ((-5.75, 8.75, .85), (.55, .76, .74)), ((-5.75, 10.1, 1.1), (.6, .8, .92)), ((-5.9, 11.5, 1.05), (.6, .76, .88)), ((-5.35, 7.3, .5), (.36, .62, .38))):
+        P = [(math.sin(math.pi * e / 7) * math.cos(t), math.sin(math.pi * e / 7) * math.sin(t), math.cos(math.pi * e / 7)) for e in range(8) for t in (math.tau * g / 12 for g in range(12))]
+        w = lambda x, y, z: 1 + .16 * math.sin(5 * x + 3 * z + c[1]) * math.sin(4 * y + 2)
+        C.add('hedge', [(c[0] + x * q[0] * w(x, y, z), c[1] + y * q[1] * w(x, y, z), max(.12, c[2] + z * q[2] * w(x, y, z))) for x, y, z in P], [(e * 12 + g, (e + 1) * 12 + g, (e + 1) * 12 + (g + 1) % 12, e * 12 + (g + 1) % 12) for e in range(7) for g in range(12)], smooth=True)
+    C.flush('hedge-hearts')
     G = Foliage()
     r = random.Random(5)
     for y in (13.2, 14.9, 16.6, 18.5, 20.6, 22.6, 24.8, 27.2):
@@ -1261,12 +1312,14 @@ def bicycle(name, at, lean, scale=1, steer=8, turn=180):
         ring = lambda rr, o: [F(s + rr * math.cos(a), HUB + rr * math.sin(a), o) for a in (math.tau * k / c for k in range(c))]
         H.pipe('rubber', ring(r, 0), .0175, 8, closed=True)
         H.pipe(C, ring(r - .022, 0), .011, 6, closed=True)
+        for o in (-.0115, .0115):
+            H.pipe('shine', ring(r - .020, o), .0016, 4, closed=True)
         H.rod(C, F(s, HUB, -.045), F(s, HUB, .045), .018, 10)
         for o in (-.03, .03):
             H.rod(C, F(s, HUB, o - .003), F(s, HUB, o + .003), .028, 10)
         for k in range(32):
             a, o, q = math.tau * k / 32, .03 if k % 2 else -.03, (.42 if k % 4 < 2 else -.42)
-            H.rod(C, F(s + .026 * math.cos(a + q * 2.6), HUB + .026 * math.sin(a + q * 2.6), o), F(s + (r - .03) * math.cos(a), HUB + (r - .03) * math.sin(a), 0), .0013, 3)
+            H.rod('spoke', F(s + .026 * math.cos(a + q * 2.6), HUB + .026 * math.sin(a + q * 2.6), o), F(s + (r - .03) * math.cos(a), HUB + (r - .03) * math.sin(a), 0), .0014, 3)
 
     def guard(F, s, a0, a1, r=.363):
         n, V = 26, []
@@ -1274,7 +1327,9 @@ def bicycle(name, at, lean, scale=1, steer=8, turn=180):
             a = math.radians(a0 + (a1 - a0) * i / n)
             for o, q in ((-.027, r - .014), (-.016, r), (.016, r), (.027, r - .014)):
                 V.append(F(s + q * math.cos(a), HUB + q * math.sin(a), o))
-        H.add(C, V, [(i * 4 + k, i * 4 + k + 1, i * 4 + k + 5, i * 4 + k + 4) for i in range(n) for k in range(3)], smooth=True)
+        H.add('iron', V, [(i * 4 + k, i * 4 + k + 1, i * 4 + k + 5, i * 4 + k + 4) for i in range(n) for k in range(3)], smooth=True)
+        for k in (0, 3):                                             # its rolled edges shine
+            H.pipe('shine', V[k::4], .0018, 4)
         for a in (a0, a1):                                           # stays
             a = math.radians(a + (10 if a == min(a0, a1) else -10))
             if math.sin(a) < .5:
@@ -1293,6 +1348,10 @@ def bicycle(name, at, lean, scale=1, steer=8, turn=180):
     H.pipe(C, spline([P(.850, .838), P(.752, .705), P(.625, .562), P(.535, .515), P(.468, .508), P(.408, .507)], .04), .0135, 10)
     seat = P(.344, .756)
     H.rod(C, bb, seat, .0165, 10)
+    for p, q, k in ((P(.875, .775), bb, .0165), (bb, seat, .0165)):    # a line of light along the tubes, on the side of the lane
+        d = Vector((k * .9, 0, k * .45))
+        H.rod('shine', p + d, q + d, .0028, 4)
+    H.pipe('shine', [p + Vector((.010, 0, .009)) for p in spline([P(.850, .838), P(.752, .705), P(.625, .562), P(.535, .515), P(.468, .508), P(.408, .507)], .04)], .0026, 4)
     H.rod(T, seat - Vector((0, 0, .012)), seat + Vector((0, 0, .014)), .021, 10)
     H.rod(C, seat, P(.313, .885), .012, 10)
     for o in (-.05, .05):
@@ -1308,6 +1367,7 @@ def bicycle(name, at, lean, scale=1, steer=8, turn=180):
         q = spline(half(e), .025)
         H.pipe(C, q, .0105, 8)
         H.pipe('saddle', q[-5:], .0165, 8, caps=True)
+        H.pipe('shine', [p + Vector((.004, 0, .0098)) for p in q[:-5]], .0018, 4)
         H.pipe(T, [S(.90, 1.03, .22 * e), S(.86, 1.005, .26 * e), S(.76, .985, .29 * e)], .006, 6)
         H.pipe('rubber', spline([S(.86, 1.02, .22 * e), S(1.0, .99, .15 * e), S(1.02, .90, .05 * e), S(.965, .75, .02 * e), S(.93, .69, .02 * e)], .05), .0026, 5)
     # lamp and brakes at the front, light and reflector behind
@@ -1332,6 +1392,9 @@ def bicycle(name, at, lean, scale=1, steer=8, turn=180):
     # rack
     loop = [P(.30, .735, -.05), P(.26, .738, -.06), P(-.14, .738, -.06), P(-.185, .732, -.045), P(-.185, .732, .045), P(-.14, .738, .06), P(.26, .738, .06), P(.30, .735, .05)]
     H.pipe(C, spline(loop, .04), .005, 6)
+    H.pipe('shine', [p + Vector((.002, 0, .005)) for p in spline(loop, .04)], .0014, 4)
+    for q in ([P(.20, .955, .062), P(.24, .966, .066), P(.31, .966, .048), P(.40, .956, .024), P(.46, .944, .010)], [P(.345, .738, .018), P(.17, .54, .036), P(.02, HUB + .02, .052)]):
+        H.pipe('shine', [p + Vector((.004, 0, .003)) for p in spline(q, .04)], .0016, 4)      # the saddle's edge and a stay
     for s in (.18, .08, -.02, -.12):
         H.rod(C, P(s, .738, -.06), P(s, .738, .06), .0035, 5)
     H.rod(C, P(.28, .738, 0), P(-.185, .738, 0), .0035, 5)
@@ -1401,11 +1464,11 @@ def ground():
             H.add('kerb', V, F, flip=sg > 0, local=L)
             q = y + g + r.uniform(0, .12)
             while q < e - .1 and y < 30:                               # the wet arris catches the light, in pieces
-                z = min(e - g, q + r.uniform(.12, .5))
-                wet = r.uniform(.0025, .006)
+                z = min(e - g, q + r.uniform(.03, .2))
+                wet = r.uniform(.001, .0028)
                 k = [(X(v) + d + a * sg, v, PATH + h + b) for v in (q, z) for a, b in ((.012 - wet, -.004), (.012 + wet, .0016))]
                 H.add('edge', k, [(0, 2, 3, 1)], flip=sg > 0)
-                q = z + r.uniform(.01, .22)
+                q = z + r.uniform(.04, .5)
             y = e
     # earth under the gardens and the houses, far out
     H.quad('soil', [(-95, -95, -.06), (95, -95, -.06), (95, 95, -.06), (-95, 95, -.06)])
@@ -1431,6 +1494,26 @@ def bollards(y, name):
     H.flush(name)
 
 
+def wire(y):
+    """A single thin wire across the lane, where the walk ends: from afar the lane simply runs on."""
+    H = Heap()
+    for z in (.45, .9):
+        H.rod('iron', (WL(y) + .02, y, z), (WR(y) - .02, y, z), .002, 4)
+    H.flush('wire-north')
+
+
+def far_gables():
+    """House ends and roofs one behind the other where the lane is lost in the rain: dark, a little paler as they go."""
+    H = Heap()
+    for x0, x1, eave, ridge, dist, m in ((1082, 1148, 344, 300, 50, 'ghostroof'), (1106, 1168, 366, 326, 60, 'ghost'), (1140, 1186, 384, 352, 72, 'ghostroof'), (1222, 1290, 378, 336, 64, 'ghost'), (1206, 1250, 392, 362, 78, 'ghostroof')):
+        a, b, c = VIEW.away(x0, eave, dist), VIEW.away(x1, eave, dist), VIEW.away((x0 + x1) / 2, ridge, dist)
+        lo = lambda p: Vector((p.x, p.y, -.4))
+        H.add(m, [lo(a), lo(b), b, c, a], [(0, 1, 2, 3, 4)], local=[(0, 0, 0), (4, 0, 0), (4, 3, 0), (2, 4, 0), (0, 3, 0)])
+        w = VIEW.away(x0 + (x1 - x0) * .72, ridge + 4, dist)
+        H.box(m, (w.x - .35, w.y - .3, w.z - 1.5), (w.x + .35, w.y + .3, w.z + .5))
+    H.flush('far-gables')
+
+
 # -- neighbours ---------------------------------------------------------------------------------------------------------------------------
 
 def terrace(H, W, u0, u1, bays, eave=4.5, rise=1.9, half=2.5, wall='farwall', slate='farslate', porch=None, posts=4, ends=(True, True), stack=(1,), ball=False, front=-1.4, gutter=3.35, top=3.95):
@@ -1441,7 +1524,7 @@ def terrace(H, W, u0, u1, bays, eave=4.5, rise=1.9, half=2.5, wall='farwall', sl
     upper = [(u - .5, u + .5, 3.55, eave - .5) for u, _ in bays] if eave >= 5 and not porch else []
     facade(H, W, wall, u0, u1, .05, eave + .1, holes + upper, .14)
     for i, h in enumerate(upper):
-        cheap_window(H, W, *h, 1 if i % 3 == 2 else 3)
+        cheap_window(H, W, *h, (1, 2, 0)[(i + int(abs(u0))) // 3 % 3] if i % 3 == 2 else 3)
     if upper:
         H.box('stone' if wall == 'wall' else wall, (u0, -.05, 3.22), (u1, 0, 3.34), W)
     for (u, k), h in zip(bays, holes):
@@ -1514,8 +1597,7 @@ def neighbours():
     E3 = Wall((WR(33) + 1.4, 33), (-.15, 1), -1)
     terrace(H, E3, 0, 12, [(1.6, 0), (4.4, 1), (7.4, 'fan'), (10, 2)], eave=3.4, rise=1.5, half=3, wall='ghost', slate='ghostroof', stack=(0,))
     # the row that closes the lane at each end
-    N = Wall((-24, 80), (1, -.15), 1)
-    terrace(H, N, 0, 24, [(3, 0), (7, 1), (11, 2), (15, 0), (19, 1)], eave=3.4, rise=1.8, half=3.4, wall='ghost', slate='ghostroof', stack=(0, 1))
+    far_gables()
     C = Wall((-22, -39), (1, 0), -1)
     terrace(H, C, 0, 12.6, [(2, 0), (4.8, 1), (7.6, 'fan'), (10.6, 2)], eave=5.8, rise=2.2, half=3, porch=(.2, 12.4), posts=6, stack=(1,))
     terrace(H, C, 13, 25.4, [(14.8, 1), (17.6, 0), (20.4, 'fan'), (23.4, 0)], eave=4.8, rise=2.1, half=3, porch=(13.2, 25.2), posts=6, stack=(1,), ball=True)
@@ -1587,9 +1669,22 @@ def trees():
             G.bush(t, (.95, .95, .65), 120 if big else 210, .22 if big else .15, .5, seed * 40 + i, .4, floor=0, droop=.5)
     G.flush('far-trees', 'farleaf')
     # ivy on the high wall opposite, hanging over it
-    V = Foliage()
+    V, q = Foliage(), np.random.default_rng(12)
     for i, y in enumerate((-9.5, -6.6, -1.6, 1.2, 6.8, 9.0, 13.5, -17, -24)):
-        V.bush((WR(y) + .02, y, 1.95), (.26, 1.3, .55), 420, .11, .7, 400 + i, .5, floor=.9, droop=.9, lumps=10)
+        n = 2600 if -8 < y < 8 else 1100                                 # flat on the brick, thick at the top, thinning out downwards
+        u, z = q.normal(0, .75, n), 2.16 - np.abs(q.normal(0, .5, n)) * (1 + .4 * q.random(n))
+        z = np.where(z < .5, 1.9 + .25 * q.random(n), z)
+        z -= .25 * np.abs(np.sin(u * 5 + i)) * (2.2 - z)
+        P = np.stack([np.array([WR(y + k) for k in u]) - .015 - .07 * q.random(n) * np.clip(z - .6, .2, 1), y + u, z], 1)
+        over = q.random(n) < .14                                         # and some of it lies over the coping
+        P[over, 0] += q.uniform(0, .24, over.sum())
+        P[over, 2] = 2.10 + .08 * q.random(over.sum())
+        D = np.stack([-.25 - .5 * q.random(n), q.normal(0, .8, n), -.8 + q.normal(0, .5, n)], 1)
+        N = np.stack([-np.ones(n), q.normal(0, .55, n), .35 + q.normal(0, .5, n)], 1)
+        V.leaves(P, D, N, .034 * q.uniform(.55, 1.4, n), .85, 400 + i)
+        for k in range(5):                                               # the stems it climbs by
+            v, e = y + (k - 2) * .34, r.uniform(-.25, .25)
+            H.pipe('bark', [(WR(v) - .012, v, PATH), (WR(v + e * .4) - .014, v + e * .4, .8), (WR(v + e) - .014, v + e, 1.5), (WR(v + e * .6) - .012, v + e * .6, 2.05)], [.014, .011, .008, .005], 5)
     V.flush('ivy', 'leaf')
     # weeds along its foot
     r = random.Random(8)
@@ -1611,12 +1706,6 @@ def lamps():
     # the wire pole on the left, out of true, with its wires
     a, b = VIEW.on(1078, 447, 'z', PATH), VIEW.away(1077, 218, 21.4)
     H.pipe('iron', [a, a.lerp(b, .5) + Vector((.02, 0, 0)), b], [.10, .09, .075], 8)
-    for o, z in ((-.42, 0), (0, .0), (.42, 0)):
-        for far, sag in ((Vector((-3.7 - o, 45, 6.4)), .5), (Vector((-7.0 + o, -26, 5.6)), .9)):
-            if o == 0 and far.y > 0 or (o > 0 and far.y < 0):
-                continue
-            p = b + Vector((o * .1, 0, -.12 - abs(o) * .3))
-            H.pipe('rubber', [p.lerp(far, t) - Vector((0, 0, sag * 4 * t * (1 - t))) for t in (k / 14 for k in range(15))], .007, 4)
     # a lamp to light the lane behind the painter
     x2, y2 = KL(-13) - .32, -13.
     H.turned('iron', (x2, y2, PATH), [(.10, 0), (.10, .35), (.065, .45), (.05, 1.2), (.04, 3.3), (.06, 3.32), (.06, 3.36), (.0, 3.37)], 10)
@@ -1624,21 +1713,28 @@ def lamps():
     H.flush('lamp-posts')
     G = Heap()
     q = lambda r: [(r * math.sin(math.pi * k / 8), -r * math.cos(math.pi * k / 8)) for k in range(9)]
-    G.turned('lamp', c, q(.075), 12)
+    G.turned('lamp', c, q(.095), 12)
     G.turned('lantern', (x2, y2, 3.55), [(.07, -.18), (.13, .16)], 8)
-    small = [(1012, 347, 24.5, .075), (1064, 348, 27, .055), (1083, 328, 25.5, .065), (1163, 368, 42, .11), (1195, 361, 46, .11), (1233, 349, 33, .075), (1201, 403, 60, .13), (1190, 401, 62, .1), (1224, 409, 40, .07)]
+    small = [(1012, 347, 24.5, .085), (1064, 348, 27, .065), (1083, 328, 25.5, .075), (1163, 368, 42, .12), (1195, 361, 46, .12), (1233, 349, 33, .08), (1203, 402, 60, .07), (1188, 401, 62, .06), (1224, 409, 40, .045)]
     pts = []
     for px, py, dist, r in small:
         p = VIEW.away(px, py, dist)
         pts.append(p)
         G.turned('lamplet', p, q(r), 8)
-    for p in ((-7.3, -36.6, 3.0), (-1.4, -36.6, 3.0), (6, -36.6, 3.2), (WR(-24) - .2, -24, 2.6)):
+    for p in ((-7.3, -36.6, 3.0), (-1.4, -36.6, 3.0), (6, -36.6, 3.2)):
         G.turned('lamplet', p, q(.09), 8)
+    B = Heap()
+    for y in (-24, -4.45):                                             # lamps on the high wall: a bulb under an iron shade
+        p = Vector((WR(y) - .26, y, 2.3))
+        G.turned('lamplet', p, q(.045), 10)
+        B.turned('iron', p, [(.15, .0), (.13, .035), (.045, .09), (.03, .13), (0, .14)], 14)
+        B.pipe('iron', spline([p + Vector((0, 0, .13)), p + Vector((.02, 0, .24)), p + Vector((.14, 0, .27)), p + Vector((.27, 0, .16))], .04), .011, 6)
+    B.flush('wall-lamps')
     g = G.flush('lights')
     g.visible_shadow = False
     # glow in the wet air round them: cards across the lane
     K = Heap()
-    for p, s in [(c, .95)] + [(p, .32 if i < 3 else .55) for i, p in enumerate(pts[:7])] + [(Vector((x2, y2, 3.55)), .5)]:
+    for p, s in [(c, 1.15)] + [(p, .5 if i < 3 else .75) for i, p in enumerate(pts[:6])] + [(Vector((x2, y2, 3.55)), .5)]:
         X, Z = Vector((1, .15, 0)).normalized() * s, Vector((0, 0, s))
         K.quad('halo', [p - X - Z, p + X - Z, p + X + Z, p - X + Z], [(0, 0), (1, 0), (1, 1), (0, 1)])
     k = K.flush('halos')
@@ -1679,14 +1775,20 @@ def weather():
         a, u0 = a.lerp(b, cut), k + u * cut
         H.quad('streaks', [(a.x, a.y, lo), (b.x, b.y, lo), (b.x, b.y, hi), (a.x, a.y, hi)], [(u0, k), (k + u, k), (k + u, k + v), (u0, k + v)])
     r = random.Random(33)
-    for _ in range(1500):
+    for _ in range(4200):
         y = 1.2 + 24 * r.random() ** 1.7
         x = r.uniform(KL(y) - 1.0, KR(y) + .6)
         z = (PATH if x < KL(y) or x > KR(y) else 0) + .006
-        s = r.uniform(.0025, .0085) * (1 + y * .09)
+        s = r.uniform(.0015, .0055) * (1 + y * .09)
         a = r.uniform(0, 3.14)
         dx, dy = math.cos(a) * s, math.sin(a) * s
         H.quad('splash', [(x - dx, y - dy, z), (x + dy * .4, y - dx * .4, z + .002), (x + dx, y + dy, z), (x - dy * .4, y + dx * .4, z + .003)])
+    for _ in range(150):                                               # rings where the last drops fell
+        y = 1.6 + 15 * r.random() ** 1.5
+        x = r.uniform(KL(y) + .1, KR(y) - .1)
+        q, w = r.uniform(.012, .04), .0011 + y * .0003
+        P = [(x + math.cos(a) * (q + e), y + math.sin(a) * (q + e) * .95, .004) for a in (math.tau * k / 12 for k in range(12)) for e in (0, w)]
+        H.add('splash', P, [(2 * k, 2 * k + 1, (2 * k + 3) % 24, (2 * k + 2) % 24) for k in range(12) if r.random() < .8])
     o = H.flush('rain')
     o.visible_shadow = o.visible_glossy = o.visible_diffuse = False
 
@@ -1705,26 +1807,32 @@ def lights(c, c2, pts):
     W = HOME
     for k, (a, b, z0, z1) in enumerate((WIN_A, WIN_B)):
         r0, r1 = ((2.9, 5.9), (7.9, 11.4))[k]
-        soft(W((r0 + r1) / 2, 1.9, 3.7), W((r0 + r1) / 2, 1.9, 0), (2.4, 2.4), 85, warm, 'room')
+        soft(W((r0 + r1) / 2, 1.9, 3.7), W((r0 + r1) / 2, 1.9, 0), (2.4, 2.4), 72, warm, 'room')
         soft(W((a + b) / 2, .5, 3.6), W((a + b) / 2, 3.4, 1.6), (1.4, .4), 26, warm, 'room')
-        area(W((a + b) / 2, .16, (z0 + z1) / 2), W((a + b) / 2, -2, 1.2), (b - a - .1, z1 - z0 - .1), 13, amber, 'window').data.spread = 2.4
+        area(W((a + b) / 2, .16, (z0 + z1) / 2), W((a + b) / 2, -2, 1.2), (b - a - .1, z1 - z0 - .1), 26, '#ffb070', 'window').data.spread = 3.1
     soft(W(6.9, 1.6, 3.6), W(6.9, 1.6, 0), (1, 2), 40, warm, 'hall')
-    point((-7.46, 6.21, 2.86), 36, '#ffc896', .06, 'lantern')
+    point((-7.46, 6.21, 2.86), 52, '#ffbe88', .05, 'lantern')
+    spot((-6.95, 5.62, 2.75), (-3.55, 4.75, 0), 900, '#ffb068', 42, 1, .06, 'gate-light')              # what falls through the gate on the wet path
+    spot((-4.28, 5.25, .95), (-2.6, 3.3, 0), 150, '#ffb878', 82, 1, .2, 'gate-glow')                    # and on over the kerb: the window's light in the wet lane
+    soft((-7.45, 3.5, 2.4), (-5.4, 1.7, 1.3), (.7, 1.2), 24, '#f0c878', 'window')                       # on the shrub beside the big window
     point(c - Vector((0, 0, .1)), 120, amber, .10, 'street-lamp')
     point(c2, 170, amber, .1, 'street-lamp')
-    for p, e in zip(pts[:7], (30, 20, 25, 60, 60, 30, 60)):
+    for p, e in zip(pts[:7], (22, 15, 18, 30, 30, 15, 24)):
         point(p - Vector((0, .3, .2)), e, amber, .08, 'light')
     for u, w, e in ((4.2, -.75, 16), (9.0, -.7, 30), (12.4, -.7, 26), (20, -.7, 30)):
         soft(NEXT(u, w, 3.1), NEXT(u, w * .3, 1.4), (2.2, .4), e, amber, 'porch')
     for y, x in ((-1.6, HX), (-6.4, HX), (-10.8, HX), (-18.2, HX)):
         soft((x + .1, y, 2.1), (x + 3, y, 1), (1, 1.7), 9, amber, 'window')
+    for y in (-24, -4.45):
+        point((WR(y) - .3, y, 2.2), 42, amber, .06, 'wall-lamp')
     for x in (-15, -4, 6):
         point((x, -36.4, 3.0), 60, amber, .1, 'light')
     # the glow of the city under the clouds
     soft((-3, 6, 13), (-5, 6, 0), (30, 50), 4200, '#a8a6b8', 'night')
-    area((4.5, 3.5, 2.6), (-7.8, 6.5, 1.8), (9, 4), 620, '#b8aeb2', 'fill')
-    soft((-6.62, 7, 2.9), (-7.84, 7, 2.7), (8, .4), 34, '#d8bda4', 'verandah')
-    sky('#30324a', .4)
+    area((4.5, 3.5, 2.6), (-7.8, 6.5, 1.8), (9, 4), 150, '#a6a8bc', 'fill')
+    soft((.1, 1.6, 3.3), (-4.6, 3.2, .5), (3, 1.6), 66, '#a6a8b8', 'near')                              # the sky over the lane, on wall, shrub and bicycle
+    soft((-6.62, 7, 2.9), (-7.84, 7, 2.7), (8, .4), 7, '#d6c4b4', 'verandah')
+    sky('#30344a', .54)
 
 
 def build():
@@ -1737,7 +1845,7 @@ def build():
     bicycle('bicycle-1', (-4.03, 2.622, PATH), 4, 1, 3)
     bicycle('bicycle-2', (-4.08, 7.98, PATH), 4, 1.1, -10)
     neighbours()
-    bollards(NORTH, 'chain-north')
+    wire(NORTH)
     bollards(SOUTH, 'chain-south')
     trees()
     c = lamps()

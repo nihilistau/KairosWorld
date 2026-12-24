@@ -1,0 +1,199 @@
+yaw: -17.0
+places:
+  backyard:
+    glb: backyard.glb
+    lite: backyard.lite.glb
+    size:
+    - 6.0
+    - 9.35
+    plan:
+      at:
+      - 23.95
+      - 16.5
+      rot: -90.0
+      open: true
+  bbq-area:
+    glb: bbq-area.glb
+    lite: bbq-area.lite.glb
+    size:
+    - 9.5
+    - 7.0
+    plan:
+      at:
+      - 18.1
+      - 17.4
+      rot: 0.0
+      open: true
+  ensuite:
+    glb: ensuite.glb
+    lite: ensuite.lite.glb
+    size:
+    - 3.4
+    - 4.8
+    plan:
+      at:
+      - 1.7
+      - 2.4
+      rot: 0.0
+      open: false
+  fourth-bedroom:
+    glb: fourth-bedroom.glb
+    lite: fourth-bedroom.lite.glb
+    size:
+    - 4.8
+    - 4.2
+    plan:
+      at:
+      - 23.05
+      - 2.4
+      rot: 90.0
+      open: false
+  garage:
+    glb: garage.glb
+    lite: garage.lite.glb
+    size:
+    - 5.8
+    - 7.0
+    plan:
+      at:
+      - 3.5
+      - 10.4
+      rot: 90.0
+      open: false
+  guest-room:
+    glb: guest-room.glb
+    lite: guest-room.lite.glb
+    size:
+    - 4.8
+    - 4.0
+    plan:
+      at:
+      - 10.9
+      - 2.4
+      rot: 90.0
+      open: false
+  hallway:
+    glb: hallway.glb
+    lite: hallway.lite.glb
+    size:
+    - 2.4
+    - 25.15
+    plan:
+      at:
+      - 12.575
+      - 6.15
+      rot: -90.0
+      open: false
+  home:
+    glb: home.glb
+    lite: home.lite.glb
+    size:
+    - 18.0
+    - 8.0
+    plan:
+      at:
+      - -4.15
+      - 6.65
+      rot: -90.0
+      open: true
+  kitchen:
+    glb: kitchen.glb
+    lite: kitchen.lite.glb
+    size:
+    - 5.8
+    - 5.8
+    plan:
+      at:
+      - 17.2
+      - 10.4
+      rot: -90.0
+      open: false
+  laundry:
+    glb: laundry.glb
+    lite: laundry.lite.glb
+    size:
+    - 5.8
+    - 4.9
+    plan:
+      at:
+      - 22.7
+      - 10.4
+      rot: -90.0
+      open: false
+  lounge-room:
+    glb: lounge-room.glb
+    lite: lounge-room.lite.glb
+    size:
+    - 5.8
+    - 7.0
+    plan:
+      at:
+      - 10.65
+      - 10.4
+      rot: -90.0
+      open: false
+  main-bathroom:
+    glb: main-bathroom.glb
+    lite: main-bathroom.lite.glb
+    size:
+    - 4.8
+    - 3.6
+    plan:
+      at:
+      - 19.0
+      - 2.4
+      rot: 90.0
+      open: false
+  massage-room:
+    glb: massage-room.glb
+    lite: massage-room.lite.glb
+    size:
+    - 4.8
+    - 4.0
+    plan:
+      at:
+      - 15.05
+      - 2.4
+      rot: 90.0
+      open: false
+  master-bedroom:
+    glb: master-bedroom.glb
+    lite: master-bedroom.lite.glb
+    size:
+    - 4.8
+    - 5.2
+    plan:
+      at:
+      - 6.15
+      - 2.4
+      rot: 90.0
+      open: false
+  patio:
+    glb: patio.glb
+    lite: patio.lite.glb
+    size:
+    - 6.0
+    - 8.5
+    plan:
+      at:
+      - 11.15
+      - 16.5
+      rot: -90.0
+      open: true
+  pool:
+    glb: pool.glb
+    lite: pool.lite.glb
+    size:
+    - 7.0
+    - 10.0
+    plan:
+      at:
+      - 1.8
+      - 14.7
+      rot: 90.0
+      open: true
+people:
+  john: people/john.glb
+  lucia: people/lucia.glb
+  player: people/player.glb
+  shannon: people/shannon.glb

@@ -14,19 +14,59 @@ const PI = Math.PI, HERE = `${import.meta.env?.BASE_URL ?? '/'}areas/`
 // How a place sounds underfoot and around, and how its picture is graded: `exposure` how bright, `deep` how dark the
 // shadows, `tone` how strong the colours, `shine` how much lamps glint, `ripple` how rough the wet is, `glint` how far
 // street lamps show in it, `glow` more or less light from what shines by itself, `air` its haze and rain, `probe` where
-// its reflections are caught from.
+// its reflections are caught from. `dark`: how much colour the darks keep, how dark they are, and below what light they
+// count as dark. `mirror`: the surfaces that show the place upside down, how far they smear it, how much bumps bend it.
+// `gloss`: surfaces that catch the windows and lamps, as [times as rough, how much they mirror straight on, how much of that
+// is kept in dark corners, how many times as strong as in truth (paintings are generous)].
 const LOOK = {
-  'john-lucia-lounge': { surface: 'wood', exposure: 0.72, deep: 1.15, tone: 0.84 },
-  library: { surface: 'wood', exposure: 0.5, deep: 1.3, bed: { echo: 0.24, loops: { room: 1 } } },
-  'campus-cafe': { surface: 'wood', exposure: 0.72, deep: 1.15, bed: { echo: 0.2, loops: { room: 0.8, crowd: 0.8, fridge: 0.3 } } },
-  'food-court': { surface: 'tile', exposure: 0.75, deep: 1.2, bed: { echo: 0.34, loops: { room: 0.6, crowd: 1, fridge: 0.3 } } },
-  'shopping-mall': { surface: 'tile', exposure: 0.85, deep: 1.2, bed: { echo: 0.4, loops: { room: 0.6, crowd: 1 } } },
-  university: { surface: 'wet', exposure: 0.6, shine: 0.6, air: { lamp: 0.001, fog: 0.0015, rain: 0.25 } },
-  'shannon-world': { surface: 'wet', exposure: 0.8, deep: 0.85, shine: 1, ripple: 2.5, glint: 0.1, probe: [0, 4, 4], glow: { lights: 3.5, towers: 1.1, far: 0.7, sky: 0.9 }, air: { lamp: 0.0001, fog: 0.0003, rain: 0.25 } },
-  'john-lucia-home': { surface: 'wet', exposure: 0.62, air: { lamp: 0.0004, fog: 0.0015, rain: 0.25 } },
+  'john-lucia-lounge': { gloss: { walnut: [0.9, 0.07, 1, 2], book3: [0.6, 0.09, 1, 2.5], floor: [0.9, 0.05, 0.6, 2] }, surface: 'wood', exposure: 0.8, deep: 1.1, tone: 0.84, glow: { shade: 0.3, 'white-in': 1.8 } },
+  library: { gloss: { top: [0.75, 0.05, 0.4, 2] }, blur: { from: 4, to: 10, max: 0.003 }, surface: 'wood', mirror: { of: ['floor'], f0: 0.07 }, exposure: 0.62, deep: 1.2, dark: [0.4, 0.85, 0.08], glow: { city: 0.74 }, bed: { echo: 0.24, loops: { room: 1 } } },
+  'campus-cafe': { gloss: { table: [0.8, 0.09, 1, 3], 'table-far': [0.7, 0.14, 1, 4], floor: [0.9, 0.08, 0.9, 2.6] }, surface: 'wood', mirror: { of: ['stone'], f0: 0.33, reach: 0.3, bend: 0 }, exposure: 0.86, deep: 1, glow: { quad: 0.8, paving: 0.55, edge: 2.2, chrome: 2.4, steel: 1.7, head: 1.3 }, bed: { echo: 0.2, loops: { room: 0.8, crowd: 0.8, fridge: 0.3 } } },
+  'food-court': { gloss: { table: [0.9, 0.05, 0.9, 1.4] }, blur: { from: 4, to: 10, max: 0.005 }, surface: 'tile', mirror: { of: ['floor'], f0: 0.07 }, exposure: 0.86, deep: 1.15, dark: [0.4, 0.9, 0.08], bed: { echo: 0.34, loops: { room: 0.6, crowd: 1, fridge: 0.3 } } },
+  'shopping-mall': { gloss: { panel: [0.75, 0.07, 0.5, 1.5], band: [0.75, 0.07, 0.5, 1.5], pilaster: [0.75, 0.07, 0.5, 1.5] }, blur: { from: 10, to: 34, max: 0.005 }, surface: 'tile', mirror: { of: ['floor'], reach: 0.45, bend: 0.6, f0: 0.36 }, exposure: 1, deep: 1.12, glow: { sky: 0.6 }, bed: { echo: 0.4, loops: { room: 0.6, crowd: 1 } } },
+  university: { surface: 'wet', mirror: { of: ['paving'], reach: 0.9, bend: 0.1, f0: 0.38 }, exposure: 0.7, shine: 0.25, dark: [0.75, 0.88, 0.08], glow: { sky: 0.85, tube: 1.6 }, air: { lamp: 0.001, fog: 0.0015, rain: 0.25 } },
+  'shannon-world': { surface: 'wet', blur: { from: 60, to: 320, max: 0.0016 }, mirror: { of: ['road'], f0: 0.38, reach: 0.4, bend: 0.35 }, exposure: 0.98, deep: 0.62, dark: [0.85, 0.92, 0.09], shine: 0.5, ripple: 1.4, glint: 0.045, probe: [0, 4, 4], glow: { lights: 0.7, towers: 0.5, far: 0.24, sky: 0.6, lens: 2.2, panes: 0.8 }, air: { lamp: 0.0001, fog: 0.0002, rain: 0.25 } },
+  'john-lucia-home': { blur: { from: 12, to: 45, max: 0.003 }, surface: 'wet', mirror: { of: ['lane'] }, gloss: { brick: [0.6, 0.05, 1, 2], slate: [0.7, 0.06, 1, 2], vroof: [0.7, 0.06, 1, 2], kerb: [0.8, 0.08, 1, 2], chrome: [1, 0.3, 1, 2] }, exposure: 0.81, deep: 1, dark: [0.7, 0.85, 0.08], shine: 1, glow: { halo: 2.2, sky: 1.5, lantern: 1.6 }, air: { lamp: 0.0004, fog: 0.0012, rain: 0.15 } },
 }
 
 let known = null
+/** Where the floor is a little higher or lower than the ground (a footpath, a verandah), as boxes that feet stand on. */
+export function rises(tris, b, walked = () => true, cell = 0.1, step = 0.22) {
+  const w = Math.ceil((b.maxX - b.minX) / cell), h = Math.ceil((b.maxZ - b.minZ) / cell), top = new Float32Array(w * h).fill(-9)
+  for (let i = 0; i < tris.length; i += 9) {
+    const [ax, ay, az, bx, by, bz, cx, cy, cz] = tris.subarray ? tris.subarray(i, i + 9) : tris.slice(i, i + 9)
+    if (Math.max(ay, by, cy) > step || Math.min(ay, by, cy) < -step) continue
+    const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz), flat = Math.hypot((by - ay) * (cz - az) - (bz - az) * (cy - ay), (bx - ax) * (cy - ay) - (by - ay) * (cx - ax))
+    if (Math.abs(d) < 1e-7 || flat > Math.abs(d) * 0.4) continue
+    const x0 = Math.max(0, Math.ceil((Math.min(ax, bx, cx) - b.minX) / cell - 0.5)), x1 = Math.min(w - 1, (Math.max(ax, bx, cx) - b.minX) / cell - 0.5)
+    const z0 = Math.max(0, Math.ceil((Math.min(az, bz, cz) - b.minZ) / cell - 0.5)), z1 = Math.min(h - 1, (Math.max(az, bz, cz) - b.minZ) / cell - 0.5)
+    for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+      const px = b.minX + (x + 0.5) * cell, pz = b.minZ + (z + 0.5) * cell
+      const u = ((bz - cz) * (px - cx) + (cx - bx) * (pz - cz)) / d, v = ((cz - az) * (px - cx) + (ax - cx) * (pz - cz)) / d
+      if (u < -1e-4 || v < -1e-4 || u + v > 1.0001) continue
+      top[z * w + x] = Math.max(top[z * w + x], u * ay + v * by + (1 - u - v) * cy)
+    }
+  }
+  // The middle of each cell and those round it, so that a pebble or a joint is no step; then boxes of one height.
+  const y = new Int8Array(w * h), near = []
+  for (let z = 0; z < h; z++) for (let x = 0; x < w; x++) {
+    near.length = 0
+    for (let j = Math.max(0, z - 1); j <= Math.min(h - 1, z + 1); j++) for (let i = Math.max(0, x - 1); i <= Math.min(w - 1, x + 1); i++) if (top[j * w + i] > -1) near.push(top[j * w + i])
+    if (near.length && walked(b.minX + (x + 0.5) * cell, b.minZ + (z + 0.5) * cell)) y[z * w + x] = Math.round(near.sort((p, q) => p - q)[near.length >> 1] / 0.02)
+  }
+  const out = []
+  for (let z = 0; z < h; z++) for (let x = 0; x < w; x++) {
+    const k = y[z * w + x]
+    if (Math.abs(k) < 2) continue
+    let x1 = x, z1 = z
+    while (x1 + 1 < w && y[z * w + x1 + 1] === k) x1++
+    grow: while (z1 + 1 < h) { for (let i = x; i <= x1; i++) if (y[(z1 + 1) * w + i] !== k) break grow; z1++ }
+    for (let j = z; j <= z1; j++) y.fill(0, j * w + x, j * w + x1 + 1)
+    out.push({ minX: b.minX + x * cell, maxX: b.minX + (x1 + 1) * cell, minZ: b.minZ + z * cell, maxZ: b.minZ + (z1 + 1) * cell, y: k * 0.02 })
+  }
+  return out.length ? out : null
+}
+
 /** The ids that have a model. */
 export function modelled() {
   known ||= fetch(`${HERE}index.json`).then((r) => (r.ok ? r.json() : [])).then((l) => new Set(Array.isArray(l) ? l : []), () => { known = null; return new Set() })
@@ -68,7 +108,7 @@ const MAPS = THREE.ShaderChunk.lights_fragment_maps.replace('vec3 lightMapIrradi
       lightMapIrradiance *= 1.-min(dot(kwF-kwS,${LUM})/max(had,full*.6+1e-4),.85); }`)
   // The reflection is caught once, in the middle of the room: in a dark corner there is less of it.
   .replace('radiance += iblRadiance;', `{ float all = dot(textureLod(envMap,envMapRotation*transformNormalByInverseViewMatrix(geometryNormal,viewMatrix),ENVMAP_MAX_LOD).rgb,${LUM})*PI*envMapIntensity;
-    radiance += iblRadiance*mix(1.,clamp(dot(irradiance,${LUM})/max(all,1e-4),.08,1.5),smoothstep(.1,.45,material.roughness)); }`)
+    radiance += iblRadiance*mix(1.,clamp(dot(irradiance,${LUM})/max(all,1e-4),.08,1.5),smoothstep(.1,.45,material.roughness)*(1.-kwKeep))*kwGain; }`)
 
 // A street lamp throws its light straight down, but its glass is seen in a wet road from far away.
 const GLINT = `
@@ -79,22 +119,39 @@ const GLINT = `
     kwR = r.directSpecular; }
   #endif`
 
+// Wet and polished ground shows the place upside down (Mirror in model.js draws it). What is a little rough smears the
+// picture towards the eye and away from it, far more than sideways: that makes streaks of lamps and windows.
+const MIRROR = `
+  #ifdef KW_MIRROR
+  { vec4 q = uReflectMatrix*vec4(vKwW,1.); vec2 at = q.xy/q.w, tilt = (normal-(viewMatrix*vec4(0.,1.,0.,0.)).xyz).xy; float r = material.roughness, away = length(vViewPosition);
+    at += tilt*kwMirror.y*vec2(.35,1.)/(1.+away*.12);
+    float reach = kwMirror.x*r*(.35+.65/(1.+away*.15)), lod = 1.+r*4.; vec3 sum = vec3(0.); float all = 0.;
+    float wob = fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
+    for(int i=-6;i<=6;i++){ float f = (float(i)+wob)/6., w = exp(-3.*f*f); sum += min(textureLod(uReflect,at+vec2(0.,f*reach),lod).rgb,vec3(60.))*w; all += w; }
+    float edge = smoothstep(-.02,.03,at.x)*smoothstep(1.02,.97,at.x); radiance = mix(radiance,sum/all,edge); }
+  #endif`
+
 /** One material for a surface whose light is in the picture. */
 function bake(m, room) {
   m.lightMap = room.light; m.lightMapIntensity = room.scale * PI; m.userData.baked = true
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, room.uniforms, { kwF0: { value: m.userData.f0 ?? 0.04 }, kwDeep: room.deep, kwShine: room.shine, kwTone: room.tone })
+    Object.assign(sh.uniforms, room.uniforms, { kwF0: { value: m.userData.f0 ?? 0.04 }, kwKeep: { value: m.userData.keep || 0 }, kwGain: { value: m.userData.gain || 1 }, kwDeep: room.deep, kwShine: room.shine, kwTone: room.tone, kwDark: room.dark })
     const n = room.uniforms.kwFrom?.value.length, g = (m.userData.f0 ?? 0) > 0.1 ? room.uniforms.kwGlint?.value.length : 0
+    if (m.userData.mirror) Object.assign(sh.uniforms, room.mirror)
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <lightmap_pars_fragment>', `#include <lightmap_pars_fragment>\n uniform float kwF0, kwDeep, kwShine, kwTone;\n${n ? `#define KW_FROM ${n}\n uniform vec4 kwFrom[KW_FROM]; uniform float kwOn[KW_FROM], kwDim; uniform sampler2D kwLampMap;` : ''}${g ? `#define KW_GLINT ${g}\n uniform vec3 kwGlint[KW_GLINT], kwGlow[KW_GLINT];` : ''}`)
+      .replace('#include <lightmap_pars_fragment>', `#include <lightmap_pars_fragment>\n ${m.userData.mirror ? '#define KW_MIRROR\n uniform sampler2D uReflect; uniform mat4 uReflectMatrix; uniform vec2 kwMirror;' : ''}\n uniform float kwF0, kwKeep, kwGain, kwDeep, kwShine, kwTone; uniform vec3 kwDark;\n${n ? `#define KW_FROM ${n}\n uniform vec4 kwFrom[KW_FROM]; uniform float kwOn[KW_FROM], kwDim; uniform sampler2D kwLampMap;` : ''}${g ? `#define KW_GLINT ${g}\n uniform vec3 kwGlint[KW_GLINT], kwGlow[KW_GLINT];` : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb,${LUM})),diffuseColor.rgb,kwTone);`)
       // How much it mirrors when looked at straight on: a wet or polished floor more than most.
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n material.specularColor = vec3(kwF0); material.specularColorBlended = mix(material.specularColor,diffuseColor.rgb,metalnessFactor);`)
       .replace('#include <lights_fragment_begin>', `vec3 kwF = vec3(0.), kwU = vec3(0.), kwS = vec3(0.); float kwOpen = 1.; vec3 kwR = vec3(0.), kwLost = vec3(0.);\n${BEGIN}\n${GLINT}`)
-      .replace('#include <lights_fragment_maps>', MAPS)
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directDiffuse = vec3(0.); reflectedLight.directSpecular *= kwOpen*kwShine; reflectedLight.directSpecular += kwR;\n metalnessFactor = max(metalnessFactor,(kwF0-.04)/.66);')
+      .replace('#include <lights_fragment_maps>', MAPS + MIRROR)
+      // The paintings' darks are near neutral and deep, however coloured the lamps.
+      .replace('#include <opaque_fragment>', `{ float l = dot(outgoingLight,${LUM}), k = smoothstep(0.,kwDark.z,l); outgoingLight = mix(mix(l*vec3(.98,1.,1.07),outgoingLight,kwDark.x),outgoingLight,k)*mix(kwDark.y,1.,k); }\n#include <opaque_fragment>`)
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directDiffuse = vec3(0.); reflectedLight.directSpecular *= kwOpen*kwShine; reflectedLight.directSpecular += kwR;\n ' +
+        // A mirrored surface has its reflection already: the renderer need not look for one.
+        (m.userData.mirror ? 'roughnessFactor = 1.;' : 'metalnessFactor = max(metalnessFactor,(kwF0-.04)/.66);'))
   }
-  m.customProgramCacheKey = () => `area${room.uniforms.kwFrom?.value.length || 0} ${(m.userData.f0 ?? 0) > 0.1 ? room.uniforms.kwGlint?.value.length || 0 : 0}`
+  m.customProgramCacheKey = () => `area${room.uniforms.kwFrom?.value.length || 0} ${(m.userData.f0 ?? 0) > 0.1 ? room.uniforms.kwGlint?.value.length || 0 : 0}${m.userData.mirror ? ' mirror' : ''}`
 }
 /** A sky farther off than the camera sees is still drawn, behind everything. */
 function beyond(m) {
@@ -123,7 +180,7 @@ function dressed(root, room) {
     for (const t of [m.map, m.normalMap, m.roughnessMap, m.emissiveMap]) if (t) t.anisotropy = 8
     if (o.frustumCulled === false) beyond(m)
     if (how === 'bake') bake(m, room)
-    else { if (how === 'glow') m.userData.baked = true; if (m.transparent) glass(m) }
+    else { if (how === 'glow') m.userData.baked = true; if (m.transparent) glass(m); if (/^(rain|drops|streaks)$/.test(m.name)) m.userData.sharp = true }   // drops stay crisp in front of a soft distance
   })
   return done
 }
@@ -137,9 +194,15 @@ function build({ id, name, exits, root, about, light, lampLight }) {
 
   // Lamps with a switch, and where their share of the light comes from.
   const from = (about.switches || []).flatMap((s) => s.from.map((f) => [s.part, f])).slice(0, 48), on = new Array(from.length).fill(1)
-  const room = { light, deep: { value: look.deep || 1 }, shine: { value: look.shine || 0.3 }, tone: { value: look.tone || 1 }, scale: about.light.scale, uniforms: lampLight && from.length ? { kwFrom: { value: from.map(([, f]) => new THREE.Vector4(...f)) }, kwOn: { value: on }, kwDim: { value: 0 }, kwLampMap: { value: lampLight } } : {} }
+  const room = { light, deep: { value: look.deep || 1 }, shine: { value: look.shine || 0.3 }, tone: { value: look.tone || 1 }, dark: { value: new THREE.Vector3(...(look.dark || [0.45, 0.7, 0.1])) }, scale: about.light.scale, uniforms: lampLight && from.length ? { kwFrom: { value: from.map(([, f]) => new THREE.Vector4(...f)) }, kwOn: { value: on }, kwDim: { value: 0 }, kwLampMap: { value: lampLight } } : {} }
   const down = look.glint ? marks.filter(([, kw]) => kw.light?.cone).slice(0, 8) : []
   if (down.length) Object.assign(room.uniforms, { kwGlint: { value: down.map(([o]) => o.position.clone()) }, kwGlow: { value: down.map(([, { light: l }]) => new THREE.Vector3(...new THREE.Color(l.color)).multiplyScalar(l.power / (4 * PI) * look.glint)) } })
+  const mirrors = []
+  if (look.mirror) {
+    root.traverse((o) => { if (o.isMesh && look.mirror.of.includes(o.material.name)) { o.material.userData.mirror = true; mirrors.push(o); if (look.mirror.f0) o.material.userData.f0 = look.mirror.f0 } })
+    room.mirror = { uReflect: { value: null }, uReflectMatrix: { value: new THREE.Matrix4() }, kwMirror: { value: new THREE.Vector2(look.mirror.reach ?? 0.5, look.mirror.bend ?? 0.25) } }
+  }
+  if (look.gloss) root.traverse((o) => { const g = o.isMesh && look.gloss[o.material.name]; if (g && !o.material.userData.keep) { o.material.roughness *= g[0]; o.material.userData.f0 = g[1]; o.material.userData.keep = g[2]; o.material.userData.gain = g[3] } })
   const mats = dressed(root, room)
   for (const m of mats) m.emissiveIntensity *= look.glow?.[m.name] ?? 1
   if (look.ripple) for (const m of mats) if (m.normalMap && m.userData.f0 > 0.1) m.normalScale.multiplyScalar(look.ripple)
@@ -198,6 +261,8 @@ function build({ id, name, exits, root, about, light, lampLight }) {
     place = make(more)
   }
 
+  place.grid.steps = rises(met, bounds, (x, z) => [[0, 0], [0.1, 0], [-0.1, 0], [0, 0.1], [0, -0.1]].some(([i, j]) => isOpen(place.grid, x + i, z + j)))
+
   // Seen through a doorway from the next place, a door's own leaves are left out, as the game does with its own doors.
   for (const e of place.exits) {
     const way = ways.find((w) => w.to === e.to), mine = (way?.used || []).flatMap((p) => parts[p].map((l) => l.o))
@@ -232,10 +297,11 @@ function build({ id, name, exits, root, about, light, lampLight }) {
   if (behind.length) far()
 
   Object.assign(place, {
-    lamps, ticks: [], view, walls: about.walls || null, probe: look.probe || middle(place, about, view), look: { fill: 1, exposure: look.exposure || 1 }, wetness: 0,
+    lamps, ticks: [], view, walls: about.walls || null, probe: look.probe || middle(place, about, view), look: { fill: 1, exposure: look.exposure || 1, blur: look.blur || null }, wetness: 0,
     air: about.outside ? { lamp: 0.012 * Math.min(1, 30 / Math.max(1, ...lamps.map((l) => l.userData.full))), fog: 0.012, fall: 0.25, rain: 1, start: 3, color: new THREE.Color(0x15131c), ...look.air } : { lamp: 0.0035 },
     free() { root.traverse((o) => { o.geometry?.dispose() }); for (const s of solids) s.geometry.dispose(); light.dispose(); lampLight?.dispose(); for (const m of mats) { for (const t of [m.map, m.normalMap, m.roughnessMap, m.emissiveMap]) t?.dispose(); m.dispose() } },
   })
+  if (mirrors.length) place.model = { wet: mirrors, level: Math.max(...mirrors.map((o) => new THREE.Box3().setFromObject(o).max.y)), uniforms: room.mirror }
   return place
 }
 

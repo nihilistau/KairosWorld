@@ -1,7 +1,7 @@
 // Photograph a person from several sides at once, in the app's own renderer.
-//   node people/look.mjs shannon out.png "stand 0,1.5,1.2,0,1.5,0,25" "sit ..." [size=640x800] [cols=4] [t=1.5] [shape=smile:1] [place=_studio] [bind=1] [hide=wall]
-// Each view: <spot> <camera x,y,z, looking at x,y,z, fov, roll>, measured from where the person is (metres).
-// bind=1 leaves the clips out (the shape as it was modelled, head straight, eyes on the camera); hide= leaves out parts of the place whose material matches.
+//   node people/look.mjs shannon out.png "stand 0,1.5,1.2,0,1.5,0,25" "sit ..." [size=640x800] [cols=4] [t=1.5] [clip=walk] [shape=smile:1] [place=_studio] [bind=1] [hide=wall]
+// Each view: <spot> <camera x,y,z, looking at x,y,z, fov, roll> [seconds] [clip], measured from where the person is (metres).
+// clip= plays another of their clips there; bind=1 leaves the clips out (the shape as it was modelled, head straight, eyes on the camera); hide= leaves out parts of the place whose material matches.
 import { createServer } from 'node:http'
 import { readFile, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
@@ -17,13 +17,13 @@ const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright'
 const OUT = process.env.KW3D_OUT || path.join(process.env.HOME, 'w3d/out')
 const [who, dest, ...rest] = process.argv.slice(2)
 const args = Object.fromEntries(rest.filter((s) => /^\w+=/.test(s)).map((s) => [s.slice(0, s.indexOf('=')), s.slice(s.indexOf('=') + 1)]))
-const views = rest.filter((s) => !/^\w+=/.test(s)).map((s) => { const [spot, cam, t] = s.split(' '); return { spot, cam: cam.split(',').map(Number), t: t && Number(t) } })
+const views = rest.filter((s) => !/^\w+=/.test(s)).map((s) => { const [spot, cam, t, clip] = s.split(' '); return { spot, cam: cam.split(',').map(Number), t: t && Number(t), clip } })
 const [W, H] = (args.size || '640x800').split('x').map(Number)
 const cols = Number(args.cols || Math.min(4, views.length)), rows = Math.ceil(views.length / cols)
 
 const main = `
 import { World3D } from ${JSON.stringify(path.join(ui, 'src/world3d/engine.js'))}
-window.shoot = async ({ who, place, views, W, H, cols, rows, shape, t, set, bind, hide }) => {
+window.shoot = async ({ who, place, views, W, H, cols, rows, shape, t, set, bind, hide, clip }) => {
   const canvas = document.createElement('canvas'); document.body.append(canvas)
   const w = new World3D(canvas, { base: '/out/', still: true, pixelRatio: 1 })
   w.resize(W, H)
@@ -40,6 +40,8 @@ window.shoot = async ({ who, place, views, W, H, cols, rows, shape, t, set, bind
   for (const v of views) {
     await w.setPeople([{ id: who, name: who, spot: v.spot, location: place }])
     const p = w.people.on[who], at = p.root.position, yaw = p.root.rotation.y
+    const own = v.clip || clip
+    if (own) { p.mixer.stopAllAction(); p.mixer.clipAction((await w.people.model(who)).animations.find((a) => a.name === own)).play() }
     if (p.mixer) { const a = v.t ?? t; if (a) p.mixer.setTime(a) }
     if (bind) { p.mixer.stopAllAction(); if (p.gaze) p.gaze.head = { ...p.gaze.head, bone: p.root.children.find((o) => o.name === 'still') || p.root.add(Object.assign(p.head.clone(false), { name: 'still' })).children.at(-1) } }      // eyes still look, the head stays
     if (shape) p.body.traverse((o) => { for (const [n, x] of Object.entries(shape)) if (o.morphTargetDictionary && n in o.morphTargetDictionary) o.morphTargetInfluences[o.morphTargetDictionary[n]] = x })
@@ -68,7 +70,7 @@ p.on('pageerror', (e) => console.log('pageerror', e.message))
 await p.goto(`http://127.0.0.1:${srv.address().port}/`)
 await p.waitForFunction(() => window.shoot)
 const shape = args.shape && Object.fromEntries(args.shape.split(',').map((s) => { const [n, x] = s.split(':'); return [n, Number(x ?? 1)] }))
-const [url, tris] = await p.evaluate((a) => window.shoot(a), { who, place: args.place || '_studio', views, W, H, cols, rows, shape, bind: !!args.bind, hide: args.hide, t: Number(args.t || 0), set: args.set && JSON.parse(args.set) })
+const [url, tris] = await p.evaluate((a) => window.shoot(a), { who, place: args.place || '_studio', views, W, H, cols, rows, shape, bind: !!args.bind, hide: args.hide, clip: args.clip, t: Number(args.t || 0), set: args.set && JSON.parse(args.set) })
 await writeFile(dest, Buffer.from(url.split(',')[1], 'base64'))
 console.log(dest, Math.round(tris), 'triangles')
 await b.close(); srv.close()

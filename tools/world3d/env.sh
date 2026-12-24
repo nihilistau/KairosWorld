@@ -10,7 +10,7 @@ kw() { ( set -o pipefail; kwpy -m kw3d "$@" 2>&1 | { grep -v "^Fra\|^$\|render  
 kwcmp() { kwpy -m kw3d.compare "$KW3D_REF/m-$1.jpg" "$KW3D_OUT/$1/${2:-preview}.png" "$KW3D_OUT/$1/${3:-compare}.jpg"; }
 pack() { cp "$KW3D_OUT/$1/place.glb" "/tmp/pk-$1.glb" && node "$KW/pack.mjs" "/tmp/pk-$1.glb" "$KW3D_OUT/$1/packed.glb" 2>&1 | grep "MB\|rror"; }
 packlite() { cp "$KW3D_OUT/$1/place.glb" "/tmp/pk-$1.glb" && node "$KW/pack.mjs" "/tmp/pk-$1.glb" "$KW3D_OUT/$1/lite.glb" --lite 2>&1 | grep "MB\|rror"; }
-# shot <place> [as=name] [yaw= pitch= zoom= cam= people=id:spot size=WxH]; with no `as`, also compares with the painting
+# shot <place> [as=name] [yaw= pitch= zoom= cam= people=id:spot shape=open:1,blink:0.5 clip= open=1 size=WxH]; with no `as`, also compares with the painting
 shot() {
   local p=$1 n=app a rest=(); shift
   for a in "$@"; do case $a in as=*) n=${a#as=};; *) rest+=("$a");; esac; done

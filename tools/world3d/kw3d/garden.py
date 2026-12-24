@@ -277,41 +277,44 @@ def gleam(a, b, width, up, color=(0.95, 0.80, 0.70), strength=0.8):
 
 
 @tex.cached
-def _wash(color, strength, rows, size=256):
+def _wash(color, strength, rows, size=256, soft=False):
     """A cone of light thrown up a fence from a lamp at its foot, dimmer in the gaps between its `rows` of boards."""
     x, y = np.linspace(-1, 1, size)[None, :], np.linspace(0, 1, size)[:, None]             # y: 0 at the top
     up = 1 - y
     a = np.exp(-(x / (0.16 + 0.50 * up ** 0.8)) ** 4 * 1.4) * np.clip(1 - up, 0, 1) ** 1.3 * np.clip(up / 0.03, 0, 1) * (1 - 0.55 * np.exp(-((up * rows % 1 - 0.5) / 0.09) ** 2))
+    if soft:                             # no edge at all to its sides, brightest at the foot, long gone before the top
+        a = np.exp(-(x / (0.20 + 0.26 * up)) ** 2) * np.exp(-up * 1.7) * np.clip((1 - up) / 0.35, 0, 1) * np.clip(up / 0.03, 0, 1) * (1 - 0.55 * np.exp(-((up * rows % 1 - 0.5) / 0.09) ** 2))
     out = np.empty((size, size, 4)); out[..., :3] = color; out[..., 3] = np.clip(a * strength, 0, 1)
     return Image.fromarray((out * 255).astype(np.uint8), "RGBA")
 
 
-def wash(x, y, z, w, h, color=(0.60, 0.42, 0.33), strength=0.6, board=0.104):
-    """A lamp's cone of light on a fence facing -Y, its foot at (x, y, z): the boards still show through it."""
-    m = mat(f"wash-{color}-{strength}-{h}", (1, 1, 1), 1.0, image=_wash(color, strength, h / board), alpha_image=True)
+def wash(x, y, z, w, h, color=(0.60, 0.42, 0.33), strength=0.6, board=0.104, soft=False):
+    """A lamp's cone of light on a fence facing -Y, its foot at (x, y, z): the boards still show through it. `soft`: no edges."""
+    m = mat(f"wash-{color}-{strength}-{h}-{soft}", (1, 1, 1), 1.0, image=_wash(color, strength, h / board, 256, soft), alpha_image=True)
     o = mesh_obj("wash", [(x - w / 2, y, z), (x + w / 2, y, z), (x + w / 2, y, z + h), (x - w / 2, y, z + h)], [(0, 1, 2, 3)], m, [(0, 0), (1, 0), (1, 1), (0, 1)])
     o.visible_diffuse = o.visible_shadow = False
     return tag(o, light="none", nolight=1)
 
 
-def armchair(w=0.95, d=0.78, seat=0.45, arm=0.62, back=0.90, seats=1, m=None, fabric=None, seed=1, slats=True, cushions=True, pads=None, slat=0.060, edges=None, shares=None):
+def armchair(w=0.95, d=0.78, seat=0.45, arm=0.62, back=0.90, seats=1, m=None, fabric=None, seed=1, slats=True, cushions=True, pads=None, slat=0.060, edges=None, shares=None, lean=0.19, foot=0.23, slats_n=None, pipe=None, firm=False, slat_edge=None, gap=(0.10, 0.095, 0.10)):
     """The patio's timber lounge chair (or, with more `seats`, the sofa): square legs, flat arms, a leaning
     slatted back, thick piped cushions (`pads`: how many on the seat, when not one per back). `shares`: how the backs divide the width.
-    `edges`: colour of the light on the edges of arms, legs and rails. Faces -Y; origin on the floor under
-    its middle."""
+    `edges`: colour of the light on the edges of arms, legs and rails; `slat_edge` the same along each of the `slats_n` slats, `gap` the dark
+    behind them. `lean`: how far the back leans over, from the height `foot` up. `firm`: crisp cushions (box_cushion) with their
+    seams in `pipe`. Faces -Y; origin on the floor under its middle."""
     m = m or timber_mat()
     f = fabric or cushion_mat()
     L = 0.058
     out = []
     yf, yb = -d / 2, d / 2
-    lean, foot, top = 0.19, 0.23, back - 0.15            # the back leans `lean` over between `foot` and `top`
+    top = back - 0.15                                   # the back leans `lean` over between `foot` and `top`
     a = math.degrees(math.atan2(lean, top - foot))
     line = lambda z: yb - L / 2 - lean + lean * (z - foot) / (top - foot)
     run = (top - foot) / math.cos(math.radians(a))
     for s in (-1, 1):
         x = s * (w / 2 - L / 2)
         out.append(timber("leg-f", (L, L, arm - 0.025), (x, yf + L / 2, 0), m, base=True))
-        out.append(timber("leg-b", (L, L, foot + 0.05), (x, line(foot) + 0.035, foot / 2), m, rot=(12, 0, 0)))
+        out.append(timber("leg-b", (L, L, foot + 0.05), (x, line(foot) + 0.035 * foot / 0.23, foot / 2), m, rot=(12, 0, 0)))
         out.append(timber("post", (L, L * 0.85, run + 0.04), (x, line((foot + top) / 2), (foot + top) / 2), m, rot=(-a, 0, 0)))
         out.append(timber("arm", (0.075, d - 0.13, 0.028), (x, yf + (d - 0.13) / 2 - 0.012, arm - 0.014), m, 0.009))
         out.append(timber("rail-s", (0.035, line(0.27) - yf, 0.075), (x, (line(0.27) + yf) / 2, 0.27), m))
@@ -326,11 +329,13 @@ def armchair(w=0.95, d=0.78, seat=0.45, arm=0.62, back=0.90, seats=1, m=None, fa
         lines += [[(-w / 2 + L, yf + L / 2 - 0.018, 0.313), (w / 2 - L, yf + L / 2 - 0.018, 0.313)], [(-w / 2 + L, line(top) + 0.018, top + 0.002), (w / 2 - L, line(top) + 0.018, top + 0.002)]]
         out.append(edge_line(lines, 0.0022, edges))
     if slats:
-        n = max(6, round((w - 2 * L) / 0.092))
+        n = slats_n or max(6, round((w - 2 * L) / 0.092))
         for i in range(n):
             x = (i + 0.5) / n * (w - 2 * L) - (w - 2 * L) / 2
             out.append(timber("slat", (slat, 0.016, run), (x, line((foot + top) / 2 - 0.012), (foot + top) / 2 - 0.012), m, 0.003, rot=(-a, 0, 0)))
-        out.append(box("back-cloth", (w - 2 * L - 0.01, 0.006, run - 0.05), (0, line((foot + top) / 2) - 0.013, (foot + top) / 2), mat("back-cloth", (0.10, 0.095, 0.10), 0.95), rot=(-a, 0, 0)))
+            if slat_edge:
+                out.append(edge_line([[(x + slat / 2, line(z) + 0.0095, z) for z in (foot + 0.05, top - 0.075)]], 0.0012, slat_edge))
+        out.append(box("back-cloth", (w - 2 * L - 0.01, 0.006, run - 0.05), (0, line((foot + top) / 2) - 0.013, (foot + top) / 2), mat(f"back-cloth-{gap}", gap, 0.95), rot=(-a, 0, 0)))
     if cushions:
         iw = w - 2 * L - 0.012
         ends = np.cumsum([0, *(shares or [1 / seats] * seats)]) * iw - iw / 2
@@ -339,11 +344,12 @@ def armchair(w=0.95, d=0.78, seat=0.45, arm=0.62, back=0.90, seats=1, m=None, fa
         sd = min(yc + 0.02, line(seat - 0.14) - 0.03) - yf               # stops short of the slats
         n = pads or seats
         for i in range(n):
-            c = cushion(iw / n - 0.006, sd, 0.145, f, seed * 10 + i)
+            c = box_cushion(iw / n - 0.006, sd, 0.145, f, seed * 10 + i, pipe) if firm else cushion(iw / n - 0.006, sd, 0.145, f, seed * 10 + i)
             out.append(tilt(c, ((i + 0.5) * iw / n - iw / 2, yf + sd / 2 - 0.005, seat - 0.066), (0, 0, 0)))
         for i in range(seats):
             x = (ends[i] + ends[i + 1]) / 2
-            bk = cushion(ends[i + 1] - ends[i] - 0.03, 0.49, 0.155, f, seed * 10 + 5 + i, 1.2, crumple=0.06)
+            bk = (box_cushion(ends[i + 1] - ends[i] - 0.012, 0.49, 0.155, f, seed * 10 + 5 + i, pipe, 0.036, 0.030) if firm
+                  else cushion(ends[i + 1] - ends[i] - 0.03, 0.49, 0.155, f, seed * 10 + 5 + i, 1.2, crumple=0.06))
             out.append(tilt(bk, (x, yc, zc), (90 - a, 0, 0)))
     return out
 
@@ -395,12 +401,12 @@ def table_top(color=(0.20, 0.165, 0.155), n=7, seed=14, wet=0.35, wetblur=2.4):
 # -- lights ------------------------------------------------------------------------------------------------
 
 
-def festoon(points, watts=3.0, drop=0.055, size=0.040, every=2, wire=0.0055, strength=7.0, spare=None, shy=(0, 0, 0), halo=0.42):
+def festoon(points, watts=3.0, drop=0.055, size=0.040, every=2, wire=0.0055, strength=7.0, spare=None, shy=(0, 0, 0), halo=0.42, wire_color=(0.03, 0.03, 0.034)):
     """String lights: a bulb hanging at each of `points` (the wire passes just above them) and at the ends the
     wire runs on through `spare` points given as (start, end). Each bulb is a dim amber glass with a bright core and a
     halo `halo` metres wide. One real light per `every` bulbs, carrying the
     share of all of them; `shy` shifts those lights off the bulbs, away from a wall they would scorch. Returns [wire and sockets, bulbs]."""
-    dark = mat("festoon-wire", (0.03, 0.03, 0.034), 0.6)
+    dark = mat("festoon-wire" if wire_color == (0.03, 0.03, 0.034) else f"festoon-wire-{wire_color}", wire_color, 0.6)
     glass = mat("festoon-glass", (0, 0, 0), 0.4, emit=(1.0, 0.86, 0.74), emit_strength=1.4, alpha=0.80)
     core_ = mat("festoon-core", (0, 0, 0), 0.4, emit=(1.0, 0.88, 0.74), emit_strength=strength)
     P = [Vector(p) for p in points]
@@ -759,12 +765,12 @@ def slat_fence(x0, x1, y, h=1.85, slat=0.105, material=None, posts=(), post_mat=
 
 
 @tex.cached
-def brushed(color, seed=61, size=512):
+def brushed(color, seed=61, size=512, amount=1.3):
     """Brushed stainless steel: fine level scratches, a few soft vertical sheens."""
     fine = tex.noise(size, size, 256, 6, seed) * 0.6 + tex.noise(size, size, 128, 3, seed + 1) * 0.4
     sheen = tex.fbm(size, size, 1, 5, 3, seed + 2)
     c = np.asarray(color)
-    return c * (1 + (fine[..., None] - 0.5) * 0.22 + (sheen[..., None] - 0.5) * 1.3)
+    return c * (1 + (fine[..., None] - 0.5) * 0.22 + (sheen[..., None] - 0.5) * amount)
 
 
 def prism(name, profile, x0, x1, material, bevel=0.0, smooth=None):
@@ -782,11 +788,11 @@ def prism(name, profile, x0, x1, material, bevel=0.0, smooth=None):
     return box_uv(o)
 
 
-def barbecue(burners=5):
+def barbecue(burners=5, at=None):
     """A stainless gas barbecue on wheels: domed hood, five knobs, two doors, folding side shelves. The cabinet's front left foot
-    is at the origin; it is 0.93 wide, 0.66 deep (toward +Y) and 1.30 high; shelves reach 0.45 either side."""
+    is at the origin; it is 0.93 wide, 0.66 deep (toward +Y) and 1.30 high; shelves reach 0.45 either side. With `at` it is put there, there is a grill under the hood, and the hood is movable("bbq-lid")."""
     steel = mat("bbq-steel", (1, 1, 1), 0.34, 0.35, image=brushed((0.42, 0.385, 0.375)))
-    panel = mat("bbq-panel-steel", (1, 1, 1), 0.34, 0.35, image=brushed((0.335, 0.305, 0.295)))
+    panel = mat("bbq-panel-steel", (1, 1, 1), 0.34, 0.35, image=brushed((0.335, 0.305, 0.295), 61, 512, 0.7))
     dark = mat("bbq-dark", (0.105, 0.10, 0.115), 0.45, 0.2)
     trim = mat("bbq-trim", (0.70, 0.64, 0.61), 0.25, 0.5)
     knob = mat("bbq-knob", (0.36, 0.33, 0.32), 0.3, 0.3)
@@ -807,6 +813,7 @@ def barbecue(burners=5):
         out.append(edge_line([[(x + math.cos(t) * .031, -0.0505, 0.872 + math.sin(t) * .031) for t in np.linspace(0.6, 3.6, 13)]], 0.0022, bright))
         k = lathe("bbq-knob", [(0, 0), (.033, 0), (.034, .006), (.027, .010), (.024, .034), (.020, .038), (0, .038)], (x, -0.040, 0.872), knob, 20, rot=(95, 0, 0))
         out += [k, box("bbq-knob-grip", (0.009, 0.016, 0.046), (x, -0.082, 0.876), trim, 0.003, rot=(5, 0, (i * 23) % 30 - 15))]
+    body = len(out)
     # hood: end cheeks dark, skin steel
     hood = [(-0.055, 0.965), (D - 0.01, 0.965), (D + 0.005, 1.16), (D - 0.02, 1.265), (D - 0.09, 1.300), (0.26, 1.300), (0.185, 1.285), (-0.045, 1.075)]
     out.append(prism("bbq-hood", hood, 0.03, W + 0.02, steel, 0.006, 28))
@@ -816,18 +823,23 @@ def barbecue(burners=5):
     out.append(tube("bbq-handle", [(0.045, -0.112, 1.012), (W - 0.0, -0.112, 1.012)], 0.0135, mat("bbq-bar", (0.40, 0.37, 0.37), 0.3, 0.3), 12, smooth_path=False))
     for x in (0.085, W - 0.04):
         out.append(box("bbq-bracket", (0.022, 0.06, 0.026), (x, -0.085, 1.012), dark, 0.005))
+    hooded = out[body:]
     # light on the steel: along its edges, a flash across the hood, a soft sheen on each door
+    cheek = [(-0.049, 1.080), (0.187, 1.291), (0.262, 1.307), (D - 0.09, 1.307)]
     out.append(edge_line([[(0.045, -0.118, 1.0235), (W, -0.118, 1.0235)], [(0.04, -0.047, 1.078), (W + 0.012, -0.047, 1.078)], [(0.04, 0.184, 1.288), (W + 0.012, 0.184, 1.288)]], 0.0026, bright))
+    out.append(edge_line([[(0.0265, y, z) for y, z in cheek], [(W + 0.023, y, z) for y, z in cheek]], 0.0016, mid)); hooded += out[-2:]
+    out.append(edge_line([[(-0.45, -0.0155, 0.956), (0.03, -0.0155, 0.956)], [(W, -0.0155, 0.956), (W + 0.47, -0.0155, 0.956)], [(W + 0.47, -0.0155, 0.956), (W + 0.47, D, 0.956)], [(-0.45, -0.0155, 0.826), (0.02, -0.0155, 0.826)], [(W + 0.01, -0.0155, 0.826), (W + 0.47, -0.0155, 0.826)], [(0.0, 0.0, 0.10), (0.0, 0.0, 0.80)], [(W, 0.0, 0.10), (W, 0.0, 0.80)]], 0.0016, bright))
     out.append(edge_line([[(0.04, -0.064, 1.017), (W + 0.012, -0.064, 1.017)], [(0.04, -0.047, 0.955), (W, -0.047, 0.955)], [(-0.45, -0.015, 0.941), (0.02, -0.015, 0.941)], [(W + 0.01, -0.015, 0.941), (W + 0.47, -0.015, 0.941)]]
                          + [[(x, -0.0125, 0.15), (x, -0.0125, 0.725), (x + 0.415, -0.0125, 0.725)] for x in (0.0425, 0.4725)] + [[(0.03, 0.0, 0.125), (W, 0.0, 0.125)]], 0.0020, mid))
     n = (0, -0.21, 0.23)
-    out += [gleam((0.70, -0.040, 1.080), (0.66, 0.180, 1.281), 0.24, n, strength=1.0), gleam((0.79, -0.040, 1.080), (0.76, 0.180, 1.281), 0.05, n, strength=0.95), gleam((0.20, -0.040, 1.080), (0.16, 0.180, 1.281), 0.16, n, strength=0.28),
-            gleam((0.20, -0.0115, 0.16), (0.17, -0.0115, 0.72), 0.13, (0, -1, 0), strength=0.20), gleam((0.60, -0.0115, 0.16), (0.68, -0.0115, 0.72), 0.16, (0, -1, 0), strength=0.13)]
+    flash = [gleam((0.70, -0.040, 1.080), (0.66, 0.180, 1.281), 0.24, n, strength=1.0), gleam((0.79, -0.040, 1.080), (0.76, 0.180, 1.281), 0.05, n, strength=0.95), gleam((0.20, -0.040, 1.080), (0.16, 0.180, 1.281), 0.16, n, strength=0.16)]
+    hooded += flash
+    out += flash + [gleam((0.20, -0.0115, 0.16), (0.17, -0.0115, 0.72), 0.22, (0, -1, 0), strength=0.09), gleam((0.60, -0.0115, 0.16), (0.68, -0.0115, 0.72), 0.26, (0, -1, 0), strength=0.10)]
     a = math.degrees(math.atan2(0.21, 0.23))
     out.append(box("bbq-badge", (0.115, 0.075, 0.006), (W * 0.50, 0.075, 1.186), dark, 0.012, 3, rot=(a, 0, 0)))
     out.append(box("bbq-badge-in", (0.070, 0.036, 0.008), (W * 0.50, 0.0745, 1.187), trim, 0.006, 2, rot=(a, 0, 0)))
     vent = mesh_obj("bbq-vent", [(0.0165, 0.20, 1.00), (0.0165, 0.29, 1.00), (0.0165, 0.255, 1.10), (0.0165, 0.235, 1.10)], [(3, 2, 1, 0)], mat("bbq-hole", (0.02, 0.02, 0.024), 0.8))
-    out.append(vent)
+    out.append(vent); hooded += out[-3:]
     for x0, x1 in ((-0.45, 0.03), (W + 0.0, W + 0.47)):      # shelves
         out.append(box("bbq-shelf", (x1 - x0, D, 0.03), ((x0 + x1) / 2, D / 2, 0.925), steel, 0.005, base=True))
         out.append(box("bbq-shelf-front", (x1 - x0, 0.02, 0.125), ((x0 + x1) / 2, -0.004, 0.825), steel, 0.005, base=True))
@@ -838,16 +850,22 @@ def barbecue(burners=5):
         for y in (0.06, D - 0.06):
             out.append(lathe("bbq-wheel", [(0, -.016), (.043, -.020), (.049, -.013), (.049, .013), (.043, .020), (0, .020)], (x, y, 0.049), rubber, 18, rot=(0, 90, 0)))
             out.append(box("bbq-fork", (0.045, 0.02, 0.05), (x, y, 0.035), dark, 0.004, base=True))
+            out.append(edge_line([[(x - 0.022, y + 0.05 * math.sin(a), 0.049 - 0.05 * math.cos(a)) for a in np.linspace(-2.2, -0.9, 6)]], 0.0014, mid))
+    if at:
+        out.append(box("bbq-grill-pan", (W - 0.08, D - 0.12, 0.004), (W / 2 + 0.01, D / 2 - 0.03, 0.956), mat("bbq-hole", (0.02, 0.02, 0.024), 0.8)))
+        out.append(join([box("bbq-grill", (0.010, D - 0.13, 0.010), (0.075 + i * (W - 0.13) / 27, D / 2 - 0.03, 0.964), dark) for i in range(28)], "bbq-grill"))
+        move(out, at); core.movable(hooded, "bbq-lid", "hinge", (at[0] + W / 2, at[1] + D - 0.02, at[2] + 1.0), -1.15, "x")
     return out
 
 
-def esky(w=0.49, d=0.35, h=0.37):
+def esky(w=0.49, d=0.35, h=0.37, share=0.70, at=None, rot_z=0.0):
     """The cool box: charcoal tub, pale lid, a latch at the front and a folding handle on its right end. Origin under its
-    middle; its long side faces -Y."""
+    middle; its long side faces -Y. `share` of its height is the tub. With `at` (and `rot_z`) it is put there, with ice inside and its lid
+    movable("cooler-lid")."""
     tub = mat("esky-tub", (0.120, 0.118, 0.126), 0.55)
     lid = mat("esky-lid", (0.49, 0.415, 0.385), 0.55)
     dark = mat("esky-dark", (0.24, 0.23, 0.235), 0.5)
-    hb = h * 0.70
+    hb = h * share
     out = [box("esky-tub", (w * 0.965, d * 0.965, hb), (0, 0, 0.008), tub, 0.028, 4, base=True), box("esky-rim", (w * 0.985, d * 0.985, 0.035), (0, 0, hb - 0.015), lid, 0.012, 3, base=True),
            box("esky-lid", (w, d, h - hb - 0.022), (0, 0, hb + 0.022), lid, 0.014, 3, base=True), box("esky-inset", (w * 0.84, d * 0.80, 0.008), (0, 0, h - 0.004), mat("esky-inset", (0.40, 0.345, 0.325), 0.6), 0.004, 2, base=True)]
     x = w / 2
@@ -855,12 +873,23 @@ def esky(w=0.49, d=0.35, h=0.37):
         out.append(box("esky-hinge", (0.030, 0.030, 0.05), (x + 0.005, y0, hb - 0.055), dark, 0.008, 3, base=True))
         out.append(box("esky-arm", (0.018, 0.020, 0.13), (x + 0.016, y0, hb - 0.155), dark, 0.006, base=True))
     out += [box("esky-grip", (0.026, 0.17, 0.028), (x + 0.018, 0, hb - 0.165), dark, 0.010, 3, base=True), box("esky-latch", (0.022, 0.13, 0.05), (x + 0.006, 0, hb - 0.012), dark, 0.008, 3, base=True)]
+    if at:
+        a, b, c = w / 2 + 0.0015, d / 2 + 0.0015, 0.014
+        rim = lambda z: [(-a + c, -b, z), (a - c, -b, z), (a, -b + c, z), (a, b - c, z)]
+        lines = edge_line([rim(h - 0.006), rim(hb + 0.024)], 0.0013, (0.60, 0.51, 0.47))
+        ice = box("esky-ice", (w * 0.86, d * 0.82, 0.006), (0, 0, hb + 0.016), mat("esky-ice", (1, 1, 1), 0.4, image=tex.stone((0.42, 0.45, 0.50), (0.75, 0.78, 0.82), 63, 512, 0.7)))
+        bottles = [lathe("esky-bottle", [(0, 0), (.030, 0), (.030, .05), (.012, .075), (.012, .085), (0, .085)], (-w * 0.28 + i * 0.085, 0.02 * (-1) ** i, hb + 0.012), mat("esky-bottle", (0.16, 0.12, 0.07), 0.2), 12, rot=(78, 0, 20 * i)) for i in range(3)]
+        lid_ = [o for o in out if o.name.startswith(("esky-lid", "esky-inset"))] + [lines]
+        out += [lines, ice, *bottles]; move(out, at, rot_z)
+        q = math.radians(rot_z)
+        core.movable(lid_, "cooler-lid", "hinge", (at[0] - math.sin(q) * d / 2, at[1] + math.cos(q) * d / 2, at[2] + hb + 0.022), 1.35 if abs(math.sin(q)) > 0.7 else -1.35, "depth" if abs(math.sin(q)) > 0.7 else "x")
     return out
 
 
-def dining_chair(w=0.66, d=0.60, seat=0.45, arm=0.635, back=0.86, m=None, fabric=None, panel=None, seed=1):
+def dining_chair(w=0.66, d=0.60, seat=0.45, arm=0.635, back=0.86, m=None, fabric=None, panel=None, seed=1, puff=0.0, edges=None):
     """An outdoor dining chair: slim splayed legs, straight arms, a cloth-panelled back in a timber frame, seat and
-    back cushions. Faces -Y; origin on the floor under its middle."""
+    back cushions. Faces -Y; origin on the floor under its middle. `puff`: how far the back cushion swells past its frame;
+    `edges`: the colour of light along the frame."""
     m = m or timber_mat()
     f = fabric or cushion_mat((0.42, 0.375, 0.365), 73)
     p = panel or mat("chair-panel", (1, 1, 1), 0.95, image=tex.linen((0.215, 0.195, 0.195), 74, amount=0.10))
@@ -890,8 +919,14 @@ def dining_chair(w=0.66, d=0.60, seat=0.45, arm=0.635, back=0.86, m=None, fabric
     out.append(box("back-panel", (iw, 0.012, (back - foot) / math.cos(math.radians(a)) - 0.01), (0, line(z(0.5)) - 0.006, z(0.5)), p, 0.003, rot=(-a, 0, 0)))
     c = cushion(iw + 0.02, d - 0.14, 0.075, f, seed * 10 + 300, 0.8, res=0.07)
     out.append(tilt(c, (0, yf + (d - 0.14) / 2 + 0.01, seat - 0.035), (0, 0, 0)))
-    b = cushion(iw, back - seat - 0.01, 0.085, f, seed * 10 + 305, 0.9, res=0.07)
-    out.append(tilt(b, (0, line((back + seat) / 2) - 0.062, (back + seat) / 2 + 0.018), (90 - a, 0, 0)))
+    b = cushion(iw + 2 * puff, back - seat - 0.01 + puff, 0.085, f, seed * 10 + 305, 0.9, res=0.07)
+    out.append(tilt(b, (0, line((back + seat) / 2) - 0.062, (back + seat) / 2 + 0.018 + puff / 2), (90 - a, 0, 0)))
+    if edges:
+        xi, top = w / 2 - L * 1.7, back + 0.012
+        lines = [[(s * (xi + q), line(foot) + 0.018, foot), (s * (xi + q), line(back) + 0.018, back)] for s in (-1, 1) for q in (-0.014, 0.014)]
+        lines += [[(-xi, line(top) + 0.014, top), (xi, line(top) + 0.014, top)], [(-xi, line(back - 0.03) + 0.018, back - 0.03), (xi, line(back - 0.03) + 0.018, back - 0.03)]]
+        lines += [[(s * (w / 2 - L / 2) + q, yf + 0.02, arm + 0.013), (s * (w / 2 - L / 2) + q, line(arm) + 0.03, arm + 0.002)] for s in (-1, 1) for q in (-0.022, 0.022)]
+        out.append(edge_line(lines, 0.0012, edges))
     return out
 
 
@@ -940,3 +975,191 @@ def skyline(rect, towers, seed=1, haze=(0.36, 0.325, 0.42), dark=(0.20, 0.19, 0.
     al = gaussian_filter(al, 0.5 * k)
     al[:, :3] = al[:, -3:] = 0; al[:3] = al[-2:] = 0
     return Image.fromarray((np.clip(np.dstack([img, al]), 0, 1) * 255).astype(np.uint8), "RGBA")
+
+
+# -- all the way round, for people who walk about ------------------------------------------------------------------------
+
+
+def dome(image, yaw=0.0, span=150, radius=75, low=-4.0, high=46, centre=(0, 0), strength=1.0):
+    """sky() closed on every side: within `span` degrees of `yaw` it is exactly that picture on exactly that wall; beyond, the picture runs
+    on mirrored until its ends meet behind the painter, and over the top it gathers into its own middle."""
+    turn = [*np.linspace(-span / 2, span / 2, 29), *np.linspace(span / 2, 360 - span / 2, 34)[1:]]
+    rise = math.degrees(math.atan2(high, radius))
+    rows = [(1.0, low, 0.0), (1.0, high, 1.0)] + [(math.cos(math.radians(e)) * math.hypot(radius, high) / radius, math.sin(math.radians(e)) * math.hypot(radius, high), 1 - 0.4 * t) for t, e in ((t, rise + (90 - rise) * t) for t in (0.2, 0.45, 0.7, 1.0))]
+    v, uv, f = [], [], []
+    for a in turn:
+        d = min(abs(a), 360 - abs(a)); u = 0.5 + a / span if abs(a) <= span / 2 + 1e-6 else 0.5 + (0.5 if a < 180 else -0.5) * (180 - d) / (180 - span / 2)
+        q = math.radians(yaw + a)
+        for j, (r, z, t) in enumerate(rows):
+            k = max(0.0, j - 1) / (len(rows) - 2)
+            v.append((centre[0] + math.sin(q) * radius * r, centre[1] + math.cos(q) * radius * r, z)); uv.append((u + (0.5 - u) * k * k, 0.002 + 0.996 * t))
+    n = len(rows)
+    for i in range(len(turn) - 1):
+        f += [(i * n + j, (i + 1) * n + j, (i + 1) * n + j + 1, i * n + j + 1) for j in range(n - 1)]
+    o = mesh_obj("sky", v, f, mat(f"sky-{image[-12:]}", (0, 0, 0), 1.0, emit="image", image=image, emit_strength=strength, fx="backdrop"), uv, True)
+    o.visible_diffuse = o.visible_shadow = False
+    return tag(o, light="none", part="vista", fx="backdrop")
+
+
+@tex.cached
+def _skyline_round(color, lit, seed=1, w=2048, h=256, windows=26):
+    """Trees and a few roofs against the evening, tiling sideways, clear above: what closes the horizon."""
+    r = tex.rng(seed); x = np.arange(w) / w
+    tops = 0.34 + 0.20 * tex.noise(1, w, 1, 9, seed)[0] + 0.16 * np.abs(np.sin((x * 23 + tex.noise(1, w, 1, 17, seed + 1)[0] * 1.6) * math.pi)) + 0.05 * tex.noise(1, w, 1, 160, seed + 2)[0]
+    leaf = tex.noise(h, w, 64, 512, seed + 3) * 0.6 + tex.noise(h, w, 128, 1024, seed + 4) * 0.4
+    y = 1 - np.arange(h)[:, None] / h
+    a = np.clip((tops[None, :] + (leaf - 0.5) * 0.11 - y) * h / 2.2, 0, 1)
+    glowing = np.clip(1 - (tops[None, :] - y) / 0.16, 0, 1) * np.clip((leaf - 0.52) * 6, 0, 1)
+    img = np.asarray(color) * (0.72 + 0.5 * tex.fbm(h, w, 6, 48, 4, seed + 5))[..., None]
+    img = img + (np.asarray(lit) - img) * (glowing * 0.6)[..., None]
+    for _ in range(windows):                                             # a window here and there between the trees
+        i, j, s = int(r.random() * (w - 14)), int(h * (0.62 + 0.18 * r.random())), int(3 + 4 * r.random())
+        img[j:j + s, i:i + s + 2] = np.array([(0.80, 0.56, 0.36), (0.62, 0.46, 0.36), (0.56, 0.54, 0.60)][int(r.random() * 3)]) * (0.6 + 0.4 * r.random())
+    out = np.dstack([img, a])
+    return Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA")
+
+
+def horizon(color=(0.10, 0.105, 0.125), lit=(0.17, 0.18, 0.19), seed=1, radius=48, height=11.0, gap=(-60, 60), low=-1.0, repeats=3, centre=(0, 0)):
+    """A ring of far trees and roofs, left open between the angles `gap` (degrees right of +Y) where the painting shows its own distance."""
+    n = 60; a0, a1 = gap[1], gap[0] + 360
+    v, uv, f = [], [], []
+    for i in range(n + 1):
+        q = math.radians(a0 + (a1 - a0) * i / n)
+        for z, t in ((low, 0), (low + height, 1)):
+            v.append((centre[0] + math.sin(q) * radius, centre[1] + math.cos(q) * radius, z)); uv.append((i / n * repeats * (a1 - a0) / 360, t))
+        if i < n:
+            f.append((2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1))
+    m = mat(f"drawn-horizon-{color}-{seed}", (1, 1, 1), 1.0, image=_skyline_round(color, lit, seed), alpha_image=True, double=True)
+    o = mesh_obj("horizon", v, f, m, uv)
+    o.visible_diffuse = o.visible_shadow = False
+    return tag(o, light="none", part="vista")
+
+
+@tex.cached
+def _stain(points, box, soft, power, seed=0):
+    """A soft-edged dark patch: `points` within `box` (x0, y0, x1, y1), metres."""
+    x0, y0, x1, y1 = box; k = min(512 / (x1 - x0), 512 / (y1 - y0), 220)
+    W, H = int((x1 - x0) * k), int((y1 - y0) * k)
+    im = Image.new("L", (W * 2, H * 2), 0)
+    ImageDraw.Draw(im).polygon([((x - x0) * k * 2, (y1 - y) * k * 2) for x, y in points], fill=255)
+    a = gaussian_filter(np.asarray(im.resize((W, H), Image.LANCZOS), float) / 255, soft * k)
+    a[0] = a[-1] = 0; a[:, 0] = a[:, -1] = 0
+    out = np.zeros((H, W, 4)); out[..., :3] = (0.020, 0.016, 0.022); out[..., 3] = a * power
+    return Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA")
+
+
+def shade(points, power=0.5, soft=0.03, z=0.003):
+    """The dark a thing throws on wet ground, where a painter gives it an edge and the reflections in the ground would wash it out:
+    a patch with corners `points` (x, y), `soft` metres of blur at its rim."""
+    g = soft * 3 + 0.02
+    b = (min(p[0] for p in points) - g, min(p[1] for p in points) - g, max(p[0] for p in points) + g, max(p[1] for p in points) + g)
+    b = tuple(round(float(q), 3) for q in b); pts = tuple((round(float(p[0]), 3), round(float(p[1]), 3)) for p in points)
+    im = _stain(pts, b, soft, power)
+    m = mat(f"shade-{im[-14:]}", (1, 1, 1), 1.0, image=im, alpha_image=True)
+    o = mesh_obj("shade", [(b[0], b[1], z), (b[2], b[1], z), (b[2], b[3], z), (b[0], b[3], z)], [(0, 1, 2, 3)], m, [(0, 0), (1, 0), (1, 1), (0, 1)])
+    o.visible_diffuse = o.visible_shadow = False
+    return tag(o, light="none", nolight=1)
+
+
+def ring(x, y, rx, ry=None, n=28):
+    """Corners of an ellipse on the ground, for shade()."""
+    return [(x + math.cos(a) * rx, y + math.sin(a) * (ry or rx)) for a in np.arange(n) / n * 2 * math.pi]
+
+
+def throw_cushion(w, d, h, material, seed=1, pipe=None, res=18, folds=1.0):
+    """A square scatter cushion: flat, its corners drawn out to points, creases running in from them, a piped seam all round. Lies flat,
+    middle at the origin, `h` thick in the middle."""
+    r = np.random.default_rng(seed); ph = r.random(8) * 6.283
+    t = np.linspace(-1, 1, res + 1); t = np.sign(t) * np.abs(t) ** 0.8              # closer together toward the seams
+    X, Y = np.meshgrid(t, t, indexing="ij")
+    body = ((1 - np.abs(X) ** 2.6) * (1 - np.abs(Y) ** 2.6)).clip(0) ** 0.55
+    px = X * w / 2 * (1 - 0.075 * (1 - np.abs(Y) ** 2.2)); py = Y * d / 2 * (1 - 0.075 * (1 - np.abs(X) ** 2.2))
+    v, f, uv, idx = [], [], [], {}
+    for side in (1, -1):
+        q = np.arctan2(1 - np.abs(Y), 1 - np.abs(X)); near = np.exp(-((1 - np.abs(X)) ** 2 + (1 - np.abs(Y)) ** 2) * 1.7)
+        fold = near * np.sin(q * 9 + np.sign(X) * ph[0] + np.sign(Y) * ph[1] + side) * 0.10 + 0.05 * np.sin(X * 4 + ph[2] + Y * 2.5) * np.sin(Y * 5 + ph[3] - X)
+        z = side * h / 2 * body * (1 + folds * fold) + 0.012 * (X * Y) * h / 0.12
+        for i in range(res + 1):
+            for j in range(res + 1):
+                edge = i in (0, res) or j in (0, res)
+                if edge and side < 0:
+                    idx[side, i, j] = idx[1, i, j]; continue
+                idx[side, i, j] = len(v); v.append((px[i, j], py[i, j], z[i, j])); uv.append((X[i, j] * w / 2 + 0.37 * seed, Y[i, j] * d / 2 + 0.21 * seed))
+        for i in range(res):
+            for j in range(res):
+                c = [idx[side, i, j], idx[side, i + 1, j], idx[side, i + 1, j + 1], idx[side, i, j + 1]]
+                f.append(c if side > 0 else c[::-1])
+    o = mesh_obj("throw-cushion", v, f, material, uv, True)
+    rim = [v[idx[1, i, 0]] for i in range(res)] + [v[idx[1, res, j]] for j in range(res)] + [v[idx[1, i, res]] for i in range(res, 0, -1)] + [v[idx[1, 0, j]] for j in range(res, 0, -1)]
+    return join([o, tube("piping", rim, 0.0042, pipe or material, 4, smooth_path=False, cyclic=True, res=1)], "throw-cushion")
+
+
+def box_cushion(w, d, h, material, seed=1, pipe=None, crown=0.022, bevel=0.020):
+    """A seat or back cushion of firm foam: slab() with a piped seam round its upper and its lower edge. Lies flat, middle at the origin."""
+    o = [slab(w, d, h, material, seed, crown, bevel)]
+    a, b, c = w / 2 - bevel * 0.2, d / 2 - bevel * 0.2, bevel * 1.5
+    turn = [(a - c, -b), (a, -b + c), (a, b - c), (a - c, b), (-a + c, b), (-a, b - c), (-a, -b + c), (-a + c, -b)]
+    for z in (h / 2 - bevel * 0.35, -h / 2 + bevel * 0.35):
+        o.append(tube("piping", [(*p, z) for p in turn], 0.0042, pipe or material, 4, smooth_path=False, cyclic=True, res=1))
+    return join(o, "box-cushion")
+
+
+def sliding_leaf(w, h, name, at, rot_z=0.0, amount=0.9, axis="x", stile=0.05, glass=None, handle=1, material=None, depth=0.035, **more):
+    """One glazed door panel that slides, `w` by `h`, facing -Y before it is turned by `rot_z`; its lower middle stands at `at`. `handle` -1 or 1: the side
+    with the pull. Marked movable(name): it goes `amount` metres along the place's `axis`."""
+    m = material or frame_mat(); s = stile
+    o = [box("leaf", (s, depth, h), (x, 0, 0), m, 0.003, base=True) for x in (-w / 2 + s / 2, w / 2 - s / 2)]
+    o += [box("leaf", (w - 2 * s, depth, s), (0, 0, z), m, 0.003, base=True) for z in (0, h - s)]
+    x = handle * (w / 2 - s / 2)
+    for y in (-depth / 2 - 0.022, depth / 2 + 0.022):
+        o.append(tube("leaf-pull", [(x, y - math.copysign(0.022, y), 0.92), (x, y, 0.92), (x, y, 1.18), (x, y - math.copysign(0.022, y), 1.18)], 0.007, black_metal(), 6, smooth_path=False))
+    o = [join(o, "leaf")]
+    if glass is not False:
+        g = mesh_obj("leaf-glass", [(-w / 2 + s, 0, s), (w / 2 - s, 0, s), (w / 2 - s, 0, h - s), (-w / 2 + s, 0, h - s)], [(0, 1, 2, 3)], glass or window_glass(), [(0, 0), (w, 0), (w, h), (0, h)])
+        g.visible_shadow = g.visible_diffuse = False
+        o.append(tag(g, light="none", fx="rainglass"))
+    move(o, at, rot_z)
+    return core.movable(o, name, "slide", at, amount, axis, **more)
+
+
+def gate(w, h, name, at, rot_z=0.0, swing=1.4, material=None, boards_n=None, posts=True):
+    """A boarded timber gate between two posts, facing -Y before it is turned by `rot_z`, hinged at its left; its lower middle stands at `at`.
+    Marked movable(name)."""
+    m = material or timber_mat((0.20, 0.165, 0.155), seed=12)
+    n = boards_n or max(4, round(w / 0.11)); s = w / n
+    leaf = [timber("gate-board", (s - 0.007, 0.022, h - 0.08), (-w / 2 + (i + 0.5) * s, 0, 0.06), m, 0.003, base=True) for i in range(n)]
+    leaf += [timber("gate-rail", (w - 0.03, 0.03, 0.085), (0, 0.026, z), m, 0.003) for z in (0.30, h - 0.24)]
+    leaf += [timber("gate-brace", (0.075, 0.028, math.hypot(w - 0.1, h - 0.6)), (0, 0.026, h / 2), m, 0.003, rot=(0, math.degrees(math.atan2(w - 0.1, h - 0.6)), 0))]
+    for y in (-0.03, 0.055):
+        leaf.append(box("gate-latch", (0.11, 0.016, 0.028), (w / 2 - 0.09, y, 1.02), black_metal(), 0.003))
+    for z in (0.30, h - 0.24):
+        leaf.append(box("gate-hinge", (0.20, 0.006, 0.030), (-w / 2 + 0.11, -0.014, z), black_metal(), 0.002))
+    leaf = [join(leaf, "gate")]
+    still = [box("gate-post", (0.09, 0.09, h + 0.10), (sx * (w / 2 + 0.052), 0.01, 0), m, 0.006, base=True) for sx in (-1, 1)] if posts else []
+    move(leaf + still, at, rot_z)
+    q = math.radians(rot_z)
+    core.movable(leaf, name, "hinge", (at[0] - math.cos(q) * w / 2, at[1] - math.sin(q) * w / 2, at[2]), swing, "up")
+    return leaf + still
+
+
+def fence_run(a, b, h=1.9, material=None, step=1.8, **k):
+    """slat_fence() on the ground from `a` to `b` (x, y), its face to the left of the way from a to b, with a post every `step` metres.
+    The even light of the sky passes through it (ghost), so it can close a garden without darkening it."""
+    L = math.dist(a, b); n = max(1, round(L / step))
+    o = slat_fence(0, L, 0, h, material=material, posts=[0.03 + (L - 0.06) * i / n for i in range(n + 1)], **k)
+    # built facing -Y along +X: turned half round it looks left of its own direction
+    move(o, (b[0], b[1], 0), math.degrees(math.atan2(a[1] - b[1], a[0] - b[0])))
+    return core.ghost(o)
+
+
+def wall_lamp(at, out, watts=6.0, color=INDOORS, h=0.24):
+    """A black up-and-down light on a wall at `at`, standing off it along `out` (x, y)."""
+    x, y, z = at; ox, oy = out
+    q = (x + ox * 0.06, y + oy * 0.06, z)
+    o = [box("wall-lamp", (0.09, 0.09, h), (q[0], q[1], z - h / 2), black_metal(), 0.006, base=True), box("wall-lamp-foot", (0.05, 0.05, 0.10), (x + ox * 0.01, y + oy * 0.01, z - 0.05), black_metal(), base=True)]
+    for s in (-1, 1):
+        d = lathe("wall-lamp-lens", [(0, 0), (0.032, 0), (0.032, 0.004), (0, 0.004)], (q[0], q[1], z + s * (h / 2 + 0.002) - 0.002), glow("wall-lamp-lens", (1.0, 0.84, 0.66), 3.0), 14)
+        tag(d, light="none", nolight=1); d.visible_shadow = d.visible_diffuse = False
+        o.append(d)
+        spot("wall-lamp", (q[0] + ox * 0.04, q[1] + oy * 0.04, z + s * (h / 2 + 0.03)), (q[0] - ox * 0.12, q[1] - oy * 0.12, z + s * 1.4), color, watts * 12, 95, 0.8, 0.04)
+    return o

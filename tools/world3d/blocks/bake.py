@@ -21,19 +21,19 @@ import palette
 from geo import Geo
 
 KINDS = ['plain', 'tiles', 'slates', 'brick', 'paving', 'grass', 'leaf', 'road', 'water', 'timber', 'blocks', 'glass', 'window', 'glow',
-         'library', 'cafe', 'food']
+         'library', 'cafe', 'food', 'shop', 'damp', 'store']
 OF = {'roof-tile': 'tiles', 'roof-home': 'tiles', 'brick-dark': 'brick', 'roof-slate': 'slates', 'brick': 'brick', 'brick-red': 'brick', 'path': 'paving', 'paving': 'paving', 'cobble': 'paving',
-      'grass': 'grass', 'road': 'road', 'lane': 'road', 'drive': 'paving', 'water': 'water', 'timber': 'timber', 'sand': 'blocks', 'clad': 'plain',
+      'grass': 'grass', 'road': 'road', 'lane': 'road', 'drive': 'paving', 'water': 'water', 'pond': 'water', 'carpark': 'damp', 'timber': 'timber', 'sand': 'blocks', 'clad': 'plain',
       'glass': 'glass', 'glass-roof': 'glass', 'win-dark': 'glass'}
 
-ROOMS = {'win-glasswall': 'library', 'win-cafe': 'cafe', 'win-food': 'food'}     # glass with a drawn room behind it
+ROOMS = {'win-glasswall': 'library', 'win-cafe': 'cafe', 'win-food': 'food', 'win-shop': 'shop', 'win-store': 'store'}     # glass with a drawn room behind it
 
 
 def kind(name):
     if name in ROOMS:
         return ROOMS[name]
     if name in palette.GLOW:
-        return 'window' if name.startswith('win-') else 'glow'
+        return 'window' if name.startswith(('win-', 'sky-')) else 'glow'
     if name.startswith(('leaf', 'jacaranda')):
         return 'leaf'
     return OF.get(name, 'plain')
@@ -88,10 +88,10 @@ def scene(parts):
     me.polygons.foreach_set('material_index', mats)
     ob = bpy.data.objects.new('block', me)
     sc.collection.objects.link(ob)
-    # street and garden lamps
+    # street lamps, all as high as in buildings.street_lamp, and the small ones by doors and in gardens
     for c in lamps(parts):
         L = bpy.data.lights.new('lamp', 'POINT')
-        L.energy, L.color, L.shadow_soft_size = (1500 if c[2] > 5 else 160), (1, .68, .36), .25
+        L.energy, L.color, L.shadow_soft_size = (4200 if 7 < c[2] < 7.5 else 150), (1, .68, .36), .25
         o = bpy.data.objects.new('lamp', L)
         o.location = (c[0], c[1], c[2] - .45)
         sc.collection.objects.link(o)
@@ -99,9 +99,9 @@ def scene(parts):
     sc.world = w
     w.use_nodes = True
     w.node_tree.nodes['Background'].inputs[0].default_value = (.42, .44, .62, 1)
-    w.node_tree.nodes['Background'].inputs[1].default_value = .42
+    w.node_tree.nodes['Background'].inputs[1].default_value = .27
     s = bpy.data.lights.new('moon', 'SUN')
-    s.energy, s.angle, s.color = .9, .35, (.72, .78, 1)
+    s.energy, s.angle, s.color = .5, .35, (.72, .78, 1)
     o = bpy.data.objects.new('moon', s)
     o.rotation_euler = (math.radians(46), math.radians(16), math.radians(28))
     sc.collection.objects.link(o)
@@ -211,7 +211,7 @@ def main(block_id, out, size=2048, samples=32):
     light = smooth(bake(sc, ob, size, samples))
     # stored as the square root of the light over 4, so dark corners keep their steps
     im = np.sqrt(np.clip(light / 4, 0, 1))[::-1]
-    Image.fromarray((im * 255 + .5).astype(np.uint8)).save(out / f'{block_id}.webp', quality=86, method=4)
+    Image.fromarray((im * 255 + .5).astype(np.uint8)).save(out / f'{block_id}.webp', quality=80, method=6)
     n, t = write_glb(out / f'{block_id}.glb', ob, names, lamps(parts))
     print(f'{block_id}: {t} triangles, {n} points, unwrap {t1 - t0:.0f}s, bake {time.time() - t1:.0f}s, light mean {light.mean():.3f} max {light.max():.2f},',
           f'{(out / f"{block_id}.glb").stat().st_size / 1e6:.1f} MB + {(out / f"{block_id}.webp").stat().st_size / 1e6:.2f} MB')

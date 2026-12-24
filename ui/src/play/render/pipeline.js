@@ -14,10 +14,10 @@ import { tick as surfaceTick } from './surfaces.js'
 // else running there, such as the chat model.
 
 export const LEVELS = {
-  low: { ao: 1, ssr: 0, contact: 0, shadow: 512, lamps: 1, scale: 0.6, blur: 0, bloom: 4 },
-  medium: { ao: 2, ssr: 14, contact: 6, shadow: 1024, lamps: 2, scale: 0.72, blur: 6, bloom: 5 },
-  high: { ao: 3, ssr: 24, contact: 10, shadow: 1024, lamps: 3, scale: 0.85, blur: 8, bloom: 6 },
-  ultra: { ao: 4, ssr: 40, contact: 14, shadow: 2048, lamps: 4, scale: 1, blur: 12, bloom: 6 },
+  low: { ao: 1, ssr: 0, contact: 0, shadow: 512, lamps: 1, scale: 0.6, blur: 0, far: 0, bloom: 4 },
+  medium: { ao: 2, ssr: 14, contact: 6, shadow: 1024, lamps: 2, scale: 0.72, blur: 6, far: 1, bloom: 5 },
+  high: { ao: 3, ssr: 24, contact: 10, shadow: 1024, lamps: 3, scale: 0.85, blur: 8, far: 1, bloom: 6 },
+  ultra: { ao: 4, ssr: 40, contact: 14, shadow: 2048, lamps: 4, scale: 1, blur: 12, far: 1, bloom: 6 },
 }
 const STEPS = [['medium', 0.5], ['medium', 0.6], ['medium', 0.72], ['high', 0.72], ['high', 0.85], ['high', 1]]
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b) } return r }
@@ -33,6 +33,7 @@ export class Pipeline {
     this.prev = new THREE.Matrix4(); this.vp = new THREE.Matrix4(); this.jit = new THREE.Vector2()
     this.quad = new FullScreenQuad()
     this.black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); this.black.needsUpdate = true
+    this.white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); this.white.needsUpdate = true
     const u = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { value: v }]))
     const cam = { proj: new THREE.Matrix4(), inv: new THREE.Matrix4(), size: new THREE.Vector2(), jit: this.jit, frame: 0 }
     const pass = (frag, uniforms, defines = {}) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: FULL_V, fragmentShader: frag, uniforms: u({ ...uniforms }), defines, depthTest: false, depthWrite: false })
@@ -46,6 +47,7 @@ export class Pipeline {
       calm: withCam(pass(F.SSR_BLUR, { map: null, depth: null, g: null })),
       light: withCam(pass(F.COMBINE, { color: null, depth: null, g: null, ao: null, ssr: null, half_: new THREE.Vector2(), eye: new THREE.Vector3(), world: new THREE.Matrix4(), nLights: 0, L: this.lightsW = Array.from({ length: MAX_LIGHTS }, () => new THREE.Vector4()), C: Array.from({ length: MAX_LIGHTS }, () => new THREE.Vector3()), haze: new THREE.Vector4(), far: new THREE.Vector3(), rain: 0, t: 0, show: 0 }, { SSR: 1 })),
       taa: withCam(pass(F.TAA, { color: null, depth: null, vel: null, hist: null, out_: new THREE.Vector2(), fresh: 1 })),
+      far: withCam(pass(F.FAR, { color: null, depth: null, keep: null, out_: new THREE.Vector2(), blur: new THREE.Vector3() }, { TAPS: 24 })),
       tiles: pass(F.TILES, { vel: null, size: new THREE.Vector2() }),
       motion: pass(F.MOTION, { color: null, vel: null, tiles: null, amount: 0, out_: new THREE.Vector2(), frame: 0 }, { TAPS: 8 }),
       down: pass(F.DOWN, { map: null, px: new THREE.Vector2(), first: 0 }), up: pass(F.UP, { map: null, px: new THREE.Vector2() }),
@@ -55,6 +57,7 @@ export class Pipeline {
     }
     this.P.up.blending = THREE.CustomBlending; this.P.up.blendSrc = THREE.OneFactor; this.P.up.blendDst = THREE.OneFactor; this.P.up.transparent = true
     this.mover = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: F.MOVER_V, fragmentShader: F.MOVER_F, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...u({ was: new THREE.Matrix4(), wasBones: null, boneSize: 0, nowVP: new THREE.Matrix4(), thenVP: new THREE.Matrix4() }), jit: this.cam.jit } })
+    this.keeper = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: F.KEEP_V, fragmentShader: F.KEEP_F, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, uniforms: u({ map: null, at: new THREE.Matrix3(), some: 1 }) })
     this.timer = renderer.getContext().getExtension('EXT_disjoint_timer_query_webgl2'); this.queries = []; this.ms = 0
   }
 
@@ -71,7 +74,7 @@ export class Pipeline {
     const T = this.T = {
       scene: rt(w, h, { count: 2, depthBuffer: true, depthTexture: depth }), lit: rt(w, h), vel: rt(w, h, { format: THREE.RGFormat, minFilter: N, magFilter: N, depthBuffer: true, depthTexture: depth }),
       ao: rt(hw, hh, { type: THREE.HalfFloatType, format: THREE.RGBAFormat }), ao2: rt(hw, hh, { type: THREE.HalfFloatType }), ssr: rt(hw, hh), ssr2: rt(hw, hh),
-      a: rt(ow, oh), b: rt(ow, oh), moved: rt(ow, oh), tiles: rt(Math.ceil(w / 16), Math.ceil(h / 16), { format: THREE.RGFormat, minFilter: N, magFilter: N }),
+      a: rt(ow, oh), b: rt(ow, oh), moved: rt(ow, oh), far: rt(ow, oh), keep: rt(w, h, { type: THREE.UnsignedByteType, depthBuffer: true, depthTexture: depth }), tiles: rt(Math.ceil(w / 16), Math.ceil(h / 16), { format: THREE.RGFormat, minFilter: N, magFilter: N }),
       eye: this.T?.eye || rt(1, 1, { format: THREE.RedFormat }), eye2: this.T?.eye2 || rt(1, 1, { format: THREE.RedFormat }), mips: [],
     }
     T.scene.textures[1].minFilter = T.scene.textures[1].magFilter = N
@@ -165,6 +168,13 @@ export class Pipeline {
     this.draw(P.taa, out)
     let img = out.texture
 
+    // A place can ask for a soft distance, look.blur = {from, to, max}: sharp up to `from` metres, softest past
+    // `to`, by `max` of the picture's height. Materials with userData.sharp stay sharp. It eases in and out from one place to the next.
+    const far = s.far ? p.look?.blur : null
+    if (far) this.farBlur = far
+    this.farOn = (this.farOn || 0) + ((far ? 1 : 0) - (this.farOn || 0)) * (this.fresh ? 1 : 1 - Math.exp(-dt * 4))
+    if (this.farOn > 0.01) { const B = P.far.uniforms, { from, to, max } = this.farBlur; B.color.value = img; B.depth.value = this.depth; B.keep.value = this.kept(p, cam, T); B.out_.value.set(this.ow, this.oh); B.blur.value.set(from, Math.max(to, from + 0.01), max * this.oh * this.farOn); this.draw(P.far, T.far); img = T.far.texture }
+
     // 7. Motion blur, on whatever really moves on screen.
     if (s.blur && this.motion > 0 && dt > 0) {
       P.tiles.uniforms.vel.value = T.vel.texture; P.tiles.uniforms.size.value.set(this.w, this.h); this.draw(P.tiles, T.tiles)
@@ -188,6 +198,18 @@ export class Pipeline {
     if (q) { gl.endQuery(this.timer.TIME_ELAPSED_EXT); this.queries.push(q) }
     this.prev.copy(this.vp); this.fresh = false; this.frame++
     this.calls = r.info.render.calls; r.info.reset()
+  }
+
+  /** Where something see-through that stays sharp is (material.userData.sharp), by how solid it is there. */
+  kept(p, cam, T) {
+    if (!p.sharp) { p.sharp = []; p.scene.traverse((o) => { if (o.isMesh && o.material.userData?.sharp) { o.layers.enable(2); p.sharp.push(o) } }) }
+    if (!p.sharp.length) return this.black
+    const r = this.r, K = this.keeper, U = K.uniforms, was = p.scene.overrideMaterial, bg = p.scene.background, shadows = r.shadowMap.autoUpdate, mask = cam.layers.mask
+    K.onBeforeRender = (a, b, c, d, o) => { const m = o.material.map; U.map.value = m || this.white; if (m) { m.updateMatrix(); U.at.value.copy(m.matrix) } else U.at.value.identity(); U.some.value = o.material.opacity; K.uniformsNeedUpdate = true }
+    p.scene.overrideMaterial = K; p.scene.background = null; r.shadowMap.autoUpdate = false; cam.layers.set(2)
+    r.setRenderTarget(T.keep); r.autoClear = false; r.clearColor(); r.render(p.scene, cam); r.autoClear = true
+    p.scene.overrideMaterial = was; p.scene.background = bg; r.shadowMap.autoUpdate = shadows; cam.layers.mask = mask
+    return T.keep.texture
   }
 
   // People, doors and anything else on layer 1: where each was last frame, bones and all.
@@ -226,5 +248,5 @@ export class Pipeline {
     }
     return out.sort((a, b) => b.rank - a.rank).slice(0, MAX_LIGHTS)
   }
-  dispose() { this.free(); this.T?.eye.dispose(); this.T?.eye2.dispose(); for (const m of Object.values(this.P)) m.dispose(); this.mover.dispose(); this.quad.dispose() }
+  dispose() { this.free(); this.T?.eye.dispose(); this.T?.eye2.dispose(); for (const m of Object.values(this.P)) m.dispose(); this.mover.dispose(); this.keeper.dispose(); this.quad.dispose() }
 }

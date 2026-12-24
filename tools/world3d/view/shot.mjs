@@ -1,5 +1,5 @@
 // Photograph the app's own 3D view, headless.
-//   node view/shot.mjs <place|house> <out.png> [key=value ...]     e.g. yaw=0.3 people=shannon:bed size=1280x720
+//   node view/shot.mjs <place|house> <out.png> [key=value ...]     e.g. yaw=0.3 people=shannon:bed clip=wave t=1.2 size=1280x720
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'

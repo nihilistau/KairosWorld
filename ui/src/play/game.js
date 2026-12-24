@@ -33,7 +33,7 @@ export class Game {
     })
     this.follow = new Set(); this.talkUntil = 0; this.buffers = new Map()
     this.renderer = source.renderer(canvas)
-    this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType })
+    this.rts = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }))
     this.tmp = { m: new THREE.Matrix4(), v: V(), w: V(), q: new THREE.Quaternion() }
     this.resize = this.resize.bind(this)
     this.ro = new ResizeObserver(this.resize); this.ro.observe(canvas.parentElement || canvas)
@@ -152,7 +152,7 @@ export class Game {
     if (exit.push(hold) && exit.open < 0.1) this.doorSound(exit, false)
   }
   doorSound(e, closing) {
-    const k = { hinge: 'hinge', bi: 'hinge', slide: 'slide', lift: 'lift' }[e.kind]
+    const k = { hinge: 'hinge', bi: 'hinge', gate: 'hinge', slide: 'slide', lift: 'lift' }[e.kind]
     if (k) this.sound.shot(k, e.centre, { closing })
   }
 
@@ -402,7 +402,7 @@ export class Game {
     t.on = on
     t.set?.(on)
     if (t.toggle && this.here) this.source.changed?.(this.here)
-    if (t.shot) this.sound.shot(on ? t.shot : t.shotOff || t.shot, t.at)
+    if (t.shot) this.sound.shot(on ? t.shot : t.shotOff || t.shot, t.at, { closing: !on })
     if (t.loop) this.sound.thing(t.id, t.loop, t.at, on, t.level ?? 1)
     if (!t.toggle) t.on = false
     if (!quiet) this.on.used?.(t, on)
@@ -600,7 +600,7 @@ export class Game {
       if (!place) continue
       const seen = place === here || here.exits.some((e) => e.open > 0 && e.to === place.id)
       if (!seen && Math.random() > 0.1) { w.tick(dt); continue }
-      w.talking = this.sound.isTalking(id); w.mouth = this.sound.mouth(id)
+      w.talking = this.sound.isTalking(id); w.mouth = this.sound.mouth(id); w.round = this.sound.round(id)
       if (w.talking) this.sound.moveVoice(id, w.headAt(this.tmp.v))
       const near = place === here ? Math.hypot(w.x - c.x, w.z - c.z) : 99
       const heed = place === here && !c.free && (w.attention > this.clock || w.talking || near < 1.5)
@@ -629,10 +629,14 @@ export class Game {
     const p = this.here, r = this.renderer
     if (!p) return
     this.source.begin?.(dt)
-    for (const e of p.exits) {
-      if (!e.portal.visible) continue
-      const next = this.ready.get(e.to), back = next?.exits.find((x) => x.to === p.id)
-      if (!next || !back) { e.portalMat.uniforms.show.value = 0; continue }
+    // The two nearest open doorways in front of you show the next place, if it is there. Another door shows
+    // the dark, another gateway just what stands behind it.
+    const eye = this.camera.position, ahead = this.camera.getWorldDirection(V()), hidden = [], free = this.rts.slice()
+    const open = p.exits.filter((e) => e.portal.visible).map((e) => [V().subVectors(e.centre, eye), e]).map(([d, e]) => [d.length() * (d.dot(ahead) > -e.w ? 1 : 9), e]).sort((a, b) => a[0] - b[0])
+    for (const [, e] of open) {
+      const next = free.length ? this.ready.get(e.to) : null, back = next?.exits.find((x) => x.to === p.id)
+      if (!back) { e.portalMat.uniforms.show.value = 0; if (e.fades) { e.portal.visible = false; hidden.push(e) } continue }
+      const rt = free.shift(); e.show()
       const v = this.virtual, cam = this.camera
       v.projectionMatrix.copy(cam.projectionMatrix)
       v.matrixWorld.multiplyMatrices(through(e, back, this.tmp.m), cam.matrixWorld)
@@ -641,12 +645,12 @@ export class Game {
       if (V().setFromMatrixPosition(v.matrixWorld).sub(point).dot(normal) < -0.01) clipNear(v, point, normal)
       else v.projectionMatrixInverse.copy(cam.projectionMatrixInverse)
       const was = back.group.visible; back.group.visible = false
-      this.source.draw(next, v, this.rt, dt, true)
+      this.source.draw(next, v, rt, dt, true)
       back.group.visible = was
-      e.portalMat.uniforms.map.value = this.rt.texture
-      break                                 // one doorway at a time shares the picture
+      e.portalMat.uniforms.map.value = rt.texture
     }
     this.source.draw(p, this.camera, null, dt, false)
+    for (const e of hidden) e.portal.visible = true
     void r
   }
 
@@ -665,6 +669,6 @@ export class Game {
 
   dispose() {
     this.stop(); this.controls.dispose(); this.ro.disconnect(); this.sound.dispose()
-    this.rt.dispose(); this.source.dispose?.()
+    this.rts.forEach((t) => t.dispose()); this.source.dispose?.()
   }
 }

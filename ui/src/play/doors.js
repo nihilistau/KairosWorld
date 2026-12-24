@@ -8,8 +8,8 @@ import { made, metric } from './render/surfaces.js'
 
 const HALF = new THREE.Matrix4().makeRotationY(Math.PI)
 
-const SIZE = { hinge: [0.86, 2.06], slide: [1.7, 2.2], lift: [2.6, 2.25], open: [1.5, 2.2], path: [2.4, 2.4], bi: [1.6, 2.1] }
-const TIME = { hinge: 0.75, slide: 0.85, lift: 2.5, bi: 0.9, open: 0.35, path: 0.5 }
+const SIZE = { hinge: [0.86, 2.06], slide: [1.7, 2.2], lift: [2.6, 2.25], gate: [1.1, 2.2], open: [1.5, 2.2], path: [2.4, 2.4], bi: [1.6, 2.1] }
+const TIME = { hinge: 0.75, slide: 0.85, lift: 2.5, gate: 0.8, bi: 0.9, open: 0.35, path: 0.5 }
 
 const PORTAL_V = 'varying vec4 vP; void main(){ vP = projectionMatrix * modelViewMatrix * vec4(position,1.); gl_Position = vP; }'
 const PORTAL_F = `uniform sampler2D map; uniform float show; varying vec4 vP;
@@ -30,9 +30,10 @@ export class Exit {
     this.group.applyMatrix4(this.frame)
     this.part = part
     this.leaves = []
-    if (!part && kind !== 'open' && kind !== 'path') this.build(look)
+    this.fades = kind === 'open' || kind === 'path' || kind === 'gate'      // nothing covers the next place while it is shut
+    if (!part && !this.fades) this.build(look)
     // The picture of the next room, just in front of the wall.
-    this.portalMat = new THREE.ShaderMaterial({ vertexShader: PORTAL_V, fragmentShader: PORTAL_F, uniforms: { map: { value: null }, show: { value: 0 } }, toneMapped: raw !== true, transparent: kind === 'open' || kind === 'path' })
+    this.portalMat = new THREE.ShaderMaterial({ vertexShader: PORTAL_V, fragmentShader: PORTAL_F, uniforms: { map: { value: null }, show: { value: 0 } }, toneMapped: raw !== true, transparent: this.fades })
     this.portal = new THREE.Mesh(new THREE.PlaneGeometry(w, h), this.portalMat)
     this.portal.position.set(0, h / 2 + 0.005, part ? 0.0 : 0.012)
     this.portal.visible = false
@@ -119,7 +120,7 @@ export class Exit {
     }
     this.part?.set?.(u)
     this.portal.visible = this.open > 0.004
-    this.portalMat.uniforms.show.value = this.kind === 'open' || this.kind === 'path' ? u : 1
+    this.portalMat.uniforms.show.value = this.fades ? u : 1
   }
 }
 

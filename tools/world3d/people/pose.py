@@ -66,13 +66,18 @@ def four(W):
     k = np.argsort(W, axis=1)[:, :-4]; W = W.copy(); np.put_along_axis(W, k, 0, axis=1); return W / W.sum(1, keepdims=True)
 
 
+def few(W):
+    """The same for a strip whose weights change smoothly along it: what falls away has faded to nothing first, so no step appears."""
+    W = np.maximum(W - np.sort(W, axis=1)[:, -5:-4], 0); return W / W.sum(1, keepdims=True)
+
+
 class Rig:
     def __init__(self, body, sole=0.0):
         sk = body.sk
         self.names, self.parent, self.head, self.tail = sk["names"], sk["parent"], sk["head"], sk["tail"]
         self.i = {n: k for k, n in enumerate(self.names)}
         self.sole = sole                       # how much the shoes lift the bare foot
-        self.W, self.v, self.n = body.W, body.v, body.n
+        self.W, self.v, self.n, self.tris = body.W, body.v, body.n, body.tris
         self._spots = {}
         p = lambda n: self.head[self.i[n]]
         self.p = p

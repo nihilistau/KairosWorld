@@ -201,7 +201,28 @@ def _profile(v):
     return 1000 * np.array([line(up) - 0.0050, line(low) - 0.0025, (v[474, 2] - v[493, 2]) - 0.0005])
 
 
+def _canon(start, want):
+    """What the portrait's camera hides: the face's proportions seen straight from the front. want: heights below the
+    eyes as shares of eye to chin (nose, dip, slit, low, tip), widths (mouth, ala; shares of the cheeks' width) and biz, the
+    cheeks' width as a share of eye to chin. Returns a function of v (mm off) and the vertices it reads. Without it a face
+    painted from below comes out with a short nose, a long jaw and a wide mouth when met at eye level."""
+    L = landmarks(); body = np.unique(base.load()["f"][base.load()["groups"]["body"]]); v0 = base.macro("female"); low = start[L["lip-low"]]
+    cheek = int(body[np.linalg.norm(v0[body] - [0.0655, 0.655, 0.045], axis=1).argmin()]); q = start[body]
+    chin = body[(np.abs(q[:, 0]) < 0.0015) & (q[:, 1] < low[1] - 0.008) & (q[:, 1] > low[1] - 0.05) & (q[:, 2] > low[2] - 0.04)]
+    P = lambda v, k: v[L[k]]
+
+    def off(v):
+        eye = (P(v, "eye-in.L")[1] + P(v, "eye-out.L")[1]) / 2; m = v[chin]; down = eye - m[m[:, 2] > P(v, "lip-low")[2] - 0.025, 1].min()
+        wide = v[cheek, 0] - v[mirror()[cheek], 0]; across = lambda k: P(v, k + ".L")[0] - P(v, k + ".R")[0]
+        tall = [eye - P(v, i)[1] - want[k] * down for k, i in (("nose", "nose-base"), ("slit", "slit"), ("low", "lip-low"), ("dip", "lip-dip"), ("tip", "nose-tip"))]
+        return 1000 * want.get("weight", 1.5) * np.array([*tall, across("mouth") - want["mouth"] * wide, wide - want["biz"] * down, across("ala") - want["ala"] * wide])
+    return off, [*(L[k] for k in ("eye-in.L", "eye-out.L", "nose-base", "lip-dip", "slit", "lip-low", "mouth.L", "mouth.R", "ala.L", "ala.R", "nose-tip")), cheek, mirror()[cheek], *chin]
+
+
 def fit(who, start, rounds=28, reg=2.2, dist=1.6):
+    want = MARKS[who].get("canon"); profile, seen = _profile, PROFILE; tilt = None
+    if want:                                                        # (john's and any other face without "canon" fits as before)
+        canon, more = _canon(start, want); profile, seen, reg, tilt = (lambda v: np.concatenate([_profile(v), canon(v)])), PROFILE + more, want.get("reg", 7.0), want["tilt"]
     g = base.load(); tris = triangles(g["f"][g["groups"]["body"]]); L = landmarks(); G = Goal(who)
     names = list(sliders()); D = np.stack([sliders()[k] for k in names]); x = np.zeros(len(names)); v0 = start.copy()
     eyes = {s: np.unique(g["f"][g["groups"][f"helper-{s.lower()}-eye"]]) for s in "LR"}
@@ -213,14 +234,14 @@ def fit(who, start, rounds=28, reg=2.2, dist=1.6):
     head = np.zeros(len(v0), bool); head[np.unique(tris)] = True
     head &= ~ears & (v0[:, 1] > v0[L["lip-low"], 1] - 0.045) & (v0[:, 1] < v0[L["eye-in.L"], 1] + 0.01) & (v0[:, 2] > 0.0)
     pts = np.array([q for _, q, _ in G.points]); ids = [i for i, *_ in G.points]
-    cam = {"turn": np.array([0.0, -0.25 if who != "john" else 0.0, 0.0]), "pivot": pivot, "dist": dist, "f": 1000.0, "cx": pts[:, 0].mean(), "cy": pts[:, 1].mean()}
+    cam = {"turn": np.array([0.0 if tilt is None else np.radians(tilt), -0.25 if who != "john" else 0.0, 0.0]), "pivot": pivot, "dist": dist, "f": 1000.0, "cx": pts[:, 0].mean(), "cy": pts[:, 1].mean()}
     cam["f"] = 1000 * np.ptp(pts[:, 1]) / np.ptp(shoot(v0[ids], cam)[:, 1])
     # shape sliders cost what they change; the size of the skull is not the portrait's to say
     keep = np.array([reg * (1.7 if k[0] == "*" else 6.0 if k.startswith("head-scale") else 2.0 if k.startswith(("head", "mouth-trans-f", "mouth-trans-b", "chin-prog")) else 1.0) for k in names])
 
     def residual(v, c, rows, px):
         eye = [(shoot(v[eyes[s]].mean(0)[None], c)[0, :2] - q) * 0.5 / px for s, q in G.iris.items()]
-        return np.concatenate([_off(v, c, rows) / px, np.ravel(eye), 0.35 * _profile(v)])
+        return np.concatenate([_off(v, c, rows) / px, np.ravel(eye), 0.35 * profile(v), [] if tilt is None else [3 * (np.degrees(c["turn"][0]) - tilt)]])
     for r in range(rounds):
         px = cam["f"] / dist / 1000                                    # pixels per millimetre
         v = v0 + np.tensordot(x, D, 1); rows = G.rows(v, cam, tris, head, px, r > 6)
@@ -235,14 +256,14 @@ def fit(who, start, rounds=28, reg=2.2, dist=1.6):
         x = (x + 0.75 * s[:len(names)]).clip(0, 1); cam = _unpack(c0 + 0.75 * s[len(names):], cam)
     v = v0 + np.tensordot(x, D, 1)
     report = lambda v: np.abs(_off(v, cam, G.rows(v, cam, tris, head, px)) / px)
-    print(who, f"sliders: mean {report(v).mean():.2f} mm, worst {report(v).max():.1f};", "turn", np.degrees(cam["turn"]).round(1), "profile", _profile(v).round(1))
+    print(who, f"sliders: mean {report(v).mean():.2f} mm, worst {report(v).max():.1f};", "turn", np.degrees(cam["turn"]).round(1), "profile", profile(v).round(1))
     face = {k: round(float(a), 3) for k, a in zip(names, x) if a > 0.01}
-    bumps = push(v, cam, lambda v: G.rows(v, cam, tris, head, px), px); v = warp(v, bumps)
-    print(who, f"pushed: mean {report(v).mean():.2f} mm, worst {report(v).max():.1f};", "profile", _profile(v).round(1))
+    bumps = push(v, cam, lambda v: G.rows(v, cam, tris, head, px), px, profile, seen); v = warp(v, bumps)
+    print(who, f"pushed: mean {report(v).mean():.2f} mm, worst {report(v).max():.1f};", "profile", profile(v).round(1))
     return face, cam, v, bumps
 
 
-def push(v, cam, rows, px):
+def push(v, cam, rows, px, profile=_profile, seen=PROFILE):
     """Soft pushes that take the skin the rest of the way, mostly within the picture plane: three rounds
     mirrored, then a little for each side alone (nobody smiles evenly)."""
     away = Rotation.from_rotvec(cam["turn"]).inv().apply([0, 0, 1.0]); out = {"at": [], "wide": [], "push": []}
@@ -258,10 +279,10 @@ def push(v, cam, rows, px):
         J = np.stack([((shoot(here + h * e, cam)[:, :2] - p0) / h * n).sum(1) * w / px / 1000 for e in np.eye(3)], 1)
         A = np.concatenate([(K + M * flip[i]) * J[:, i:i + 1] for i in range(3)], 1)
         Z = np.concatenate([np.eye(m) * away[i] for i in range(3)], 1) * 1.5           # depth is a guess: leave it
-        P0 = _profile(v); F = np.zeros((len(P0), 3 * m))                # and keep a pleasing profile
+        P0 = profile(v); F = np.zeros((len(P0), 3 * m))                # and keep a pleasing profile
         for i in range(3):
             for j in range(m):
-                d = np.zeros((m, 3)); d[j, i] = 1e-3; F[:, i * m + j] = _profile(warp(v, pushes(d), PROFILE)) - P0
+                d = np.zeros((m, 3)); d[j, i] = 1e-3; F[:, i * m + j] = profile(warp(v, pushes(d), seen)) - P0
         rhs = np.concatenate([-_off(v, cam, (a, b, t, q, n, w)) / px, np.zeros(4 * m), -P0 * 0.7])
         d = np.linalg.lstsq(np.concatenate([A, np.eye(3 * m) * soft, Z, F * 0.7]), rhs, rcond=None)[0].reshape(3, -1).T / 1000
         d *= np.minimum(1, 0.006 / np.maximum(np.linalg.norm(d, axis=1), 1e-9))[:, None]

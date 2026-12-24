@@ -288,6 +288,17 @@ const SHOTS = {
     for (let i = 0; i < 16; i++) burst(ctx, out, t + 0.2 + i * 0.145 + Math.random() * 0.04, { f: 1100 + Math.random() * 900, q: 3, len: 0.05, level: 0.12 })
     thump(ctx, out, t + 2.55, { f: 80, to: 35, len: 0.25, level: 0.6 })
   },
+  drawer(ctx, out, t, { closing = false } = {}) {
+    burst(ctx, out, t, { f: 520, to: 820, q: 1.3, len: 0.3, level: 0.2, attack: 0.08 })
+    thump(ctx, out, t + 0.3, { f: closing ? 190 : 130, to: 70, len: 0.08, level: closing ? 0.45 : 0.18 })
+  },
+  seal(ctx, out, t, { closing = false } = {}) {   // a fridge or oven door: the seal lets go, or takes
+    if (closing) { thump(ctx, out, t + 0.28, { f: 120, to: 55, len: 0.12, level: 0.55 }); burst(ctx, out, t + 0.29, { type: 'lowpass', f: 700, len: 0.05, level: 0.2 }) } else { burst(ctx, out, t, { type: 'lowpass', f: 500, to: 1500, len: 0.09, level: 0.3 }); thump(ctx, out, t + 0.02, { f: 95, to: 60, len: 0.09, level: 0.35 }) }
+  },
+  flush(ctx, out, t) {
+    burst(ctx, out, t, { f: 1500, q: 3, len: 0.03, level: 0.25 })
+    burst(ctx, out, t + 0.08, { type: 'lowpass', f: 1700, to: 380, len: 2.6, level: 0.34, attack: 0.25 }); burst(ctx, out, t + 0.2, { f: 620, to: 240, q: 1.5, len: 2.1, level: 0.3, attack: 0.3 })
+  },
   click(ctx, out, t) { burst(ctx, out, t, { f: 2700, q: 4, len: 0.018, level: 0.35 }); burst(ctx, out, t + 0.03, { f: 1700, q: 4, len: 0.018, level: 0.2 }) },
   knob(ctx, out, t) { for (let i = 0; i < 3; i++) burst(ctx, out, t + i * 0.05, { f: 3300, q: 5, len: 0.012, level: 0.16 }) },
   ignite(ctx, out, t) {
@@ -557,6 +568,11 @@ export class Sound {
     const now = performance.now() / 1000
     const p = w.parts.find((x) => now >= x.start && now < x.end)
     return p ? mouthAt(p.plan, now - p.start) : 0
+  }
+  /** 1 while the vowel being said is one that rounds the lips. */
+  round(id) {
+    const now = performance.now() / 1000, p = this.talking.get(id)?.parts.find((x) => now >= x.start && now < x.end)
+    return /[ou]/.test(p?.plan.findLast((s) => s.t <= now - p.start)?.vowel || '') ? 1 : 0
   }
   isTalking(id) { const w = this.talking.get(id); return !!w && performance.now() / 1000 < w.until }
   moveVoice(id, pos) { const w = this.talking.get(id); if (w?.pan) move(w.pan, pos) }

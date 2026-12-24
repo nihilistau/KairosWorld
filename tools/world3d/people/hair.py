@@ -11,6 +11,7 @@ from scipy.ndimage import gaussian_filter
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation
 
+from . import base
 from .paint import rgb, smooth
 from .raster import normals
 
@@ -64,7 +65,9 @@ class Head:
         self.eye = (body.at("eye.L") + body.at("eye.R")) / 2
         sk = body.v[np.unique(body.quads[body.region == "head"])]
         self.top = sk[:, 1].max(); self.mid = np.array([0, self.eye[1] + 0.03, (sk[:, 2].max() + sk[:, 2].min()) / 2 - 0.008])
-        self.clear = clearance
+        self.clear = clearance; self.ears = {}
+        for s in "LR":                                          # what a jug-ear slider moves is the ear that stands off the skull
+            j, d = base.target(s.lower() + "-ear-wing-incr"); d = np.linalg.norm(d, axis=1); self.ears[s] = body.v[j[d > 0.15 * d.max()]]
 
     def lift(self, p):
         """Height above the skin (negative inside) and the outward direction, smoothed over neighbours."""
@@ -200,17 +203,18 @@ class Locks:
         return {"v": v, "n": np.concatenate(self.n), "uv": np.concatenate(self.uv), "color": np.concatenate(self.c), "tris": np.concatenate(self.t), "weights": W, "lock": np.repeat(np.arange(len(self.v)), [len(x) for x in self.v])}
 
 
-def lay(hair, clothes, rig, solved, clear=(0.004, 0.014)):
+def lay(hair, clothes, under, rig, solved, clear=(0.004, 0.014)):
     """Let long hair lie on the clothes in every pose, instead of passing through them: the standing
     shape changes for good, the other poses get their own `fit-<pose>` shape. Round the neckline it
-    passes over the edge, never down inside."""
+    passes over the edge, never down inside. under: what else it may not enter (neckband, bare skin). A strip that
+    still goes in ends there, in a point."""
     lock, W = hair["lock"], hair["weights"]; rows = len(lock) // 2       # two vertices across each lock
     gap = np.random.default_rng(3).uniform(*clear, lock.max() + 1)[lock[::2]]
     same = lock[::2][1:] == lock[::2][:-1]
     fits = {}
     neck = [g["rim"][np.linalg.norm(g["rest"][g["rim"]] - rig.p("neck01"), axis=1) < 0.16] for g in clothes]
     for pose, (G, pos) in solved.items():
-        c = [(g["v"] + (g["morphs"]["fit-" + pose][0] if "fit-" + pose in g["morphs"] else 0), g) for g in clothes]
+        c = [(g["v"] + (g["morphs"]["fit-" + pose][0] if "fit-" + pose in (g.get("morphs") or {}) else 0), g) for g in [*clothes, *under]]
         cv = np.concatenate([rig.skin(v, g["weights"], G, pos) for v, g in c])
         cn = np.concatenate([normals(rig.skin(v, g["weights"], G, pos), g["tris"]) for v, g in c]); tree = cKDTree(cv)
         ring = np.concatenate([rig.skin(v, g["weights"], G, pos)[i] for (v, g), i in zip(c, neck)]); hoop = cKDTree(ring)
@@ -227,7 +231,16 @@ def lay(hair, clothes, rig, solved, clear=(0.004, 0.014)):
                 a, b = move[:-1].copy(), move[1:].copy(); s = np.zeros(rows) + 2; t = 2 * move
                 t[1:][same] += a[same]; s[1:][same] += 1; t[:-1][same] += b[same]; s[:-1][same] += 1; move = t / s[:, None]
             x = mid + move
+        if pose == "stand":
+            d, j = tree.query(x, k=4); low = ((x[:, None] - cv[j]) * cn[j]).sum(2).mean(1); hidden = (low < 0.0005) & (d[:, 0] < 0.05)
         fits[pose] = rig.unskin(x0 + np.repeat(x - mid, 2, 0), W, G, pos)
+    for i in np.unique(lock[::2][hidden]):
+        rows_ = np.nonzero(lock[::2] == i)[0]; cut = np.nonzero(hidden[rows_])[0]; cut = cut[cut > 1]; cut = int(cut[0]) if len(cut) else 1; cut = 0 if cut < 0.35 * len(rows_) else cut
+        k = np.minimum(np.arange(len(rows_)), max(cut - 1, 0)); wide = np.clip((cut - 1 - np.arange(len(rows_))) / max(3, 0.45 * cut), 0, 1)[:, None] ** 0.8
+        if cut > 1:                                              # its own texture ends there too, so the hairs close to a tip instead of being cut across
+            uv = hair["uv"]; r_ = 2 * rows_; last = uv[r_[-1], 1]; to = uv[r_[cut - 1], 1]; v_ = np.minimum(last, uv[r_[0], 1] + (uv[r_, 1] - uv[r_[0], 1]) * (last - uv[r_[0], 1]) / max(to - uv[r_[0], 1], 1e-3)); uv[r_, 1] = v_; uv[r_ + 1, 1] = v_
+        for v in fits.values():
+            a, b = v[2 * rows_[k]], v[2 * rows_[k] + 1]; m = (a + b) / 2; v[2 * rows_] = m + (a - m) * wide; v[2 * rows_ + 1] = m + (b - m) * wide
     hair["v"] = fits.pop("stand")
     hair["morphs"] = {"fit-" + k: (v - hair["v"], 0 * v) for k, v in fits.items()}
 

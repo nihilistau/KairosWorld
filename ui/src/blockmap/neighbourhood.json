@@ -14,14 +14,14 @@
     { "id": "flats", "col": 2, "row": 2, "kind": "flats", "name": "Student flats" }
   ],
   "spots": [
-    { "place": "home", "block": "home", "x": 5, "y": -3, "h": 7.5, "r": 19, "peg": [0.4, -14.5, 0.1], "turn": 0.42 },
-    { "place": "shannon-world", "block": "park", "x": -49, "y": -6, "h": 2, "r": 15, "peg": [-43.5, -6, 0.1], "turn": 0, "tilt": 0.4, "far": [4, 12, 2] },
+    { "place": "home", "block": "home", "x": 3.4, "y": -8, "h": 7.5, "r": 14, "peg": [6.6, -15.2, 0.1], "turn": 0.2, "tilt": 0.4 },
+    { "place": "shannon-world", "block": "park", "x": -48.5, "y": -6, "h": 2, "r": 15, "peg": [-43.5, -6, 0.1], "turn": 0, "tilt": 0.4, "far": [4, 12, 2] },
     { "place": "shopping-mall", "block": "mall", "x": 4, "y": -3.5, "h": 9, "r": 26, "peg": [-1, -6.6, 0.1], "turn": 0.3 },
-    { "place": "food-court", "block": "mall", "x": -34, "y": 12.5, "h": 9, "r": 14, "peg": [-35.5, 9, 0.1], "turn": -1.05 },
-    { "place": "university", "block": "university", "x": -7, "y": -1, "h": 6, "r": 24, "peg": [-7, -6, 0.1], "turn": 0.3 },
+    { "place": "food-court", "block": "mall", "x": -26, "y": 0, "h": 9.5, "r": 15, "peg": [-33.5, -4.5, 0.1], "turn": -0.5, "tilt": 0.42 },
+    { "place": "university", "block": "university", "x": -7, "y": -1, "h": 6, "r": 24, "peg": [-7, -6, 0.1], "turn": 0.3, "far": [-15, 21, 15] },
     { "place": "library", "block": "university", "x": 25, "y": 8, "h": 15, "r": 15, "peg": [22, 5.5, 0.1], "turn": 0.25, "tilt": 0.42 },
-    { "place": "campus-cafe", "block": "university", "x": 22, "y": -16.5, "h": 6, "r": 11, "peg": [18.5, -13, 0.1], "turn": -1.1, "tilt": 0.42 },
-    { "place": "john-lucia-home", "block": "terraces", "x": -23.75, "y": -28, "h": 5, "r": 11.5, "peg": [-23.4, -30.3, 0.05], "turn": 0.32, "tilt": 0.46 },
-    { "place": "john-lucia-lounge", "block": "terraces", "x": -26.6, "y": -26, "h": 5, "r": 9.5, "peg": [-26.4, -26.4, 0.2], "turn": -0.15, "tilt": 0.44 }
+    { "place": "campus-cafe", "block": "university", "x": 27, "y": -18, "h": 7, "r": 11, "peg": [20.6, -23.2, 0.1], "turn": 0.25, "tilt": 0.42 },
+    { "place": "john-lucia-home", "block": "terraces", "x": -23.75, "y": -28, "h": 5, "r": 11.5, "peg": [-23.4, -30.3, 0.05], "turn": 0.32, "tilt": 0.42 },
+    { "place": "john-lucia-lounge", "block": "terraces", "x": -26.4, "y": -26.5, "h": 5, "r": 9.5, "peg": [-26.4, -26.4, 0.2], "turn": -0.15, "tilt": 0.36 }
   ]
 }

@@ -8,31 +8,34 @@ import * as THREE from 'three'
 const V = (a) => (a?.isVector3 ? a.clone() : new THREE.Vector3(...a))
 const ease = (v, to, dt, k = 6) => v + (to - v) * (1 - Math.exp(-dt * k))
 
+// How bright water and steam look here: they are not lit, so a dark room says so (spec.lum).
+let lum = { value: 1 }
+
 const WATER_V = 'varying vec2 vU; varying float vF; void main(){ vU=uv; vec3 n=normalize(normalMatrix*normal); vF=1.-abs(n.z); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }'
-const WATER_F = `uniform float t, k; varying vec2 vU; varying float vF;
+const WATER_F = `uniform float t, k, lum; varying vec2 vU; varying float vF;
 float h(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5); }
 float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
 void main(){ float s=n(vec2(vU.x*9., vU.y*7.+t*9.))*.6+n(vec2(vU.x*21., vU.y*16.+t*15.))*.4;
-  gl_FragColor=vec4(mix(vec3(.55,.63,.78),vec3(1.),smoothstep(.55,.9,s)), k*(.22+.4*vF+.4*smoothstep(.6,.95,s))); }`
+  gl_FragColor=vec4(lum*mix(vec3(.55,.63,.78),vec3(1.),smoothstep(.55,.9,s)), k*(.22+.4*vF+.4*smoothstep(.6,.95,s))); }`
 
 function stream(r, len) {
   const g = new THREE.CylinderGeometry(r, r * 0.72, len, 14, 12, true)
   g.translate(0, -len / 2, 0)
-  const m = new THREE.ShaderMaterial({ vertexShader: WATER_V, fragmentShader: WATER_F, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, k: { value: 0 } } })
+  const m = new THREE.ShaderMaterial({ vertexShader: WATER_V, fragmentShader: WATER_F, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, k: { value: 0 }, lum } })
   return new THREE.Mesh(g, m)
 }
 
 const PUFF_V = `attribute vec4 a; uniform float t, k, size, rise, spread, grow; varying float vA; varying float vS;
 void main(){ float u=fract(t*a.w+a.x); vec3 p=position+vec3((a.y-.5)*spread*(.3+u)+sin(t*1.3+a.x*20.)*.02*u, u*rise, (a.z-.5)*spread*(.3+u));
   vA=k*smoothstep(0.,.18,u)*(1.-u); vS=a.x; vec4 e=modelViewMatrix*vec4(p,1.); gl_PointSize=size*(1.+u*grow)*(700./-e.z); gl_Position=projectionMatrix*e; }`
-const PUFF_F = `uniform vec3 c; uniform float hard; varying float vA; void main(){ float d=length(gl_PointCoord-.5)*2.; float s=pow(max(0.,1.-d),hard); gl_FragColor=vec4(c, vA*s); }`
+const PUFF_F = `uniform vec3 c; uniform float hard, lum; varying float vA; void main(){ float d=length(gl_PointCoord-.5)*2.; float s=pow(max(0.,1.-d),hard); gl_FragColor=vec4(c*lum, vA*s); }`
 
 function puffs({ n = 26, size = 0.05, rise = 0.5, spread = 0.12, grow = 2.5, color = 0xd8d4e2, speed = 0.35, hard = 1.6, add = false }) {
   const g = new THREE.BufferGeometry(), a = new Float32Array(n * 4)
   for (let i = 0; i < n; i++) { a[i * 4] = Math.random(); a[i * 4 + 1] = Math.random(); a[i * 4 + 2] = Math.random(); a[i * 4 + 3] = speed * (0.7 + Math.random() * 0.6) }
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('a', new THREE.BufferAttribute(a, 4))
   const m = new THREE.ShaderMaterial({ vertexShader: PUFF_V, fragmentShader: PUFF_F, transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending,
-    uniforms: { t: { value: 0 }, k: { value: 0 }, size: { value: size }, rise: { value: rise }, spread: { value: spread }, grow: { value: grow }, hard: { value: hard }, c: { value: new THREE.Color(color) } } })
+    uniforms: { t: { value: 0 }, k: { value: 0 }, size: { value: size }, rise: { value: rise }, spread: { value: spread }, grow: { value: grow }, hard: { value: hard }, c: { value: new THREE.Color(color) }, lum: add ? { value: 1 } : lum } })
   const p = new THREE.Points(g, m); p.frustumCulled = false
   return p
 }
@@ -43,7 +46,7 @@ function drops(n, r, len) {
   const g = new THREE.BufferGeometry(), p = new Float32Array(n * 6), a = new Float32Array(n * 8)
   for (let i = 0; i < n; i++) { const v = [Math.random(), Math.random(), Math.random(), Math.random()]; a.set(v, i * 8); a.set(v, i * 8 + 4); p[i * 6 + 4] = 1 }
   g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('a', new THREE.BufferAttribute(a, 4))
-  const m = new THREE.ShaderMaterial({ vertexShader: RAIN_V, fragmentShader: 'varying float vA; void main(){ gl_FragColor=vec4(.8,.86,.97,vA*.5); }', transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, k: { value: 0 }, len: { value: len }, r: { value: r } } })
+  const m = new THREE.ShaderMaterial({ vertexShader: RAIN_V, fragmentShader: 'uniform float lum; varying float vA; void main(){ gl_FragColor=vec4(lum*vec3(.8,.86,.97),vA*.5); }', transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, k: { value: 0 }, len: { value: len }, r: { value: r }, lum } })
   const l = new THREE.LineSegments(g, m); l.frustumCulled = false
   return l
 }
@@ -123,8 +126,11 @@ export function makeThing(root, spec, i = 0) {
   if (!k) return null
   const t = { id: spec.id || `${spec.use}-${i}`, use: spec.use, at: V(spec.at), r: spec.hit || 0.2, on: !!spec.on, toggle: k.toggle, loop: k.loop, shot: spec.shot || k.shot, shotOff: k.shotOff, level: spec.level ?? k.level,
     name: spec.name || k.name, off: spec.off || k.off, said: spec.said ?? k.said, saidOff: spec.saidOff ?? k.saidOff }
+  lum = spec.lum || { value: 1 }
   k.make?.(t, root, spec)
-  if (spec.part) { let u = t.on ? 1 : 0; const tick = t.tick; t.tick = (dt, c) => { tick?.(dt, c); const n = ease(u, t.on ? 1 : 0, dt, 5); if (Math.abs(n - u) > 1e-5) { u = n; spec.part.set(u) } } }
+  if (spec.part) { let u = t.on ? 1 : 0; if (u) spec.part.set(1); const tick = t.tick; t.tick = (dt, c) => { tick?.(dt, c); const n = ease(u, t.on ? 1 : 0, dt, 5); if (Math.abs(n - u) > 1e-5) { u = n; spec.part.set(u) } } }
+  // A machine's door is opened and shut again to load it.
+  if (spec.load) { let was = t.on, left = 0; const tick = t.tick; t.tick = (dt, c) => { tick?.(dt, c); if (t.on !== was) { was = t.on; left = 2.4 } if (left > 0) { left = Math.max(0, left - dt); spec.load.set(Math.min(1, 1.6 * Math.sin(Math.PI * left / 2.4))) } } }
   if (spec.tick) { const tick = t.tick; t.tick = (dt, c) => { tick?.(dt, c); spec.tick(t, dt, c) } }
   return t
 }

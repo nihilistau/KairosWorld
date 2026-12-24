@@ -12,9 +12,9 @@ from .paint import Canvas, mix, noise, rgb, smooth
 from .raster import normals
 
 NA, NL = 54, 9           # columns round the shoe, steps up each
-KINDS = {                 # lift under the foot, room round it, opening: (middle, half length) along the foot, heights at back, sides, front; ridge: (along, height) from the opening to the toe; tip: where the toe begins to narrow, and how bluntly
-    "sneaker": dict(lift=0.024, room=0.0065, open=(0.205, 0.235), high=(0.080, 0.058, 0.090), ridge=((0.44, 0.090), (0.52, 0.080), (0.63, 0.065), (0.80, 0.051), (0.95, 0.041)), tip=(0.70, 2.1), rough=0.55),
-    "boot": dict(lift=0.024, room=0.0055, open=(0.215, 0.190), high=(0.128, 0.121, 0.128), ridge=((0.40, 0.128), (0.415, 0.108), (0.47, 0.088), (0.60, 0.066), (0.80, 0.046), (0.95, 0.035)), tip=(0.58, 1.75), rough=0.42)}
+KINDS = {                 # lift under the foot, room round it, opening: (middle, half length) along the foot, heights at back, sides, front; split: which columns (share of the way from heel to toe) end at the opening, the rest climb to the ridge: (along, height) from the opening to the toe; tip: where the toe begins to narrow, and how bluntly
+    "sneaker": dict(lift=0.024, room=0.0065, split=0.60, open=(0.205, 0.235), high=(0.080, 0.058, 0.090), ridge=((0.44, 0.090), (0.52, 0.080), (0.63, 0.065), (0.80, 0.051), (0.95, 0.041)), tip=(0.70, 2.1), rough=0.55),
+    "boot": dict(lift=0.026, room=0.0060, split=0.455, open=(0.215, 0.190), high=(0.136, 0.130, 0.136), ridge=((0.40, 0.136), (0.405, 0.112), (0.425, 0.094), (0.48, 0.079), (0.57, 0.066), (0.70, 0.054), (0.84, 0.046), (0.94, 0.038)), tip=(0.66, 2.15), rough=0.42)}
 
 
 class Foot:
@@ -61,20 +61,22 @@ def upper(f, K, k):
     """The upper with its lining turned in, as (rows, columns, 3)."""
     a = np.linspace(0, 2 * np.pi, NA, endpoint=False); z0, x0 = f.outline(a, K["room"]); t0 = z0 / f.L; y0 = spring(t0) - 0.004
     half = np.minimum(a, 2 * np.pi - a); sg = np.where(a <= np.pi, 1, -1); mid, long = K["open"]; back, sides, front = K["high"]
-    ac = 0.60 * np.pi; e = (half / ac).clip(0, 1) * np.pi                       # columns up to ac end at the opening, the rest on the ridge
-    zc, rz, xc, rx = f.shin; boot = K["lift"] > 0.025
-    oz = (zc - (rz + 0.006) * np.cos(e)) if boot else (mid - long * np.cos(e)) * f.L; ox = xc + sg * np.sin(e) ** 0.8 * (rx + (0.006 if boot else 0.010))
+    ac = K["split"] * np.pi; e = (half / ac).clip(0, 1) * np.pi                       # columns up to ac end at the opening, the rest on the ridge
+    zc, rz, xc, rx = f.shin; boot = K["split"] < 0.5
+    oz = (zc - (rz + 0.0045) * np.cos(e)) if boot else (mid - long * np.cos(e)) * f.L; ox = xc + sg * np.sin(e) ** 0.8 * (rx + (0.0045 if boot else 0.010))
     oy = np.interp(e, [0, 0.35, 1.4, 2.5, np.pi], [back, back - 0.004, sides, (sides + front) / 2, front]) * k
     r = ((half - ac) / (np.pi - ac)).clip(0, 1); T, H = np.array(K["ridge"]).T; T = np.r_[oz.max() / f.L, T[1:]]; d = np.r_[0, np.cumsum(np.hypot(np.diff(T) * f.L, np.diff(H)))] / 1.0; d /= d[-1]
     tr, R = np.interp(r ** 0.85, d, T), np.interp(r ** 0.85, d, H) * k; rc = np.interp(tr, f.s, (f.lo + f.hi) / 2 + 0.004); on = half > ac
     z1, x1, y1 = np.where(on, tr * f.L, oz), np.where(on, xc + (rc - xc) * smooth(0, 0.4, r) + sg * 0.0008, ox), np.where(on, R, oy)
-    rows = []; w = smooth(0.42 * np.pi, 0.80 * np.pi, half); p, q = (1.5 if boot else 1.0) * (1 - w) + 1.15 * w, 1.15 * (1 - w) + 0.72 * w
+    rows = []; w = smooth(0.42 * np.pi, (0.62 if boot else 0.80) * np.pi, half); p, q = (1.5 if boot else 1.0) * (1 - w) + 1.15 * w, 1.15 * (1 - w) + 0.72 * w
     for l in np.linspace(0, 1, NL + 1):
         c, s = 1 - np.cos(l * np.pi / 2), np.sin(l * np.pi / 2); rows.append(f.put(z0 + (z1 - z0) * c ** p, x0 + (x1 - x0) * c ** p, y0 + (y1 - y0) * s ** q))
     R = np.stack(rows); over = np.where(on, (-np.arange(NA)) % NA, np.arange(NA))            # leather has no kinks: ease it, both sides together over the ridge
-    for _ in range(6):
+    for _ in range(3 if boot else 6):
         up = np.concatenate([R[1:], np.where(on[:, None], R[-2][over], 2 * R[-1] - R[-2])[None]]); m = (np.roll(R, 1, 1) + np.roll(R, -1, 1) + up + np.concatenate([R[:1], R[:-1]])) / 4
         w = smooth(0, 3, np.arange(NL + 1.0))[:, None, None] * np.where(on, 1, smooth(NL, NL - 3, np.arange(NL + 1.0))[:, None])[..., None]; R = R + 0.5 * w * (m - R)
+    if boot:
+        R[-1] = np.where(on[:, None], (R[-1] + R[-1][over]) / 2, R[-1])           # no slit along the ridge
     rows = list(R); top = rows[-1]; o = np.where(on[:, None], 0, 1.0); m = f.put(oz.mean(), ox.mean(), 0) * [1, 0, 1]; d = (m - top) * [1, 0, 1]; d /= np.linalg.norm(d, axis=1, keepdims=True) + 1e-9
     return np.stack([*rows, top + o * (d * 0.0025 + [0, 0.0018, 0]), top + o * (d * 0.0055 - [0, 0.002, 0]), top + o * (d * 0.007 - [0, 0.028, 0])]), a
 
@@ -87,7 +89,7 @@ def sole(f, K, kind):
         z, x = f.outline(a, K["room"] + g); t = z / f.L
         yy = y + spring(t) * (1.0 if y > -H * 0.5 else 0.75)
         if kind == "boot":                                     # flat under the ball, arched up to the heel block
-            yy = yy - (H - 0.0135) * smooth(0.36, 0.58, t) * (y < -0.004)
+            yy = yy - (H - 0.0135) * smooth(0.40, 0.56, t) * (y < -0.004) + 0.004 * np.exp(-((t - 0.36) / 0.06) ** 2) * (y < -0.004)
             yy = np.where(y < -0.004, np.maximum(yy, -H + spring(t) * 0.75), yy)
         rows.append(f.put(z, x, yy))
     v = np.concatenate([*rows, rows[-1].mean(0, keepdims=True)]); m = len(prof); j = np.arange(n)
@@ -111,7 +113,7 @@ def cord(p, r, seg=4):
 
 def laces(f, U, a, K):
     """A tongue standing out of the opening, and laces crossing over it. U: the upper's rows."""
-    top = U[NL]; ac = 0.60 * np.pi; half = np.minimum(a, 2 * np.pi - a); out = []
+    top = U[NL]; ac = K["split"] * np.pi; half = np.minimum(a, 2 * np.pi - a); out = []
     ridge = top[(half > ac) & (a <= np.pi)]; way = f.lat
     along = np.concatenate([ridge[:5][::-1], ridge[:1] + (ridge[:1] - ridge[1:2]) * 0.4 + [0, 0.004, 0], ridge[:1] - f.ax * 0.014 + [0, 0.017, 0]])
     across = np.linspace(-1, 1, 5); w = np.linspace(0.016, 0.026, len(along))
@@ -148,7 +150,7 @@ def paint(part, kind, colour, size=(1024, 512)):
 
     def line(d, w=0.0007, stitch=True, step=0.0):
         nonlocal col, h
-        d = np.where(on, d, 9); col = col * (1 - 0.35 * np.exp(-(d / w) ** 2))[..., None]; h = h - 0.0005 * np.exp(-(d / w) ** 2) + step * smooth(-0.0004, 0.0008, d) * (d < 1)
+        d = np.where(on, d, 9); col = col * (1 - 0.55 * np.exp(-(d / w) ** 2) + 0.30 * np.exp(-((d - 0.0020) / 0.0009) ** 2))[..., None]; h = h - 0.0007 * np.exp(-(d / w) ** 2) + step * smooth(-0.0004, 0.0008, d) * (d < 1)
         if stitch:
             dash = 0.5 + 0.5 * np.tanh(3 * np.sin((p[..., 0] + p[..., 1] + p[..., 2]) * 2 * np.pi / 0.0034)); col = mix(col, col * 0.82, 0.8 * dash * np.exp(-((d - 0.0024) / 0.0005) ** 2))
     if kind == "sneaker":
@@ -162,9 +164,9 @@ def paint(part, kind, colour, size=(1024, 512)):
             for x in np.linspace(0.40, 0.56, 7):
                 d = np.hypot((t - x) * 0.26, (l - 0.42 - 0.07 * i) * 0.075); col = col * (1 - 0.35 * smooth(0.0011, 0.0006, d) * on)[..., None]
     else:
-        g = np.abs(t - 0.27) - 0.030 - 0.050 * smooth(0.45, 1.0, l); inside = smooth(0.001, -0.001, g * 0.25) * smooth(0.36, 0.40, l) * on      # elastic sides
+        g = np.abs(t - 0.215) - 0.040 - 0.050 * smooth(0.40, 1.0, l); inside = smooth(0.001, -0.001, g * 0.25) * smooth(0.36, 0.40, l) * on      # elastic sides
         rib = np.sin(t * 2 * np.pi / 0.0085); col = col * (1 - inside * (0.30 + 0.22 * rib))[..., None]; h -= inside * (0.0008 - 0.0004 * rib)
-        line(np.where(t > 0.38, (t - 0.545) * 0.26 + 0.45 * side.clip(0, 0.06), 9), step=0.0006)               # the seam over the instep
+        line(np.where(t > 0.40, (t - 0.60) * 0.26 + 0.40 * side.clip(0, 0.07), 9), w=0.0010, step=0.0007)               # the seam over the instep
         line(np.where(l > 0.38, g * 0.25, 9)); line(np.where((t < 0.05), side * 0 + (np.abs(c.where[..., 4]) - 0.006), 9)); line((l - 0.05) * 0.10, stitch=True)
     return c.image(col), c.normal_map(h)
 
@@ -197,7 +199,7 @@ def shoes(b, kind, colour, sole_colour, lace=None):
                 t, n = t[:, ::-1], -n
             if name == "upper":                       # the doubled column shades as one
                 r = np.arange(m) * (NA + 1); s = n[r] + n[r + NA]; s /= np.linalg.norm(s, axis=1, keepdims=True); n[r] = n[r + NA] = s
-                j = np.arange(NA)[np.minimum(a, 2 * np.pi - a) > 0.60 * np.pi]; e = NL * (NA + 1); s = n[e + j] + n[e + NA - j]; s /= np.linalg.norm(s, axis=1, keepdims=True)
+                j = np.arange(NA)[np.minimum(a, 2 * np.pi - a) > K["split"] * np.pi]; e = NL * (NA + 1); s = n[e + j] + n[e + NA - j]; s /= np.linalg.norm(s, axis=1, keepdims=True)
                 for q in range(NL, m):                                    # both sides meet over the ridge without a crease
                     n[q * (NA + 1) + j] = s
             zz = (v - f.heel) @ f.ax / f.L; w = np.zeros((len(v), len(b.sk["names"]))); toe = smooth(0.64, 0.80, zz); w[:, b.bone(f"foot.{side}")] = 1 - toe; w[:, b.bone(f"toe.{side}")] = toe

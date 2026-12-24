@@ -85,9 +85,9 @@ def tress(K, path, out, paint, rng, count=8, spread=0.012, deep=0.005, width=0.0
         cut = rng.uniform(*length); m = max(5, int(len(q) * cut)); q = q[:m]
         h, n = head.lift(q); q = q + n * np.maximum(0, 0.0015 - h)[:, None]
         rise = q - head.mid; rise = rise[:, 1] / np.linalg.norm(rise, axis=1); u = s[:m] / s[m - 1]
-        at = _steps_along(s[:m], np.clip(grow[:m] * 1.6, 0, 1), step, coarse); glow = (1.0, 0.45, 0.15)[lit[j] % 3] if count > 2 else rng.uniform(0.2, 1)
+        at = _steps_along(s[:m], np.clip(grow[:m] * 1.6, 0, 1), step, coarse); glow = (1.0, 0.6, 0.3)[lit[j] % 3] if count > 2 else rng.uniform(0.2, 1)
         col = paint(u, np.cos(a[:m]) * grow[:m], rise, glow); col = np.stack([np.interp(at, u, col[:, i]) for i in range(3)], 1)
-        K.add(q, width * rng.uniform(0.75, 1.25), col, 6 if wisps and rng.random() < 0.5 else rng.integers(4, 6) if wisps or rng.random() < loose else rng.integers(0, 4), steps=at, tip=tip, root=root,
+        K.add(q, width * rng.uniform(0.75, 1.25), col, rng.integers(4, 6) if wisps or rng.random() < loose else rng.integers(0, 4), steps=at, tip=tip, root=root,
               turn=rng.uniform(-0.35, 0.35), out=out[:m], bulge=0.16, begin=begin)
 
 
@@ -137,7 +137,7 @@ def edges(head, line, part, gap):
     return p, q
 
 
-def drawn(K, locks, tones, rng, long=0.060, step=0.0085, close=0.35, flick=0.0, singles=0, wave=0.0015, start=0.05, **paint):
+def drawn(K, locks, tones, rng, length=(0.92, 1.0), long=0.060, tip=0.55, loose=0.3, step=0.0085, close=0.35, flick=0.0, singles=0, wave=0.0015, start=0.05, **paint):
     """The locks one knows a person by, drawn over the portrait: (points in its pixels, height above the skin along
     the lock, strips, how far they spread, strip width). Their waves are in the drawing; the light comes and goes `long` metres apart.
     close: how far a lock draws together at its tip; flick: how far (m) the tip kicks up; singles: loose hairs along each lock; wave: how deep a lock snakes, from `start` m on."""
@@ -145,25 +145,44 @@ def drawn(K, locks, tones, rng, long=0.060, step=0.0085, close=0.35, flick=0.0, 
         q = trace(K.head, pts, height); _, out = K.head.lift(q); t = np.linspace(0, 1, len(q))[:, None]; q = q + out * flick * rng.uniform(0.3, 1.2) * smooth(0.55, 1.0, t) ** 2; o = q - K.head.mid; o[:, 1] *= 0.2; o /= np.linalg.norm(o, axis=1, keepdims=True)
         far = smooth(0.010, 0.035, K.head.lift(q)[0])[:, None]; out = out * (1 - far) + (o * 0.6 + [0, 0, 0.6]) * far; out /= np.linalg.norm(out, axis=1, keepdims=True)
         brush = painter(rng, *tones, **paint); tress(K, q, out, brush, rng, count=n, spread=spread, deep=0.0035, width=w, size=wave, long=long * rng.uniform(0.85, 1.2), phase=rng.uniform(0, 6.28), start=start, curl=0,
-              loose=0.3, step=step, coarse=step * 1.4, length=(0.94, 1.0) if close < 0.5 else (0.78, 1.0), close=close, begin=0.03, root=0.35)
+              loose=loose, tip=tip, step=step, coarse=step * 1.4, length=length, close=close, begin=0.03, root=0.35)
         for _ in range(singles if n > 1 else 0):                # hairs that leave the lock on the way
             on = _steps(q); on = on / on[-1]; side, _ = _frame(q, out); away = smooth(0.2, 1.0, on)[:, None]
             K.add(q + side * away * rng.normal(0, 1.6 * spread) + out * away * rng.uniform(0.001, 0.007), 0.0011, brush(np.linspace(0, 1, 7), np.full(7, 0.6), np.zeros(7), 0.9), 7, segments=6, tip=0.15, root=0.7, out=out, bulge=0.0)
 
 
+def _tuck(head, side, ends):
+    """Leads a path that would cover the lower half of the ear on that side round behind it: over its top, down
+    behind the lobe, and forward again on the way to the tips (ends: their heights over the eyes)."""
+    p = head.ears[side]; sign = 1 if side == "L" else -1; a = head.angle(p) * sign; lo, hi = np.percentile(a, 5), np.percentile(a, 95)
+    low, high = p[:, 1].min(), p[:, 1].max(); wide = np.abs(p[:, 0] - head.mid[0]).max() + 0.002; reach = 0.55 * (low - head.eye[1] - np.mean(ends))
+
+    def led(q, w):                                             # w: the strip's width; the broad inner ones go behind the whole ear
+        mid = high if w > 0.02 else low + 0.75 * (high - low); clear = hi + np.degrees(0.6 * w / 0.085)
+        now = head.angle(q) * sign; k = smooth(low - reach, low - 0.006, q[:, 1]) * smooth(mid + 0.022, mid, q[:, 1]) * smooth(lo - 24, lo - 8, now)
+        t = np.radians(sign * k * np.maximum(0, clear - now)); x, z = q[:, 0] - head.mid[0], q[:, 2] - head.mid[2]
+        q = np.column_stack([head.mid[0] + x * np.cos(t) + z * np.sin(t), q[:, 1], head.mid[2] - x * np.sin(t) + z * np.cos(t)]); now = head.angle(q) * sign
+        over = smooth(low - 0.012, low + 0.004, q[:, 1]) * smooth(high + 0.020, high, q[:, 1]) * smooth(lo - 14, lo - 2, now) * smooth(hi + 4, hi - 8, now); x = q[:, 0] - head.mid[0]      # over the ear, not through it
+        q[:, 0] += over * sign * np.maximum(0, wide - x * sign)
+        return q
+    return led
+
+
 def long_hair(head, line, part, sides, tones, seed=1, gap=0.025, back_end=(-0.20, -0.25), wave=(0.013, 0.10), count=6, width=0.011, spread=0.011, below=(0.02, -0.06),
-              front_left=(100, 62), front_right=(72, 58), crown=0.020, strays=45, flick=0.022, dim=(0.40, 0.75), hollow=0.85, warm=1.0, curl=0.25, step=0.0105, inner=1.0):
+              front_left=(100, 62), front_right=(72, 58), crown=0.020, strays=45, flick=0.022, dim=(0.40, 0.75), hollow=0.85, warm=1.0, curl=0.25, step=0.0105, inner=1.0, tips=0.0, ears="", close=0.42, tip=0.55, open_=0.35, length=(0.80, 1.0), rim_wide=0.006, thread=0.0011):
     """Long hair with a side parting. part: how far (m) toward her left the parting sits, at the front;
     sides: {'L': outline, 'R': outline} as `fall` wants them, 'ends': tip heights (left, right) of the front locks;
     tones: (dark, mid, light, sheen, its strength); front_left / front_right: (where the front locks leave the
     skull, where they hang), degrees; flick: how far tips may kick outward; wave: (depth, crest to crest); below: where the
     waves begin and are full, metres over the eyes; count, width, spread: the strips of an outer tress; inner: under 1 the mass
-    stays inside the outline, for locks drawn over it."""
-    r = np.random.default_rng(seed); K = Locks(head); outer = []; brush = lambda d: painter(r, *tones, dim=d, hollow=hollow, warm=warm)
-    ridge, rim = edges(head, line, part, 0.0085)
+    stays inside the outline, for locks drawn over it; tips: how far the ends lighten; ears: the sides ("L", "R") on which hair is tucked behind the ear;
+    close, tip: how far an outer tress draws together at its end and each of its strips narrows, small = one soft point; open_: share of its strips that part into
+    threads; length: how unevenly they end; rim_wide: width of the first hairs along the hairline; thread: of the loose single ones."""
+    r = np.random.default_rng(seed); K = Locks(head); outer = []; brush = lambda d: painter(r, *tones, dim=d, hollow=hollow, warm=warm, tips=tips); tucks = {s: _tuck(head, s, sides["ends"][s == "R"]) for s in ears}
+    ridge, rim = edges(head, line, part, 0.0066)
     # roots, depth in the mass, strips to a tress, strip width, spread, step, brightness, share of open strands, taper at the root, start of the pattern
     layers = [(roots(head, line, gap * 1.15, seed=seed), 0.42, 2, 0.036, 0.013, 0.024, dim[0], 0.0, 0.3, 0.06), (roots(head, line, gap * 1.08, seed=seed + 1), 0.72, 3, 0.022, 0.012, 0.014, dim[1], 0.15, 0.2, 0.06),
-              (roots(head, line, gap, seed=seed + 2), 1.0, count, width, spread, step, 1.0, 0.35, 0.25, 0.04), (ridge, 0.90, 2, 0.012, 0.004, 0.020, 1.0, 0.3, 0.12, 0.0), (rim, 0.80, 2, 0.006, 0.004, 0.016, 0.95, 0.5, 0.08, 0.015)]
+              (roots(head, line, gap, seed=seed + 2), 1.0, count, width, spread, step, 1.0, open_, 0.25, 0.04), (ridge, 0.90, 2, 0.012, 0.004, 0.020, 1.0, 0.3, 0.12, 0.0), (rim, 0.80, 2 if rim_wide > 0.005 else 3, rim_wide, 0.004, 0.016, 0.95, 0.5, 0.08, 0.015)]
     for layer, (p, f, n, w, wide, fine, d, loose, root, begin) in enumerate(layers):
         back = np.clip((head.mid[2] + 0.045 - p[:, 2]) / 0.11, 0, 1); s = p[:, 0] - part * (1 - back); edge = layer > 2
         ok = np.abs(s) > (0.0 if edge else 0.012)
@@ -183,11 +202,14 @@ def long_hair(head, line, part, sides, tones, seed=1, gap=0.025, back_end=(-0.20
                              crown=crown * (1 + 0.25 * np.exp(-abs(x) / 0.02)), flick=r.uniform(-0.2, 1) * flick)
             if len(path) < 7:
                 continue
+            side = "L" if left else "R"
+            if side in tucks:
+                path = tucks[side](path, w)
             path, out = _finer(path, out)
             tress(K, path, out, brush(d), r, count=n, spread=wide, width=w, size=wave[0] * r.uniform(0.8, 1.25) * (0.35, 0.6, 1, 1, 1)[layer], long=wave[1] * r.uniform(0.94, 1.08), below=below, curl=curl,
-                  phase=2.2 * np.radians(sign * rest) + 0.8 * min(layer, 2) + r.uniform(-0.25, 0.25), step=fine, coarse=0.030, loose=loose, root=root, begin=begin, wisps=layer == 4, length=(0.80, 1.0))
+                  phase=2.2 * np.radians(sign * rest) + 0.8 * min(layer, 2) + r.uniform(-0.25, 0.25), step=fine, coarse=0.030, loose=loose, root=root, begin=begin, wisps=layer == 4, length=length if layer == 2 else (0.80, 1.0), **(dict(close=close, tip=tip) if layer == 2 else {}))
             if layer == 2:
                 outer.append((path, out))
     for _ in range(strays):
-        stray(K, *outer[r.integers(len(outer))], brush(0.75), r)
+        stray(K, *outer[r.integers(len(outer))], brush(0.75), r, width=thread, **(dict(size=0.009, step=0.007) if close < 0.4 else {}))
     return K

@@ -208,7 +208,8 @@ one Python file on a small Blender kit, and its light is computed once and saved
 soft lamp light in a crowded room can't be worked out live on an ordinary card. Doors, exits, seats and
 lamps are named in the model file itself, so the game needs no list per place and a model can be redone
 without touching the app. They are found by place id, so another world's cafe or library with the same
-id gets the model too, and any place without one still works.
+id gets the model too, and any place without one still works. Only mirrors are worked out live: a wet
+road or a polished floor has to follow the eye, so those surfaces show a second, small picture of the place.
 
 **2026-12-23 — Avatar clothes are simulated once per pose, not live.** Each garment is cut from the body,
 settled by a small C solver (`tools/world3d/people/cloth.c`, needs `cc` when baking) for every pose, and
@@ -219,4 +220,21 @@ pose means a new bake (unless it borrows another's folds, as `perch` does from `
 **2026-12-23 — What the house models don't say yet is written down beside the code, not in the models.**
 The first round of models has no marks for doors, taps or switches, so `ui/src/play/house.js` lists them
 per place id. A mark in a model always wins over the list, so each entry can be dropped once its model
-carries the mark, and a world with its own models needs no list at all.
+carries the mark, and a world with its own models needs no list at all. (2026-12-24: the models now carry them,
+and the list is down to details such as where water starts.)
+
+**2026-12-23 — The house is modelled in code and its light is baked.** Every place is a Python file that
+builds the room in Blender from the painter's own camera, found from points in the painting; no pixel of a
+painting goes into a model. The lamplight is computed once and stored with the model, because a dozen soft
+lamps in a room full of cloth cannot be worked out live next to a chat model on the same card. The price is
+that light belongs to one hour, the painted evening, and that a moved thing needs a new bake. Finished models
+are files of the world (`worlds/<id>/scene3d`), so another world can bring its own and a world without any keeps its pictures.
+
+**2026-12-23 — The Map and the location view are two different things.** The Map shows a small house on a
+plinth, cut open, with little figures for who is where, and is for finding your way. The location view is
+the full model with the full avatars, and takes the place of the location's pictures. They share the models,
+the Map through a light copy, so the two never disagree.
+
+**2026-12-23 — Avatars start from MakeHuman's CC0 data.** Its base mesh, shape targets and skeleton give a
+sound body and a rig other tools know, and CC0 leaves this repository free of conditions. What makes them
+the people in the paintings (face shape, skin, hair, clothes, manner of moving) is our own.

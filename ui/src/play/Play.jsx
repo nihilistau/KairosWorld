@@ -47,8 +47,12 @@ export default function Play({ world, user, room, live, busy, error, onSend, onD
     const info = Object.fromEntries([...(r?.people || []), ...(r?.away || [])].map((p) => [p.id, p]))
     return m.places.flatMap((p) => p.people.map((x) => ({ id: x.id, name: x.name, you: x.you, place: p.id, doing: x.doing || '', mood: info[x.id]?.mood, outfit: info[x.id]?.outfit })))
   }, [])
+  // Answers can come late: one asked for before the last move, or before a newer one, is out of date.
+  const asked = useRef({ last: 0, from: 0 })
   const refresh = useCallback(async () => {
-    const m = await api.map(world, user)
+    const A = asked.current, n = ++A.last, m = await api.map(world, user)
+    if (n < A.from) return m
+    A.from = n
     setMap(m); R.current.map = m
     game.current?.source.world(m)
     await game.current?.sync(people(m))
@@ -57,6 +61,7 @@ export default function Play({ world, user, room, live, busy, error, onSend, onD
 
   // Walking about is told to the engine once you have settled in a room (or speak in it).
   const pending = useRef(null)
+  const moving = useRef(0)     // moves the engine has not answered yet
   const commit = useCallback(async () => {
     const p = pending.current
     if (!p) return
@@ -64,9 +69,10 @@ export default function Play({ world, user, room, live, busy, error, onSend, onD
     if (p.to === R.current.map?.here) return
     try {
       const with_ = R.current.follow.filter((id) => R.current.map?.with_you?.includes(id))
-      await api.move(world, user, p.to, with_)
+      moving.current++
+      await api.move(world, user, p.to, with_); asked.current.from = asked.current.last + 1
       await refresh(); onReload()
-    } catch (e) { onError(e.message); await refresh().catch(() => {}) }
+    } catch (e) { onError(e.message); await refresh().catch(() => {}) } finally { moving.current-- }
   }, [world, user, refresh, onReload, onError])
   const arrived = useCallback((p) => {
     setPlace({ id: p.id, name: p.name }); setMenu(null); setPrompt(null); setDone([])
@@ -83,7 +89,7 @@ export default function Play({ world, user, room, live, busy, error, onSend, onD
       if (travel || to !== R.current.map?.here) {
         clearTimeout(pending.current?.timer); pending.current = null
         const with_ = R.current.follow.filter((id) => R.current.map?.with_you?.includes(id))
-        await api.move(world, user, to, with_)
+        await api.move(world, user, to, with_); asked.current.from = asked.current.last + 1
         await refresh()
         onReload()
       }
@@ -131,7 +137,7 @@ export default function Play({ world, user, room, live, busy, error, onSend, onD
   // The engine moved you (a story, the map in another window): go there.
   useEffect(() => {
     const here = map?.here, g = game.current
-    if (state === 'ready' && here && g?.here && !pending.current && g.here.id !== here && !fade) { setFade(true); setTimeout(() => g.enter(here, { from: g.here.id }).finally(() => setFade(false)), 400) }
+    if (state === 'ready' && here && g?.here && !pending.current && !moving.current && g.here.id !== here && !fade) { setFade(true); setTimeout(() => (pending.current ? Promise.resolve() : g.enter(here, { from: g.here.id })).finally(() => setFade(false)), 400) }
   }, [map?.here])
 
   useEffect(() => { const s = game.current?.sound; if (s) for (const k of ['all', 'world', 'voices']) s.set(k, prefs[k]) }, [prefs.all, prefs.world, prefs.voices])
@@ -266,7 +272,7 @@ export default function Play({ world, user, room, live, busy, error, onSend, onD
       const key = f ? f.thing?.id || f.exit?.to || f.person?.id || (f.seat && `${f.seat.x},${f.seat.z}`) : g.controls.seat ? 'up' : ''
       if (key !== overlay.key) {
         overlay.key = key
-        setPrompt(!key ? null : f?.thing ? { do: f.thing.on && f.thing.toggle ? f.thing.off : f.thing.name } : f?.exit ? { do: f.exit.travel >= 5 ? `Leave for ${f.exit.label}` : `${{ slide: 'Slide the door open to', lift: 'Open the garage door to', open: 'Go to', path: 'Go to' }[f.exit.kind] || 'Open the door to'} the ${f.exit.label.toLowerCase()}` } : f?.person ? { do: `${f.person.name}…` } : f?.seat ? { do: /lie|recline/.test(f.seat.kind) ? 'Lie down' : f.seat.kind === 'float' ? 'Get in the water' : 'Sit down' } : { do: 'Get up' })
+        setPrompt(!key ? null : f?.thing ? { do: f.thing.on && f.thing.toggle ? f.thing.off : f.thing.name } : f?.exit ? { do: f.exit.travel >= 5 ? `Leave for ${f.exit.label}` : `${{ slide: 'Slide the door open to', lift: 'Open the garage door to', gate: 'Open the gate to', open: 'Go to', path: 'Go to' }[f.exit.kind] || 'Open the door to'} the ${f.exit.label.toLowerCase()}` } : f?.person ? { do: `${f.person.name}…` } : f?.seat ? { do: /lie|recline/.test(f.seat.kind) ? 'Lie down' : f.seat.kind === 'float' ? 'Get in the water' : 'Sit down' } : { do: 'Get up' })
       }
     }
   }

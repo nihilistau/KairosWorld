@@ -175,7 +175,7 @@ def frond_sheet(color, lit=(0.60, 0.60, 0.32), leaflets=26, spread=0.94, ratio=0
 
 
 @tex.cached
-def tuft_sheet(color, tip=(0.42, 0.42, 0.20), blades=15, seed=1, w=1024, h=256, fat=1.0):
+def tuft_sheet(color, tip=(0.42, 0.42, 0.20), blades=15, seed=1, w=1024, h=256, fat=1.0, lean=0.30):
     """Eight tufts of grass side by side, dark at the root, cut out by alpha."""
     r = tex.rng(seed); k = 2
     base = np.asarray(color)
@@ -185,7 +185,7 @@ def tuft_sheet(color, tip=(0.42, 0.42, 0.20), blades=15, seed=1, w=1024, h=256, 
         im = Image.new("RGB", (c, H), _ink(base, 0.6)); a = Image.new("L", (c, H), 0)
         d, m = ImageDraw.Draw(im), ImageDraw.Draw(a)
         for i in range(blades):
-            x = c * (0.14 + 0.72 * r.random()); L = H * (0.45 + 0.52 * r.random()); ang = r.normal(0, 0.30); W = c * 0.045 * fat * (0.7 + 0.6 * r.random())
+            x = c * (0.14 + 0.72 * r.random()); L = H * (0.45 + 0.52 * r.random()); ang = r.normal(0, lean); W = c * 0.045 * fat * (0.7 + 0.6 * r.random())
             t = np.linspace(0, 1, 9); b = ang + ang * 1.5 * t ** 1.5
             cx, cy = x + np.cumsum(np.sin(b)) * L / 9, H - np.cumsum(np.cos(b)) * L / 9
             cx = cx - max(0, cx.max() - c * 0.97) + max(0, c * 0.03 - cx.min())      # stay inside the cell
@@ -225,6 +225,45 @@ def wet_leaf_sheet(color, lit=(0.62, 0.62, 0.30), shine=0.5, drops=34, seed=2, w
             d.ellipse([px - s, py - s * 1.6, px + s, py + s * 1.6], fill=(238, 232, 205))
         out[:, i * cw:(i + 1) * cw] = np.asarray(im, np.float32) / 255
     return out
+
+
+@tex.cached
+def paddle_sheet(color, lit=(0.46, 0.42, 0.20), rim=(0.62, 0.55, 0.32), drops=9, seed=2, w=1024, h=512):
+    """Eight matt paddle leaves side by side (shape "paddle"), stalk at the bottom: a pale midrib, side veins with a darker fold
+    beside each, a thin lit edge on one side, and a few beads of rain lying along the veins."""
+    r = tex.rng(seed); cw = w // 8
+    out = np.zeros((h, w, 3))
+    t = 1 - (np.arange(h)[:, None] + 0.5) / h
+    x = ((np.arange(cw)[None, :] + 0.5) / cw - 0.5) * 2 / 0.88
+    for i in range(8):
+        s = 1 if i % 2 else -1
+        c = np.asarray(color) * (0.70 + 0.55 * r.random()); young = (0.34 if i in (2, 5) else 0.0) + 0.10 * r.random()
+        c = c * (1 - young) + np.asarray(lit) * young
+        n = tex.fbm(h, cw, 5, 3, 4, seed + i)
+        tone = np.where(x * s > 0, 1.16, 0.80) * (0.72 + 0.42 * t) * (1 + 0.55 * (n - 0.5))
+        phase = (t * 11 - np.abs(x) ** 1.3 * 1.1) * 2 * np.pi
+        vein, fold = (0.5 + 0.5 * np.cos(phase)) ** 14, (0.5 + 0.5 * np.cos(phase - 0.9)) ** 4
+        rib = np.exp(-(x / 0.05) ** 2) * (1 - 0.7 * t)
+        edge = np.exp(-((x * s - 0.90) / 0.07) ** 2) * np.clip((tex.fbm(h, cw, 4, 2, 3, seed + 40 + i) - 0.40) * 5, 0, 1)
+        a = c * (tone * (1 - 0.20 * fold))[..., None] + np.asarray(rim) * (rib * 0.22 + vein * (1 - np.abs(x)).clip(0, 1) * 0.07 + edge * 0.42)[..., None]
+        im = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)); d = ImageDraw.Draw(im)
+        for _ in range(int(r.integers(0, 2 * drops + 1))):
+            px, py, q, side = cw * (0.5 + r.normal(0, 0.18)), h * (0.1 + 0.8 * r.random()), 0.7 + 1.6 * r.random() ** 2, 1 if r.random() < 0.5 else -1
+            d.line([px, py, px + side * q * 2.2, py - q * 2.4], fill=(214, 205, 176), width=max(1, int(q)))
+        out[:, i * cw:(i + 1) * cw] = np.asarray(im, np.float32) / 255
+    return out
+
+
+@tex.cached
+def plate_sheet(color=(0.20, 0.165, 0.145), light=(0.72, 0.55, 0.40), seed=6, size=512):
+    """Knobbly wet bark, running along V: short plates of different tone with dark cracks round them, and here and there a wet edge
+    that shines."""
+    n = tex.fbm(size, size, 7, 9, 4, seed, 0.6); m = tex.fbm(size, size, 13, 9, 4, seed + 9, 0.6)
+    crack = np.exp(-(np.minimum(np.abs(n - 0.5), np.abs(m - 0.5)) / 0.018) ** 2)
+    plate = 0.55 + 0.9 * np.round(n * 9) / 9 * (0.7 + 0.6 * np.round(m * 7) / 7)
+    e = np.clip((np.roll(n + m, 4, 1) - (n + m)) * 6, 0, 1) * np.clip((tex.fbm(size, size, 6, 5, 3, seed + 20) - 0.52) * 7, 0, 1)
+    c = np.asarray(color) * (plate * (1 - 0.72 * crack))[..., None]
+    return np.clip(c + np.asarray(light) * (e * 1.3)[..., None], 0, 1)
 
 
 @tex.cached
@@ -286,6 +325,8 @@ class Greenery:
         t = np.linspace(0, 1, seg + 1)
         prof = {"oval": np.sin(np.pi * np.clip(t, 0.0, 1) ** 0.78) * 1.0 + 0.07 * (1 - t),
                 "round": np.sin(np.pi * np.clip(t, 0.0, 1) ** 0.95) ** 0.7 + 0.07 * (1 - t),
+                "paddle": np.minimum(1, 0.10 + 1.12 * t ** 0.85) * (1 - t ** 7) ** 0.75,
+                "tongue": np.minimum(1, 0.50 + 1.3 * t) * (1 - t ** 5) ** 0.8,
                 "strap": np.minimum(1, 0.62 + 1.3 * t) * (1 - t ** 3.2),
                 "blade": (1 - t) ** 0.75,
                 "needle": np.sin(np.pi * np.clip(0.12 + 0.88 * t, 0, 1)) ** 0.8}[shape]
@@ -753,10 +794,9 @@ def petal_white():
     return mat("petal-white", (1, 1, 1), 0.6, image=petal_sheet(), emit="image", emit_strength=0.07, double=True)
 
 
-def frangipani_flower(size=0.075, seed=1, petal=None):
+def frangipani_flower(size=0.075, seed=1, petal=None, nu=4, nv=6):
     """One five-petalled flower facing +Z, petals overlapping like a pinwheel."""
     v, f, uv = [], [], []
-    nu, nv = 4, 6
     for k in range(5):
         a = k / 5 * 2 * math.pi + 0.2 * (seed % 5)
         o = len(v)
@@ -915,9 +955,10 @@ def lawn(w=4.0, d=4.0, near=(0.0, -2.0), seed=11, blades=14000, tall=0.05, color
 # -- drawn foliage ---------------------------------------------------------------------------------------------
 
 
-def tufts(points, tall=0.09, wide=0.13, color=(0.17, 0.215, 0.105), tip=(0.42, 0.42, 0.20), seed=11, sheet=1, blades=15, fat=1.0):
+def tufts(points, tall=0.09, wide=0.13, color=(0.17, 0.215, 0.105), tip=(0.42, 0.42, 0.20), seed=11, sheet=1, blades=15, fat=1.0, lean=0.30):
     """Grass from drawn tufts standing at `points` (N, 2 or 3): two triangles each, about fifteen blades. `tall` and `wide`
-    may be one number per tuft; close to the eye use fewer, fatter `blades`."""
+    may be one number per tuft; close to the eye use fewer, fatter `blades`. `lean`: how far the
+    blades fall apart."""
     g = Greenery(seed); r = g.r
     p = np.asarray(points, float); n = len(p)
     if p.shape[1] == 2:
@@ -925,7 +966,7 @@ def tufts(points, tall=0.09, wide=0.13, color=(0.17, 0.215, 0.105), tip=(0.42, 0
     k = 0.75 + 0.5 * r.random(n)
     turn = np.where(r.random(n) < 0.5, 1, -1) * math.pi / 2 + r.normal(0, 0.55, n)       # broadside to the painter, more or less
     g.cards(p, turn, 1.50 - 0.35 * r.random(n), np.asarray(tall) * k, np.asarray(wide) * k, 8, 1, 0.25, 0.0, 0, None, 1, True)
-    m = mat(f"grass-tufts-{color}-{tip}-{blades}", (1, 1, 1), 0.8, image=tuft_sheet(color, tip, blades, sheet, fat=fat), double=True, alpha_image="cut", cut=8)
+    m = mat(f"grass-tufts-{color}-{tip}-{blades}", (1, 1, 1), 0.8, image=tuft_sheet(color, tip, blades, sheet, fat=fat, lean=lean), double=True, alpha_image="cut", cut=8)
     o = g.mesh("grass-tufts", m)
     o.visible_diffuse = o.visible_shadow = False       # each stands in open light; the dark at the root is drawn
     return o
@@ -1023,14 +1064,25 @@ def straps(g, x, y, h, spread, n, w=0.045, stiff=0.35, lean=0.0):
     g.leaves(np.stack([x + np.cos(a) * q, y + np.sin(a) * q, np.zeros(n)], 1), a, lift, L, w * (0.7 + 0.5 * r.random(n)), "strap", 5, droop, 0.32, None, 0.35, 0.25, (x, y, -0.1))
 
 
-def rosette(g, tip, along, n=11, length=0.5, width=0.15, low=-0.5, high=1.1, droop=1.1, seg=5):
+def tongues(g, x, y, h, n, w=0.07, reach=0.25, curl=0.9, towards=None):
+    """A clump of broad leaves with round tips at (x, y), added to `g`, each going its own way: some stand, some curl right over.
+    `towards` (radians) is the side most of them lean to."""
+    r = g.r
+    a = r.random(n) * 6.283 if towards is None else towards + r.normal(0, 1.1, n)
+    q = reach * 0.45 * np.sqrt(r.random(n)); b = r.random(n) * 6.283
+    up = r.random(n)
+    g.leaves(np.stack([x + np.cos(b) * q, y + np.sin(b) * q, np.zeros(n)], 1), a, 0.85 + 0.65 * up, h * (0.75 + 0.55 * r.random(n)) * (0.85 + 0.35 * up), w * (0.65 + 0.6 * r.random(n)),
+             "tongue", 7, 0.7 + 2.0 * r.random(n) ** 1.5, 0.30, r.normal(0, 0.55, n), curl, 0.25, (x, y, -0.1))
+
+
+def rosette(g, tip, along, n=11, length=0.5, width=0.15, low=-0.5, high=1.1, droop=1.1, seg=5, shape="oval"):
     """Long leaves whorled round a branch tip, added to the Greenery `g`: upper ones stand, lower ones hang."""
     r = g.r
     d = np.asarray(along, float); d = d / np.linalg.norm(d)
     k = (np.arange(n) + 0.5) / n
     a = np.arange(n) * 2.39996 + r.random() * 6
     lift = high + (low - high) * k + r.normal(0, 0.15, n) + 0.35 * np.cos(a - math.atan2(d[1], d[0])) * d[2]
-    g.leaves(np.asarray(tip) - d * (k * 0.08)[:, None], a, lift, length * (0.70 + 0.45 * r.random(n)) * (0.72 + 0.36 * k), width * (0.8 + 0.35 * r.random(n)), "oval", seg,
+    g.leaves(np.asarray(tip) - d * (k * 0.08)[:, None], a, lift, length * (0.70 + 0.45 * r.random(n)) * (0.72 + 0.36 * k), width * (0.8 + 0.35 * r.random(n)), shape, seg,
              droop * (0.7 + 0.6 * r.random(n)), 0.30, None, 0.25)
 
 
@@ -1089,10 +1141,11 @@ def foliage(rect, crowns, color, lit, leaf=7.0, density=1.0, seed=1, scale=1.0, 
 
 
 @tex.cached
-def crown(rect, limbs, masses, color, lit, bark=(0.13, 0.115, 0.12), rim=None, leaf=13.0, seed=1, scale=1.25, soft=0.35, twigs=1.0, fill=1.0):
+def crown(rect, limbs, masses, color, lit, bark=(0.13, 0.115, 0.12), rim=None, leaf=13.0, seed=1, scale=1.25, soft=0.35, twigs=1.0, fill=1.0, loose=0.0):
     """One big tree seen from under it, drawn on a clear sheet covering the picture's pixels `rect`: `limbs` are ((x, y, width), ...)
     paths that fork into twigs along their outer half, each twig set with narrow leaves and ending in a whorl of them; `masses`
-    (cx, cy, rx, ry) are the thick of the crown behind. `rim` is the colour of lamplight on the right side of the bark, near the foot."""
+    (cx, cy, rx, ry) are the thick of the crown behind. `rim` is is the colour of lamplight on the right side of the bark, near the foot.
+    `loose` 0..1: small oval leaves strewn in clusters instead of whorls that all start from one point."""
     r = tex.rng(seed); k = 2 * scale
     x0, y0, x1, y1 = rect; W, H = int((x1 - x0) * k), int((y1 - y0) * k)
     base, hi = np.asarray(color), np.asarray(lit)
@@ -1100,14 +1153,15 @@ def crown(rect, limbs, masses, color, lit, bark=(0.13, 0.115, 0.12), rim=None, l
     d, m = ImageDraw.Draw(img), ImageDraw.Draw(al)
 
     def blade(x, y, a, L, tone):
-        A, B, _mid = _leaf_shape((x - x0) * k, (y - y0) * k, a, L * k, L * k * (0.26 + 0.12 * r.random()), r.normal(0, 0.35), 7, 0.85)
+        A, B, _mid = _leaf_shape((x - x0) * k, (y - y0) * k, a, L * k, L * k * (0.26 + 0.16 * loose + 0.12 * r.random()), r.normal(0, 0.35), 7, 0.85)
         up = 0.55 + 0.45 * math.cos(a)                   # the half that faces the sky is the lighter one
         for q, t in ((A, tone * (0.6 + 0.5 * up)), (B, tone * (1.05 - 0.5 * up))):
             d.polygon(q, fill=_ink(base * (0.75 + 0.5 * t) * (1 - t * t) + hi * t * t)); m.polygon(q, fill=255)
 
     def whorl(x, y, a, n, L, tone):
         for i in range(n):
-            blade(x, y, a + (i - (n - 1) / 2) * (2.6 / n) + r.normal(0, 0.18), L * (0.65 + 0.5 * r.random()), np.clip(tone + r.normal(0, 0.16), 0, 1))
+            j = r.normal(0, 1.15 * L * loose, 2) if loose else (0.0, 0.0)
+            blade(x + j[0], y + j[1], a + (i - (n - 1) / 2) * (2.6 / n) + r.normal(0, 0.18 + 0.7 * loose), L * (0.65 + 0.5 * r.random()), np.clip(tone + r.normal(0, 0.16), 0, 1))
 
     def stem(path, c, side=0.0):
         for (ax, ay, aw), (bx, by, bw) in zip(path, path[1:]):
@@ -1197,3 +1251,28 @@ def tall_palm(h=5.0, frond=2.2, fronds=20, width=0.95, seed=9, green="deep", lit
         paths.append(_bend(p[-1], (math.cos(a) * math.cos(lift), math.sin(a) * math.cos(lift), math.sin(lift)), frond * (0.85 + 0.25 * r.random()), 8, 0.9 + 0.6 * k, 0.02, r))
     g.fronds(paths, width, hang)
     return [g.mesh("tallpalm-fronds", frond_mat(green, lit, leaflets, 0.94, ratio, 1.0, 2, bright)), b.mesh("tallpalm-trunk", bark_mat(bark))]
+
+
+def feather_palm(h=5.0, frond=2.4, fronds=30, leaflets=44, long=0.62, wide=0.045, seed=9, green=(0.13, 0.15, 0.135), lit=(0.34, 0.37, 0.32), trunk=0.09, lean=(0.0, 0.0), bark=(0.20, 0.19, 0.19), top=1.30, low=-0.55, sag=1.0):
+    """A tall palm whose leaflets are real, each hanging on its own from the rib: for a palm that stands against the sky, where every
+    one of them shows. `top` and `low`: how steeply the youngest and the oldest fronds set out (radians). Four triangles a leaflet."""
+    g, b, w = Greenery(seed), Greenery(seed), Greenery(seed); r = g.r
+    p = np.array(_bend((0, 0, 0), (lean[0], lean[1], 1), h, 14, 0, 0.012, r), float)
+    b.stem(p, trunk * (np.linspace(1.15, 0.8, 15) + 0.05 * (np.arange(15) % 2)), sides=8)
+    n2 = leaflets // 2
+    for i in range(fronds):
+        k = (i + 0.5) / fronds; a = i * 2.39996 + r.normal() * 0.15; lift = top + (low - top) * k ** 1.15
+        q = np.array(_bend(p[-1] - (0, 0, 0.10 * k), (math.cos(a) * math.cos(lift), math.sin(a) * math.cos(lift), math.sin(lift)), frond * (0.85 + 0.25 * r.random()), 9, sag * (0.75 + 0.45 * k), 0.02, r), float)
+        w.stem(q, 0.018, 0.004, 3)
+        t = np.clip(np.repeat(np.linspace(0.13, 0.99, n2), 2) + r.normal(0, 0.008, n2 * 2), 0.02, 1.0)
+        u = t * (len(q) - 1); m = np.minimum(u.astype(int), len(q) - 2)
+        at = q[m] + (q[m + 1] - q[m]) * (u - m)[:, None]
+        T = q[m + 1] - q[m]; T /= np.linalg.norm(T, axis=1, keepdims=True)
+        S = np.cross(T, (0, 0, 1.0)); S /= np.linalg.norm(S, axis=1, keepdims=True) + 1e-9
+        side = np.tile([1.0, -1.0], n2)[:, None]
+        out = (1.10 - 0.72 * t + r.normal(0, 0.10, len(t)))[:, None]
+        d = T * np.cos(out) + S * side * np.sin(out); d /= np.linalg.norm(d, axis=1, keepdims=True)
+        size = np.sin(np.pi * np.clip(0.20 + 0.68 * t, 0, 1)) * (0.80 + 0.35 * r.random(len(t)))
+        g.leaves(at, np.arctan2(d[:, 1], d[:, 0]), np.arcsin(np.clip(d[:, 2], -1, 1)), long * size, wide * (0.75 + 0.5 * r.random(len(t))), "strap", 2, 0.75 + 0.7 * r.random(len(t)), None, None, 0.06, 0.35, (p[-1][0], p[-1][1], h - 0.5))
+    leaf = mat(f"feather-{green}-{lit}", (1, 1, 1), 0.8, image=strap_sheet(green, lit, 0.4), double=True)
+    return [g.mesh("tallpalm-leaves", leaf), w.mesh("tallpalm-ribs", mat("tallpalm-rib", (0.17, 0.18, 0.13), 0.9)), b.mesh("tallpalm-trunk", bark_mat(bark))]

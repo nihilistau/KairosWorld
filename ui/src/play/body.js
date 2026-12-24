@@ -38,6 +38,7 @@ export const REST = {
   shL: 0, shR: 0,                                   // shrug
   hLx: 0.24, hLy: 0.80, hLz: 0.06, hRx: -0.24, hRy: 0.80, hRz: 0.06,  // wrists
   eL: 0.25, eR: 0.25,                               // elbows out (1 = straight sideways)
+  round: 0,                                         // lips, while the mouth is open
   tL: 0, tR: 0, bL: 0, bR: 0,                       // hand twist and bend
   cL: 0.28, cR: 0.28,                               // finger curl
   fLx: 0.1, fLy: 0, fLz: 0, fRx: -0.1, fRy: 0, fRz: 0, pL: 0, pR: 0,  // feet, and toe pitch
@@ -252,8 +253,8 @@ export class Body {
     for (const m of this.morphs) {
       const d = m.morphTargetDictionary, w = m.morphTargetInfluences
       const set = (names, v) => { for (const n of names) if (d[n] !== undefined) { w[d[n]] = Math.max(0, Math.min(1, v)); return } }
-      set(['mouthOpen', 'mouth_open', 'jawOpen'], p.mouth); set(['smile', 'mouthSmile'], p.smile)
-      set(['blink', 'eyesClosed', 'eyeBlink'], p.blink); set(['browUp', 'brow_up'], p.brow); set(['browDown', 'frown'], -p.brow)
+      set(['open', 'mouthOpen', 'mouth_open', 'jawOpen'], p.mouth * (0.8 - 0.5 * (p.round || 0))); set(['round'], p.mouth * 0.9 * (p.round || 0)); set(['smile', 'mouthSmile'], p.smile * (1 - 0.5 * p.mouth))
+      set(['blink', 'eyesClosed', 'eyeBlink'], p.blink); set(['brows', 'browUp', 'brow_up'], p.brow); set(['browDown', 'frown'], -p.brow)
     }
   }
 }
