@@ -179,25 +179,34 @@ def surfaces():
     c, h, r = slabs()
     mat('slabs', tex=c, height=h, depth=1.3, size=(1.8, 3.6))
     gloss('slabs', r)
+    ior('slabs', 2.2)
     c, h = cobbles()
     mat('cobbles', tex=c, height=h, depth=1.6, rough=.34, size=(2, 2))
-    stone = .5 + (noise(512, 512, 10, 5, 4) - .5) * .35 + (noise(512, 512, 90, 6, 2) - .5) * .12
-    mat('kerb', '#5f5b5c', .13, tex=stone, size=(1.5, 1.5))
+    chips = np.clip(noise(512, 512, 70, 5, 3) * 5 - 3.1, 0, 1)
+    stone = .5 + (noise(512, 512, 10, 5, 4) - .5) * .3 + (noise(512, 512, 90, 6, 2) - .5) * .3 - .16 * chips
+    grit = noise(512, 512, 110, 6, 2) - .8 * chips
+    mat('kerb', '#434044', .22, tex=stone, height=grit, depth=.4, size=(1.5, 1.5))
+    mat('worn', '#8f8a90', .1, tex=.5 + (noise(512, 512, 26, 7, 3) - .5) * 1.1, size=(1.5, 1.5))
+    for n_ in ('kerb', 'worn'):
+        ior(n_, 2.2)
+    mat('cap', '#7d7068', .42, tex=stone, height=grit, depth=.5, size=(.8, .8))
+    c, h = iron_cover()
+    mat('cover', tex=c, height=h, depth=2.6, rough=.2, size=1)
+    ior('cover', 2.2)
     mat('soil', '#33352a', .7, tex=np.clip(stone * 1.0 + (noise(512, 512, 60, 7, 2) - .5) * .5, 0, 1), size=(3, 3))
     # walls: render with rain runs
-    run = .5 + (noise(512, 512, 9, 8, 4, (.35, 4)) - .5) * .08 + (noise(512, 512, 4, 9, 4) - .5) * .2 + (noise(512, 512, 120, 10, 2) - .5) * .09
-    grain = noise(512, 512, 90, 11, 2) * .5 + noise(512, 512, 12, 12, 3, (3, .4)) * .5
-    mat('cream', '#85796d', .75, tex=run, height=grain, depth=.8, size=(4, 4))
-    mat('tan', '#5e5650', .75, tex=run[:, ::-1], height=grain, depth=.8, size=(4, 4))
-    mat('greywall', '#7f7a7c', .75, tex=run, size=(4, 4))
+    run, grain = painted_brick()
+    mat('cream', '#7a6f65', .62, tex=run, height=grain, depth=1.5, size=(4, 4))
+    mat('tan', '#5e5650', .62, tex=run[:, ::-1], height=grain[:, ::-1], depth=1.5, size=(4, 4))
+    mat('greywall', '#6f6b6e', .62, tex=run, height=grain, depth=1.5, size=(4, 4))
     c, h = bricks('#6a4438', '#4b3029', '#5c544f')
     mat('brick', tex=c, height=h, depth=1.6, rough=.6, size=(1.8, 1.8))
-    c, h = bricks('#675147', '#4e3d37', '#5f5650')
+    c, h = bricks('#836453', '#604a40', '#6a5f58')
     mat('post', tex=c, height=h, depth=1.3, rough=.5, size=(1.8, 1.8))
     p, h = wood('#5f544f', '#8a7b72', 512, 256, seed=3, rings=4)
-    p = p * .85
+    p = p * .66
     mat('paling', tex=np.rot90(p), rough=.42, size=(.3, 1.4))
-    mat('boards', tex=weatherboards(), rough=.55, size=(2, 2))
+    mat('boards', tex=np.clip(weatherboards() * np.array([1.02, .92, .78]), 0, 1), rough=.55, size=(2, 2))
     # roofs
     for name, tones in (('tile-red', ('#643832', '#502c28', '#74463f', '#563c3b', '#422826')), ('tile-slate', ('#525a78', '#454c68', '#626a86', '#4d546c', '#3f4558'))):
         c, h, r = tile_field(tones, 7 if name == 'tile-red' else 8)
@@ -213,13 +222,14 @@ def surfaces():
     # joinery and metal
     mat('trim', '#8f8f9b', .35, tex=.5 + (stone - .5) * .5, size=(2, 2))
     mat('gutter', '#8f8f9c', .28, metal=.15)
+    mat('wetline', '#a7a4b4', .14, glow=.035)
     mat('dark', '#2a2729', .45)
     mat('awning', '#33373f', .3, tex=.5 + (noise(256, 256, 8, 13, 3, (.4, 3)) - .5) * .4, size=(1, 1), metal=.2)
     mat('pole', '#8d8884', .3, metal=.4)
     mat('panes', tex=panes(), rough=.07, glow=1, size=1)
     mat('door', '#5a3f35', .4, tex=.5 + (noise(256, 256, 6, 14, 3, (.3, 3)) - .5) * .4, size=(1, 2))
     mat('bulb', '#ffe0b0', glow=9)
-    mat('lens', '#ffb468', glow=11)
+    mat('lens', '#ffa25c', glow=11)
     # plants
     mat('leaf', tex=leaves(), rough=.42, size=1, glow=.055)
     mat('core', tex=thicket(), rough=.8, size=(1.1, 1.1), glow=.05)
@@ -258,30 +268,31 @@ def dull(name):
 def asphalt():
     """Wet road, 6.5 x 13 m: patched asphalt with puddles that lie long across it. (colour, height, roughness)"""
     n = 1024
-    big = noise(n, n, 5, 51, 6, (1.3, .42)) * .6 + noise(n, n, 13, 52, 4, (2, .6)) * .4
+    big = noise(n, n, 8, 51, 6, (1.5, .5)) * .5 + noise(n, n, 22, 52, 4, (2, .7)) * .5
     fine = noise(n, n, 160, 53, 2)
     mid = noise(n, n, 24, 54, 4)
-    pud = np.clip((big + (mid - .5) * .05 - .485) * 9, 0, 1)   # water that thins out over a hand's breadth or two
-    pud = pud * pud * (3 - 2 * pud)
+    rag = noise(n, n, 60, 56, 3, (1.6, .8))
+    pud = np.clip((big + (mid - .5) * .2 + (rag - .5) * .14 - .47) * 16, 0, 1)   # water with torn edges
     r = np.random.default_rng(4)
     grit = np.clip(r.normal(.5, .22, (n, n)), 0, 1).astype(np.float32)
     grit = (grit + np.roll(grit, 1, 1)) / 2                # the stones in it, a centimetre and less
-    c = mix('#131419', '#26262c', np.clip(mid * .5 + fine * .3 + (grit - .5) * .9 * (1 - .6 * pud) + .1, 0, 1))
+    c = mix('#16171d', '#2f3038', np.clip(mid * .5 + fine * .3 + (grit - .5) * .9 * (1 - .6 * pud) + .1, 0, 1))
     Y, X = np.mgrid[0:n, 0:n] / n
     seam = np.ones((n, n), np.float32)
     bend_ = (noise(n, n, 9, 57, 4) - .5) * .03
-    for y in (.13, .41, .66, .9):                          # joints across, and one down the middle
-        seam = np.minimum(seam, np.clip(np.abs(Y - y - bend_ * .3) * n / 2.2, .2, 1))
+    for y in (.06, .13, .22, .31, .41, .47, .58, .66, .77, .9):        # joints across, some of them half worn away, and one down the middle
+        gone = 2.5 * np.clip(noise(n, n, 6, 300 + int(y * 100), 2) - (.62 if y in (.13, .41, .66, .9) else .48), 0, 1) * 8
+        seam = np.minimum(seam, np.clip(np.abs(Y - y - bend_ * (.3 if y in (.13, .41, .66, .9) else 1)) * n / 2.4 + gone, .2, 1))
     seam = np.minimum(seam, np.clip(np.abs(X - .5 - bend_ * .2) * n / 2, .3, 1))
     crack = np.abs(noise(n, n, 6, 58, 5) - .5)             # fine cracks that wander over it
-    seam = np.minimum(seam, np.clip(crack / .006 + 3 * np.clip(noise(n, n, 5, 59, 2) - .45, 0, 1), .25, 1))
+    seam = np.minimum(seam, np.clip(crack / .009 + 3 * np.clip(noise(n, n, 5, 59, 2) - .45, 0, 1), .25, 1))
     for _ in range(5):                                     # patches where the road was opened
         x, y, w, h = r.uniform(.05, .7), r.uniform(.05, .8), r.uniform(.1, .28), r.uniform(.05, .14)
         m = (X > x) & (X < x + w) & (Y > y) & (Y < y + h)
         c[m] *= r.uniform(.72, .9)
     c = c * (seam * (1 - .3 * pud))[..., None]
-    height = (1 - pud) * (.4 * fine + .4 * mid + .5 * seam + .16 * grit) + .10 * noise(n, n, 22, 55, 2)
-    rough = pud * .05 + (1 - pud) * (.10 + .14 * mid + .05 * fine)
+    height = (1 - pud) * (.2 + .4 * fine + .4 * mid + .5 * seam + .16 * grit) + .10 * noise(n, n, 22, 55, 2)
+    rough = pud * .04 + (1 - pud) * (.13 + .2 * mid + .1 * fine)
     return np.clip(c, 0, 1), height, np.clip(rough, 0, 1)
 
 
@@ -295,9 +306,45 @@ def slabs():
     line = np.clip(e / 5, 0, 1)
     k = noise(n, n, 6, 61, 5)
     f = noise(n, n, 150, 62, 2)
-    c = mix('#454549', '#656467', np.clip(k * .8 + f * .3, 0, 1)) * (tone * (.45 + .55 * line))[..., None]
-    wet = np.clip((k - .45) * 6, 0, 1)
-    return np.clip(c, 0, 1), line * .6 + f * .12 + k * .2, np.clip(.36 - .2 * wet + .05 * f, .05, 1)
+    c = mix('#1b1b20', '#2d2d32', np.clip(k * .8 + f * .3, 0, 1)) * (tone * (.45 + .55 * line))[..., None]
+    wet = np.clip((k + (noise(n, n, 40, 63, 3) - .5) * .2 - .44) * 14, 0, 1)
+    tilt = r.uniform(0, .5, (4, 2))[gy.astype(int), gx.astype(int)] * (gx % 1)
+    return np.clip(c * (1 - .2 * wet)[..., None], 0, 1), line * .6 + (f * .2 + k * .2 + tilt) * (1 - .7 * wet), np.clip(.42 - .17 * wet + .1 * f, .05, 1)
+
+
+def iron_cover():
+    """A round cast iron cover seen from above: a rim, a ring of bars and a chequer, worn bright on top. (colour, height)"""
+    n = 256
+    y, x = (np.mgrid[0:n, 0:n] + .5) / n * 2 - 1
+    q, t = np.hypot(x, y), np.arctan2(y, x)
+    up = ((np.floor(x * 7) + np.floor(y * 7)) % 2) * (np.minimum(np.abs((x * 7) % 1 - .5), np.abs((y * 7) % 1 - .5)) < .36)
+    bars = (np.abs((t / math.tau * 32) % 1 - .5) < .3).astype(float)
+    h = np.where(q > .93, 1, np.where(q > .88, 0, np.where(q > .72, bars, np.where(q > .68, 0, up))))
+    from scipy.ndimage import gaussian_filter
+    h = gaussian_filter(h.astype(np.float32), .9)
+    k = noise(n, n, 14, 65, 4)
+    return mix('#141316', '#37343a', np.clip(h * (.45 + .7 * k), 0, 1)), h + .15 * noise(n, n, 60, 66, 2)
+
+
+def painted_brick():
+    """Painted brick, 4 x 4 m: courses that just show, rain runs, blotches, a few cracks. (grey picture, height)"""
+    n, r = 1024, np.random.default_rng(13)
+    X, Y = np.meshgrid(np.arange(n) / n, np.arange(n) / n)
+    rows, cols = 46, 16
+    wob = (noise(n, n, 26, 8, 3) - .5) * .12
+    v = Y * rows + wob
+    j = np.floor(v).astype(int) % rows
+    u = X * cols + (j % 2) * .5 + wob
+    i = np.floor(u).astype(int) % cols
+    e = np.minimum(np.minimum(u % 1, 1 - u % 1) * n / cols, np.minimum(v % 1, 1 - v % 1) * n / rows)
+    line = np.clip((e - .6) / 2.2, 0, 1)
+    tone = r.uniform(-.06, .06, (rows, cols))[j, i]
+    stain = noise(n, n, 4, 9, 5) - .5
+    runs = np.clip(noise(n, n, 30, 10, 3, (.5, 9)) * 3 - 1.7, 0, 1) * np.clip(noise(n, n, 5, 11, 2) * 2.4 - .8, 0, 1)
+    crack = np.clip(1 - np.abs(noise(n, n, 5, 12, 5) - .5) / .0022, 0, 1) * (noise(n, n, 4, 14, 2) > .6)
+    flake = np.clip(noise(n, n, 22, 15, 4) * 6 - 4, 0, 1)
+    g = .5 + tone * line + stain * .26 - .15 * (1 - line) - .13 * runs - .22 * crack - .12 * flake + (noise(n, n, 160, 16, 2) - .5) * .09
+    return g, line * .8 + .35 * noise(n, n, 120, 17, 2) + tone * 2 - .5 * crack - .3 * flake
 
 
 def cobbles():
@@ -347,8 +394,10 @@ def tile_field(tones, seed):
     shade = np.clip(np.minimum(fx, 1 - fx) * 22, .3, 1) * np.clip(fy * 14, .35, 1) * np.clip(.45 + (1 - fy) * 9, 0, 1)
     k = noise(n, n, 20, seed + 60, 4)
     c = c * (shade * (.72 + .5 * k))[..., None]
+    lip = np.exp(-((fy - .1) / .035) ** 2) * np.clip(noise(n, n, 44, seed + 62, 3) * 6 - 3.1, 0, 1) + .6 * np.exp(-((fx - .2) / .05) ** 2) * np.clip(noise(n, n, 30, seed + 63, 3) * 6 - 3.6, 0, 1)      # wet light on their feet and rolls
     moss = np.clip((noise(n, n, 5, seed + 61, 4) - .56) * 6, 0, .6)[..., None]
     c = c * (1 - moss) + c.mean(2, keepdims=True) * np.array([.95, .98, .95], np.float32) * moss
+    c = c + lip[..., None] * np.array(linear_free('#a7a2ae'), np.float32) * .42
     return np.clip(c, 0, 1), roll * .9 + .1 * k, np.clip(.2 + .22 * k + .1 * r.random((8, 8))[j, i], 0, 1)
 
 
@@ -479,31 +528,38 @@ def cell(k, u0=0, u1=1, v0=0, v1=1, grid=CELLS):
 
 
 def leaves():
-    """Four clusters of small leaves on a see-through picture: two dark greens, an olive and a yellow green."""
+    """Four sprigs of small pointed leaves on a see-through picture: two dark greens, a gold and a pale gold."""
     from PIL import Image, ImageDraw
     n, S, r = 1024, 2, random.Random(8)
     k = n // 2 * S
     out = np.zeros((n, n, 4), np.float32)
-    for q, (a, b) in enumerate((('#33392f', '#666f5f'), ('#53532f', '#a09a58'), ('#2e3631', '#5c6762'), ('#6c6338', '#bba968'))):
+    for q, (a, b) in enumerate((('#2f3a27', '#85905f'), ('#3f3625', '#967846'), ('#29342b', '#6b7a62'), ('#463a22', '#b08a50'))):
         im = Image.new('RGBA', (k, k), (*[int(v * 255 * .7) for v in linear_free(a)], 0))
         d = ImageDraw.Draw(im)
-        for tw in range(6):                                # a few twigs
-            ang = r.uniform(0, math.tau)
-            d.line([(k * .5, k * .5), (k * (.5 + .36 * math.cos(ang)), k * (.5 + .36 * math.sin(ang)))], fill=(52, 44, 36, 255), width=3 * S)
-        for i in range(118):
-            rad, ang = .47 * k * math.sqrt(r.random()) * r.uniform(.72, 1), r.uniform(0, math.tau)
-            x, y, th = k / 2 + math.cos(ang) * rad, k / 2 + math.sin(ang) * rad, ang + r.uniform(-1.1, 1.1)
-            t = min(1, i / 118 * .8 + r.uniform(0, .3))    # the upper leaves catch more light
-            if r.random() < .07:
-                t = 1.35
+        spots = []
+        for tw in range(30):                               # little twigs all over it, leaning outwards, leaves in pairs along them
+            g, ang = .34 * math.sqrt((tw + .5) / 30), tw * 2.4 + r.uniform(-.3, .3)
+            x, y, th = k * (.5 + g * math.cos(ang)), k * (.5 - g * math.sin(ang)), ang + r.uniform(-.7, .7)
+            d.line([(k * .5, k * .5), (x, y)], fill=(52, 44, 36, 255), width=2 * S)
+            for st in range(3):
+                x1, y1 = x + math.cos(th) * k * .045, y - math.sin(th) * k * .045
+                d.line([(x, y), (x1, y1)], fill=(52, 44, 36, 255), width=2 * S)
+                x, y, th = x1, y1, th + r.uniform(-.35, .35)
+                spots += [(x, y, th + s * r.uniform(.5, 1.2), st) for s in (-1, 1)] + ([(x, y, th, st)] if st == 2 else [])
+        r.shuffle(spots)
+        for m, (x, y, th, st) in enumerate(spots):
+            t = min(1, max(0, m / len(spots) * .75 + r.uniform(-.1, .3)))      # the upper leaves catch more light
+            if r.random() < .09:
+                t = 1.4
             c = [min(255, int((u * (1 - t) + v * t) * 255)) for u, v in zip(linear_free(a), linear_free(b))]
-            L, w = k * r.uniform(.07, .11), k * r.uniform(.02, .033)
-            P = [(g, math.sin(min(1, g * 1.05) * math.pi) ** .8 * w * (1.15 - .5 * g)) for g in (m / 10 for m in range(11))]
-            f = lambda g, o: (x + math.cos(th) * L * (g - .5) + math.sin(th) * o, y - math.sin(th) * L * (g - .5) + math.cos(th) * o)
-            if max(abs(x - k / 2), abs(y - k / 2)) > k * .45:
+            L = k * r.uniform(.085, .13)
+            w = L * r.uniform(.15, .21)
+            P = [(g, math.sin(min(1, g ** .75) * math.pi) * w) for g in (h / 8 for h in range(9))]
+            f = lambda g, o: (x + math.cos(th) * L * g + math.sin(th) * o, y - math.sin(th) * L * g + math.cos(th) * o)
+            if max(abs(f(1, 0)[0] - k / 2), abs(f(1, 0)[1] - k / 2)) > k * .485:
                 continue
             d.polygon([f(g, o) for g, o in P] + [f(g, -o) for g, o in P[::-1]], fill=(*c, 255))
-            d.polygon([f(g, o) for g, o in P] + [f(g, 0) for g, o in P[::-1]], fill=(*[int(v * .72) for v in c], 255))
+            d.polygon([f(g, o) for g, o in P] + [f(g, 0) for g, o in P[::-1]], fill=(*[int(v * .66) for v in c], 255))
         i, j = divmod(q, 2)
         out[i * n // 2:(i + 1) * n // 2, j * n // 2:(j + 1) * n // 2] = np.asarray(im.resize((n // 2, n // 2), 3), np.float32) / 255
     return out
@@ -522,7 +578,7 @@ def thicket():
 # the far suburbs take their colours from one picture: a row for each thing, haze from left to right
 FAR = {k: i for i, k in enumerate(('red-top', 'red-side', 'slate-top', 'slate-side', 'wall-warm', 'wall-grey', 'wall-dark', 'tree-top', 'tree-side', 'ground', 'warm-lit', 'brick', 'pale', 'tower', 'tower-side', 'haze'))}
 SHOW = ['#2f2427', '#20191c', '#2b2b34', '#1e1d24', '#3b322f', '#33313a', '#222026', '#191b1c', '#121315', '#151519', '#a27252', '#332422', '#47424a', '#2d2b35', '#232129', '#3a3843']
-HAZE = '#45434f'
+HAZE = '#4b4855'
 
 
 def haze_table():
@@ -563,34 +619,37 @@ def halo():
 
 
 def facades():
-    """Eight tower fronts, a little out of focus as the painting has them."""
+    """Sixteen tower fronts, 30 x 62 m each, a little out of focus as the painting has them: dark, with lit windows in loose
+    clusters on every floor. Most are faint, a few bright, and here and there part of a floor is lit from end to end."""
     from PIL import Image, ImageFilter
     n, k = 1024, 256
     out = np.zeros((n, n, 3), np.float32)
     r = np.random.default_rng(15)
+    warm = ['#f6c8a0', '#eeb688', '#fbd8be', '#e0a274', '#dcd2e2']
     for q in range(16):
-        base = np.array(linear_free(('#33313d', '#383642', '#302f3a', '#3b3946')[q % 4]), np.float32)
-        rows, cols = (30, 11) if q % 2 else (24, 14)
+        base = np.array(linear_free(('#2a2833', '#2e2c37', '#272630', '#312f3b')[q % 4]), np.float32)
+        rows, cols = ((25, 13), (23, 14), (27, 12), (22, 11))[q % 4]
         a = np.ones((k, k, 3), np.float32) * base
-        busy = q >= 8                                      # the towers of the middle: whole floors are lit, in bands, with dark ones between
-        share, band = (.22 if busy else .16) * (.8 + .4 * r.random()), 0
+        a *= (1 + .05 * np.sin(np.arange(k) / k * cols * math.tau))[None, :, None]     # piers between the windows
+        busy = q >= 8                                      # the towers of the middle have more on
+        crowd = noise(cols * 4, rows * 4, 4, 200 + q, 3)[::4, ::4] + r.uniform(-.2, .2, (rows, cols))
+        on = crowd > np.quantile(crowd, 1 - ((.48 if busy else .15) + r.uniform(-.05, .05)))
         for i in range(rows):
-            if r.random() < .5:
-                band = r.choice([0, 0, 1]) if busy else r.random() < .1
-            lit_ = .86 if band and r.random() < .88 else share
-            glow_ = r.uniform(.9, 1.4) if band else r.uniform(.4, .7)
+            floor = busy and r.random() < .09
+            j0, j1 = sorted(r.integers(0, cols + 1, 2))
             for j in range(cols):
-                if r.random() < lit_:
-                    y0, x0 = int((i + .30) * k / rows), int((j + .12) * k / cols)
-                    y1, x1 = int((i + .78) * k / rows), int((j + .90) * k / cols)
-                    c = np.array(linear_free(r.choice(['#f4d2ac', '#eabf94', '#fae0c4', '#d9ae86', '#dcd6e2'], p=[.4, .22, .22, .08, .08])), np.float32)
-                    a[y0:max(y1, y0 + 2), x0:max(x1, x0 + 2)] = c * glow_ * r.uniform(.55, 1.1)
-        a *= np.linspace(.96, 1.06, k)[:, None, None]      # the foot stands in more haze than the top
-        a = np.asarray(Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(2.1)), np.float32) / 255
+                f = floor and j0 <= j < j1
+                if not (on[i, j] or f):
+                    continue
+                y0, x0 = int((i + .28) * k / rows), int((j + .22) * k / cols)
+                y1, x1 = int((i + .74) * k / rows), int((j + r.uniform(.6, .84)) * k / cols)
+                c = np.array(linear_free(r.choice(warm, p=[.36, .27, .2, .12, .05])), np.float32)
+                a[y0:y1, x0:x1] = c * (r.uniform(.8, 1.15) if f else r.choice([.42, .58, .78, 1.1, 1.4], p=[.24, .25, .24, .18, .09]))
+        a = np.asarray(Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.3)), np.float32) / 255
+        a = a + (np.array(linear_free('#3d3a47'), np.float32) - a) * (.05 + .22 * np.linspace(0, 1, k)[:, None, None] ** 2)      # the foot stands in more haze than the top
         i, j = divmod(q, 4)
         out[i * k:(i + 1) * k, j * k:(j + 1) * k] = a
-    out[512:] = out[512:] * 1.2
-    return seen(np.clip(out * .88, 0, 1))
+    return seen(np.clip(out, 0, 1))
 
 
 SKY_TOP, SKY_LOW = 90, -4                                  # degrees the sky picture covers; three copies go round
@@ -652,15 +711,18 @@ def clouds():
     big *= np.clip((58 - np.abs(az)) / 14, 0, 1)[None]     # the copies meet on plain cloud
     low = np.clip(1 - (el - 1) / 11, 0, 1)[:, None]
     fine = at(noise(n, n, 60, 74, 4), a_ * .04, b_ * .04) - .5
+    tex_ = at(noise(n, n, 120, 75, 3), b_ * .03, a_ * .03)
     d = .5 + big + form * 1.45 * (1 - .4 * low) + fine * .34 + .12 * low
     bump = (lump - .45) * .7 + (curl - .45) * .42          # billows push out of every dark edge
     # three sheets, each nearer and darker than the one behind it
     back = .50 + .22 * np.clip(d - .5, -1, 1) + (lump - .45) * .26 + (curl - .45) * .16 + form * .2 + fine * .2
     t = back
-    for edge, soft, tone in ((.66, .05, .40), (.50, .045, .24), (.32, .05, .10)):
+    for edge, soft, tone in ((.66, .022, .38), (.50, .02, .21), (.32, .03, .08)):
         m = 1 - step(d - bump, edge - soft, edge + soft)
         body = tone + (curl - .45) * .13 + (lump - .45) * .14 + form * .14 + fine * .16 + .09 * step(d - bump, edge - .25, edge)
         t = t * (1 - m * .86) + body * m * .86
+        torn = np.exp(-((d - bump - edge - soft * 1.2) / (soft * 1.5)) ** 2)      # the last light catches the torn edge of what is behind
+        t = t + torn * np.clip(.25 + big * 1.6 + (curl - .4) * .9, 0, 1) * np.clip((tex_ - .42) * 4, 0, 1) * .30 * (1 - .6 * low)
     t = (t - .12) * 1.2
     t = np.clip(t * (1 - .62 * low) + .62 * low * (.56 + big * .4), 0, 1.1)
     a = mix('#1f202b', '#7b7a91', t)
@@ -681,7 +743,7 @@ def streaks():
     a = np.asarray(im.resize((n, n), 3).filter(ImageFilter.GaussianBlur(.4)), np.float32) / 255
     out = np.empty((n, n, 4), np.float32)
     out[..., :3] = seen(linear_free('#a5a5ba'))
-    out[..., 3] = np.clip(a * .34, 0, 1)
+    out[..., 3] = np.clip(a * .13, 0, 1)
     return out
 
 
@@ -739,9 +801,11 @@ def street():
             a, b = (s * (KERB - .3), DROP + .002), (s * KERB, DROP + .012)
             pair = lambda m, p, q, **kw: strip(m, *(p + q if s > 0 else q + p), i, j, **kw)
             pair('kerb', a, b, size=1)
-            pair('kerb', b, (s * (KERB + .02), 0), size=1)
-            pair('kerb', (s * (KERB + .02), 0), (s * (KERB + .16), .0), size=1)
-            pair('slabs', (s * (KERB + .16), 0), (s * FENCE, 0), size=1)
+            pair('kerb', b, (s * (KERB + .015), -.012), size=1)
+            pair('worn', (s * (KERB + .015), -.012), (s * (KERB + .04), 0), size=1)      # its wet edge
+            pair('kerb', (s * (KERB + .04), 0), (s * (KERB + .15), 0), size=1)
+            pair('dark', (s * (KERB + .15), 0), (s * (KERB + .175), 0), size=1)
+            pair('slabs', (s * (KERB + .175), 0), (s * FENCE, 0), size=1)
             pair('kerb', (s * FENCE, 0), (s * (FENCE + .02), -.3), size=1)
             H.quad('kerb', [(s * (FENCE - .005), 30, -.4), (s * (FENCE - .005), 39, -.4), (s * (FENCE - .005), 39, .02), (s * (FENCE - .005), 30, .02)][::-s])
     # the lane, over the footpath
@@ -763,23 +827,25 @@ def street():
     # drains, covers
     for y in (14, -6, -24):
         for s in (-1, 1):
-            H.box('dark', (s * (KERB - .29), y - .3, DROP), (s * (KERB - .03), y + .3, DROP + .016), skip=(0,))
+            H.box('dark', (s * (KERB - .36), y - .3, DROP), (s * (KERB - .08), y + .3, DROP + .008), skip=(0,))
             for k in range(6):
-                H.box('pole', (s * (KERB - .27), y - .27 + k * .1, DROP + .016), (s * (KERB - .05), y - .22 + k * .1, DROP + .026), skip=(0,))
+                H.box('pole', (s * (KERB - .34), y - .27 + k * .1, DROP + .008), (s * (KERB - .10), y - .22 + k * .1, DROP + .014), skip=(0,))
     for x, y in ((-.9, 3.5), (1.2, -19)):
-        H.turned('dark', (x, y, DROP), [(.36, 0), (.36, .006), (.31, .008), (.3, .004), (0, .005)], 20, False)
+        n, q = 28, .36
+        ring = [(math.cos(math.tau * k / n), math.sin(math.tau * k / n)) for k in range(n)]
+        H.add('cover', [(x + a * q, y + b * q, DROP + .007) for a, b in ring], [tuple(range(n))], [(.5 + a * .49, .5 + b * .49) for a, b in ring])
     H.flush('ground')
 
 
 # -- fences -----------------------------------------------------------------------------------------------------------------
 
-def post(H, W, u, top=1.565, wide=.3, m='post'):
+def post(H, W, u, top=1.62, wide=.3, m='post'):
     H.box(m, (u - wide / 2, -.02, -.1), (u + wide / 2, wide - .02, top - .09), W, skip=(0, 1))
-    H.box('kerb', (u - wide / 2 - .035, -.055, top - .09), (u + wide / 2 + .035, wide + .015, top - .035), W, skip=())
-    H.box('kerb', (u - wide / 2, -.02, top - .035), (u + wide / 2, wide - .02, top), W, skip=(0,))
+    H.box('cap', (u - wide / 2 - .035, -.055, top - .09), (u + wide / 2 + .035, wide + .015, top - .035), W, skip=())
+    H.box('cap', (u - wide / 2, -.02, top - .035), (u + wide / 2, wide - .02, top), W, skip=(0,))
 
 
-def panel(H, W, a, b, top=1.32, near=True, foot=.24, w=.06):
+def panel(H, W, a, b, top=1.24, near=True, foot=.24, w=.06):
     """Palings between two posts on a low plinth, with a rail along the top."""
     H.box('post', (a, w - .02, -.1), (b, w + .16, foot), W, skip=(0, 3, 5))
     H.box('paling', (a, w, top - .07), (b, w + .09, top), W, skip=(3, 5))
@@ -957,6 +1023,9 @@ def awning(H, W, u0, u1, z0, z1, deep, lamp=True, posts=True):
         u = u0 + (u1 - u0) * i / n
         H.beam('awning', W(u, 0, z1 + .012), W(u, -deep, z0 + .012), .025, .014)
     H.beam('trim', W(u0, -deep, z0 + .01), W(u1, -deep, z0 + .01), .05, .12)
+    H.beam('wetline', W(u0, -deep, z0 + .022), W(u1, -deep, z0 + .022), .054, .012)
+    for u in (u0, u1):
+        H.beam('wetline', W(u, 0, z1 + .022), W(u, -deep, z0 + .022), .02, .01)
     if posts:
         for u in (u0 + .06, u1 - .06):
             H.box('trim', (u - .045, -deep + .02, 0), (u + .045, -deep + .11, z0 - .05), W, skip=(0, 1))
@@ -1021,11 +1090,19 @@ def roof(H, W, u0, u1, w0, w1, ze, pitch, m, cap=None, near=False, skip=(), cour
     for p, q in zip(C, C[1:] + C[:1]):
         if (q - p).length > .3:
             hip_tiles(H, m, p + up_, q + up_)
+    q_ = random.Random(int(u1 * 100))
+    for e, c in zip(E, C):                                 # the wet hips and the ridge hold a thin light, in pieces
+        for t in (0, .27, .55, .8):
+            H.beam('wetline', (e + up_).lerp(c + up_, t + q_.uniform(0, .06)) + Vector((0, 0, .1)), (e + up_).lerp(c + up_, t + q_.uniform(.14, .2)) + Vector((0, 0, .1)), .02, .008)
+    for p, q in ((C[0], C[1]), (C[1], C[2])):
+        if (q - p).length > .3:
+            H.beam('wetline', p + Vector((0, 0, .14)), q + Vector((0, 0, .14)), .022, .008)
     # gutters, fascia, soffit
     for a, b, i in ((0, 1, 'front'), (1, 2, 'high'), (2, 3, 'back'), (3, 0, 'low')):
         if i in skip:
             continue
         H.beam('gutter', E[a] - Vector((0, 0, .02)), E[b] - Vector((0, 0, .02)), .11, .1)
+        H.beam('wetline', E[a] - Vector((0, 0, .012)), E[b] - Vector((0, 0, .012)), .116, .012)
     H.add('trim', [e - Vector((0, 0, .11)) for e in E], [(3, 2, 1, 0)], flip=W.side < 0)
     return C
 
@@ -1151,7 +1228,7 @@ def houses():
     if a1 - .7 > d0 + 2.75:
         door(H, F, d0 + 2.42, min(a1 - .66, d0 + 3.2), 2.08, glass=12, step=False)
     H.turned('bulb', F(a0 + .72, -.3, zf - .28), [(0, 0), (.07, .02), (.095, .07), (.08, .13), (0, .15)], 12)
-    LIT.append((F(a0 + .9, -.72, zf - .36), None, 48, .08))
+    LIT.append((F(a0 + .9, -.72, zf - .36), None, 60, .08))
     # the window under the lit one, with a hood over it
     zb = f(1070, 566)[1]
     H.box('dark', (-.0, -.12, zb - .3), (a0 - .1, 0, zb), F, skip=(4,))
@@ -1413,6 +1490,7 @@ def lamp(H, x, y, top=5.62, reach=1.3, lit=True, sides=10):
 
 
 HEADS = []
+TREE_LIT = (((6.7, 17.4, 3.2), 26, 7500), ((6.6, 33.9, 2.7), 42, 1500))      # the trees the painter sees under the first two lamps: at, cone, watts
 GLOW = Heap()
 
 
@@ -1572,7 +1650,7 @@ def plants():
     G, D, Y = (0, 0, 1, 2), (0, 2, 2), (1, 3, 3)
     # east, from the painting: middle (px, py), size in pixels, the garden depth x it stands at
     for px_, py, x, w, h, tone, n, leaf, tree in (
-            (692, 508, 6.7, 150, 130, (1, 3, 1, 0), 760, .5, True), (560, 474, 6.6, 66, 74, (0, 1, 1), 300, .5, True), (482, 424, 6.6, 70, 46, (1, 3), 240, .6, True), (436, 408, 6.4, 40, 34, (1, 3, 0), 120, .7, True),
+            (692, 508, 6.7, 150, 130, (1, 3, 1, 1), 1000, .44, True), (560, 474, 6.6, 66, 74, (0, 1, 1), 300, .5, True), (482, 424, 6.6, 70, 46, (1, 3), 240, .6, True), (436, 408, 6.4, 40, 34, (1, 3, 0), 120, .7, True),
             (782, 440, 11.4, 104, 185, D, 1100, .56, True),
             (782, 578, 6.5, 62, 66, (1, 1, 0), 280, .4, False), (836, 586, 7.2, 96, 80, G, 380, .42, False), (905, 600, 7.4, 96, 92, G, 420, .42, False),
             (1150, 640, 6.9, 190, 150, G, 900, .42, False), (1255, 625, 7.4, 190, 230, D, 1100, .46, False), (1010, 655, 7.3, 130, 74, G, 420, .36, False), (950, 640, 6.4, 80, 50, (0, 1), 240, .34, False),
@@ -1791,7 +1869,7 @@ def city():
     H, L, r = Heap(), GLOW, random.Random(61)
     far = 720
     # the towers of the painting: left, right, top (pixels), pattern, distance, crown
-    T = [(718, 740, 198, 9, 0), (749, 784, 186, 11, 0), (780, 792, 206, 10, 0), (816, 850, 212, 8, 0), (850, 874, 216, 13, 0), (880, 911, 172, 13, 0), (963, 1000, 176, 12, 1), (984, 1012, 186, 15, 0), (1000, 1030, 140, 13, 0), (1026, 1043, 206, 9, 0), (1060, 1101, 196, 14, 0), (1065, 1091, 152, 14, 0),
+    T = [(718, 740, 198, 9, 0), (749, 784, 186, 11, 0), (780, 792, 206, 10, 0), (816, 850, 212, 8, 0), (850, 874, 216, 13, 0), (880, 911, 172, 13, 0), (963, 1000, 176, 12, 1), (984, 1012, 186, 15, 0), (1000, 1030, 140, 13, 0), (1026, 1043, 206, 5, 0), (1060, 1101, 196, 14, 0), (1065, 1091, 152, 14, 0),
          (1101, 1139, 217, 8, 0), (1170, 1196, 222, 9, 0), (1206, 1240, 219, 8, 0), (1236, 1280, 216, 11, 0), (1280, 1330, 208, 13, 0), (1345, 1380, 196, 11, 0),
          (508, 525, 230, 2, 0), (561, 584, 236, 1, 0), (625, 645, 236, 0, 0), (655, 684, 231, 2, 0), (696, 709, 240, 2, 0),
          (2, 34, 212, 0, 0), (34, 73, 200, 2, 0), (110, 139, 205, 1, 0), (139, 166, 218, 0, 0), (190, 207, 213, 2, 0), (243, 266, 224, 3, 0), (80, 110, 226, 1, 0), (-60, -22, 206, 0, 0), (470, 484, 238, 2, 0)]
@@ -1803,7 +1881,7 @@ def city():
         block(H, c.x, c.y, w * .97, w * r.uniform(.6, .9), 18, a.z, k, -VIEW.yaw + r.uniform(-.05, .05))
         roofs(H, L, r, c, w, a.z, d)
     # their signs and beacons
-    for x, y, s, k in ((835, 203, 4.0, 2), (835, 198, 3.2, 2), (993, 183, 5.0, 2), (1006, 139, 4.2, 2), (1020, 139, 3.4, 0), (1016, 128, 2.4, 3), (886, 168, 1.8, 3), (897, 167, 1.8, 3), (1066, 152, 2.2, 3), (1088, 152, 2.2, 3), (1077, 161, 3.0, 0), (703, 235, 4.6, 0), (516, 234, 4.0, 2), (861, 228, 3.0, 2), (1070, 252, 3, 2), (300, 226, 1.6, 3), (128, 207, 1.6, 3), (1240, 219, 1.6, 3)):
+    for x, y, s, k in ((835, 203, 4.0, 2), (835, 198, 3.2, 2), (993, 183, 5.0, 2), (1006, 139, 4.2, 2), (1020, 139, 3.4, 0), (1016, 128, 2.4, 3), (890, 167, 1.6, 3), (1066, 152, 1.7, 3), (1088, 152, 1.7, 3), (1077, 161, 3.0, 0), (703, 235, 4.6, 0), (516, 234, 4.0, 2), (861, 228, 3.0, 2), (1070, 252, 3, 2)):
         card(L, VIEW.away(x, y, far - 75), s * .72, k)
     needle(H, L, far - 40)
     # a lower skyline all round, crowded behind the towers
@@ -1818,13 +1896,22 @@ def city():
             h = r.uniform(30, 62)
         w = r.uniform(5, 13)
         if 0 < g < 17:                                     # left of the middle only haze stands over the hill, and a tower or two
-            h, w = h * (.22 if i % 9 else .75), w * .7
+            h, w = h * (.42 if i % 9 else .85), w * .7
         block(H, x, y, w, w * .8, z - 12, z + h, r.randrange(8), -a)
         c = Vector((x, y, z + h))
         if r.random() < .4:
             roofs(H, L, r, c, w, z + h, d)
+    # the low town that climbs into them: flats and offices on the hillside, thinner towards the street
+    for i in range(300):
+        a = math.radians(r.uniform(-11, 52) if i % 6 else r.uniform(52, 349))
+        d = 640 - 290 * r.random() ** 1.5
+        x, y = math.sin(a) * d, math.cos(a) * d
+        z, w, h = rise(x, y), r.uniform(3.5, 9.5), r.choice((3.5, 4.5, 6, 6, 7.5, 9, 13))
+        if .5 + .5 * math.sin(x * .023 + 1.1 * math.sin(y * .019) + .7) < .28:      # gardens and streets between
+            continue
+        block(H, x, y, w, w * r.uniform(.5, .9), z - 7, z + h, r.randrange(8), -a + r.uniform(-.35, .35))
     # lights over the whole hillside, in clusters with dark gardens between; most are faint, a few are bright
-    kinds = (0,) * 5 + (1,) * 4 + (2,) * 2 + (4,) * 14 + (5,) * 10 + (6,) * 7 + (7,) * 24 + (8,) * 12
+    kinds = (0,) * 7 + (1,) * 3 + (2,) * 1 + (4,) * 20 + (5,) * 7 + (6,) * 4 + (7,) * 28 + (8,) * 8
     glow_ = lambda x, y, z, d, big: card(L, Vector((x, y, z)), d / 1250 * (r.uniform(2.4, 3.4) if big else r.choice((.7, .8, .9, 1.0, 1.2, 1.5, 2.0))), r.choice((0, 1, 1, 2)) if big else r.choice(kinds), VIEW.at if y > 0 else Vector((0, 0, 4)))
     crowd = lambda x, y: .5 + .5 * math.sin(x * .031 + 1.3 * math.sin(y * .017)) * math.sin(y * .023 + 1.7 * math.sin(x * .013) + 2)
     for i in range(1500):
@@ -1834,7 +1921,7 @@ def city():
         if abs(x) < 27 and y < 235 or (-33 < x < 52 and -88 < y < 20):
             continue
         glow_(x, y, rise(x, y) + r.uniform(2.5, 8.5) * (1 + d / 900), d, r.random() < .04)
-    for i in range(4200):
+    for i in range(3300):
         px_, py = r.uniform(-90, 1370), 238 + 104 * r.random() ** 1.9
         q = VIEW.ray(px_, py)
         d, up = r.uniform(100, 160), r.uniform(2.5, 7)
@@ -1843,7 +1930,7 @@ def city():
             if p.z < rise(p.x, p.y) + up:
                 break
             d += 9
-        if d >= 690 or abs(p.x) < 25 and p.y < 235 or r.random() > .12 + 1.1 * crowd(p.x, p.y) ** 1.6:
+        if d >= 690 or abs(p.x) < 25 and p.y < 235 or r.random() > .06 + 1.2 * crowd(p.x, p.y) ** 2.4:
             continue
         glow_(p.x, p.y, p.z, d, r.random() < .03)
     H.flush('city')
@@ -1857,13 +1944,13 @@ def roofs(H, L, r, c, w, z, d):
     if r.random() < .7:
         q = c + u * r.uniform(-.3, .3) * w
         P = [(q.x - w * .4, q.y, z), (q.x + w * .4, q.y - .1, z), (q.x + w * .4, q.y - .1, z + 3), (q.x - w * .4, q.y, z + 3)]
-        H.quad('far', P, [far_uv('tower-side', d * .7)] * 4)
+        H.quad('far', P, [far_uv('tower-side', d * 1.1)] * 4)
     if r.random() < .5:
         q = c + u * r.uniform(-.6, .6) * w
         h = r.uniform(4, 11)
-        H.quad('far', [(q.x - .35, q.y, z), (q.x + .35, q.y, z), (q.x + .2, q.y, z + h), (q.x - .2, q.y, z + h)], [far_uv('tower-side', d * .6)] * 4)
-        if r.random() < .5:
-            card(L, Vector((q.x, q.y, z + h)), 1.3, 3)
+        H.quad('far', [(q.x - .35, q.y, z), (q.x + .35, q.y, z), (q.x + .2, q.y, z + h), (q.x - .2, q.y, z + h)], [far_uv('tower-side', d)] * 4)
+        if r.random() < .07:
+            card(L, Vector((q.x, q.y, z + h)), 1.1, 3)
 
 
 def needle(H, L, d):
@@ -2080,11 +2167,12 @@ def lights():
         p = c - Vector((0, 0, .2))
         point(p, 170, warm, .13, 'street-lamp')
         if 0 < c.y < 40:                                   # over the fence, into the trees and on the wall behind
-            spot(p, p + Vector((4.4, 3.2, -2.3)), 6000, '#ffc98a', 54, 1, .13, 'street-lamp-tree')
-        spot(p, p + Vector((-.6 if c.x > 0 else .6, 0, -5)), 3600, '#ffa866', 46, 1, .1, 'street-lamp-pool')
+            to, cone, watts = TREE_LIT[c.y > 20]            # stops at the leaves: the houses behind stay dark
+            spot(p, to, watts, '#ffbe78', cone, 1, .13, 'street-lamp-tree')
+        spot(p, p + Vector((-1.0 if c.x > 0 else 1.0, 0, -5)), 6500, '#ffa866', 38, 1, .1, 'street-lamp-pool')
     for at, to, watts, size in LIT:
         if to is None:
-            point(at, watts, '#ffb670', .06, 'porch')
+            point(at, watts * 1.35, '#ffa75c', .06, 'porch')
         else:
             soft(at, to, (size, 1.0), watts, '#ffb878', 'window')
     for x in (-4.0, 0, 4.0):

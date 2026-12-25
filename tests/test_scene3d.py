@@ -49,7 +49,7 @@ def out(tmp_path):
 
 
 def test_a_world_without_models_says_so(client):
-    assert client.get(URL).json() == {"yaw": 0, "places": {}, "people": {}}
+    assert client.get(URL).json() == {"yaw": 0, "places": {}, "people": {}, "wardrobe": {}}
     assert client.get("/v1/worlds/nowhere/scene3d").status_code == 404
 
 

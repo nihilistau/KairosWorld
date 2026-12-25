@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { findPath, heightAt, nearest, slide } from './nav.js'
 
-// The camera as the player's character: walk with the keys or by clicking, drag to look (or lock the mouse), sit
+// The camera as the player's character: walk with the keys or by clicking, drag to look (or capture the mouse), sit
 // down, and a free camera that leaves them standing where they are and flies.
 
 const EYE = 1.62, clamp = (v, a, b) => Math.max(a, Math.min(b, v))
@@ -20,6 +20,7 @@ export class Controls {
     this.path = null; this.after = null; this.aimAt = null
     this.bob = 0; this.stepAt = 0; this.enabled = true; this.seat = null
     this.stick = { x: 0, y: 0 }                     // touch
+    this.lent = new Set(); this.back = false        // what needs the pointer just now, and whether to capture it again after
     this.fov = 62
     const add = (t, ev, f, o) => { t.addEventListener(ev, f, o); this.offs.push(() => t.removeEventListener(ev, f, o)) }
     this.offs = []; this.told = new Set()
@@ -31,15 +32,33 @@ export class Controls {
     add(window, 'pointerup', (e) => this.up(e))
     add(window, 'pointercancel', () => { this.drag = null })
     add(el, 'wheel', (e) => { e.preventDefault(); if (this.free) this.flySpeed = clamp(this.flySpeed * (e.deltaY > 0 ? 0.85 : 1.18), 0.4, 12); else this.fov = clamp(this.fov + Math.sign(e.deltaY) * 3, 28, 75) }, { passive: false })
-    // Anything on screen that takes the focus gets the mouse back.
-    add(document, 'focusin', (e) => { if (this.locked && e.target !== el && e.target !== document.body) this.lock(false) })
-    add(document, 'pointerlockchange', () => this.on.lock?.(document.pointerLockElement === el))
+    // Anything on screen that takes the focus gets the mouse, until it is done with.
+    add(document, 'focusin', () => { if (this.locked && this.focused) this.release() })
+    add(document, 'focusout', () => setTimeout(() => this.settle()))
+    add(document, 'pointerlockchange', () => {
+      if (this.locked && (this.lent.size || this.focused)) this.release()   // something asked for the pointer meanwhile
+      this.on.lock?.(this.locked)
+    })
   }
   dispose() { this.offs.forEach((f) => f()); if (document.pointerLockElement === this.el) document.exitPointerLock() }
   /** The first time each thing is done, say so (tutorial cards listen for `kw-did`). */
   tell(what) { if (this.told.has(what)) return; this.told.add(what); window.dispatchEvent(new CustomEvent('kw-did', { detail: what })) }
   get locked() { return document.pointerLockElement === this.el }
-  lock(v) { if (v) this.el.requestPointerLock?.()?.catch?.(() => {}); else document.exitPointerLock?.() }
+  get focused() { const a = document.activeElement; return !!a && a !== document.body && a !== this.el }
+  /** Capture the mouse, so that moving it looks around, or let it go. The browser lets it go on Esc by itself. */
+  capture(v) {
+    this.back = false
+    if (!v) { document.exitPointerLock?.(); return }
+    if (this.focused) document.activeElement.blur()   // Space and Enter are for the game now
+    this.drag = null; this.back = false             // a blur above may have asked for it already
+    this.lock()
+  }
+  /** Browsers refuse for about a second after Esc, so a refusal is asked about once more. */
+  lock(last) { this.el.requestPointerLock?.()?.catch?.(() => { if (!last) setTimeout(() => { if (!this.locked && !this.lent.size && !this.focused) this.lock(true) }, 1300) }) }
+  /** Let go for now: `settle` captures it again when nothing needs the pointer any more. */
+  release() { if (this.locked) { this.back = true; document.exitPointerLock() } }
+  lend(what, on) { if (on) { this.lent.add(what); this.release() } else { this.lent.delete(what); this.settle() } }
+  settle() { if (this.back && !this.lent.size && !this.focused) { this.back = false; this.lock() } }
 
   key(e, down) {
     if (TYPING(e) || (e.target?.tagName === 'BUTTON' && /^(Space|Enter)$/.test(e.code)) || e.ctrlKey || e.metaKey || e.altKey) { if (!down) this.keys.delete(e.code); return }
@@ -54,11 +73,17 @@ export class Controls {
   down(e) {
     if (!this.enabled) return
     this.on.wake?.()
+    if (this.focused) document.activeElement.blur()
     if (this.locked) { if (e.button === 0) this.on.click?.(null, e); return }
     this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0, button: e.button }
   }
   move(e) {
-    if (this.locked) { this.tell('look'); this.turn(e.movementX * 0.0021, e.movementY * 0.0021); return }
+    if (this.locked) {
+      // Some browsers report one wild jump just after the capture.
+      const dx = clamp(e.movementX, -250, 250), dy = clamp(e.movementY, -250, 250)
+      if (Math.abs(dx) + Math.abs(dy) > 1) { this.aimAt = null; this.looked = performance.now() }
+      this.tell('look'); this.turn(dx * 0.0021, dy * 0.0021); return
+    }
     if (this.drag?.id === e.pointerId) {
       const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y
       this.drag.x = e.clientX; this.drag.y = e.clientY; this.drag.far += Math.abs(dx) + Math.abs(dy)
@@ -136,7 +161,7 @@ export class Controls {
         wx = dx / d * s; wz = dz / d * s
         // Look where you are going, unless the mouse is held.
         const at = this.watch && Math.hypot(this.watch.x - this.x, this.watch.z - this.z) < 2.6 ? [this.watch.x - this.x, this.watch.z - this.z] : [dx, dz]
-        if (!this.drag && !this.aimAt && (d > 0.3 || this.watch)) { const o = angle(Math.atan2(-at[0], -at[1]) - this.yaw); this.yaw += clamp(o * 2.6, -2.4, 2.4) * dt; this.pitch += (-0.06 - this.pitch) * dt * 1.2 }
+        if (!this.drag && !this.aimAt && !(this.locked && performance.now() - (this.looked || 0) < 1500) && (d > 0.3 || this.watch)) { const o = angle(Math.atan2(-at[0], -at[1]) - this.yaw); this.yaw += clamp(o * 2.6, -2.4, 2.4) * dt; this.pitch += (-0.06 - this.pitch) * dt * 1.2 }
       }
     }
     if (this.seat) {

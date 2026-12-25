@@ -1,0 +1,141 @@
+id: move-cheer
+name: Cheer
+length: 1.6
+keys:
+- t: 0.0
+  pose:
+    hLx: 0.24
+    hLy: 0.8
+    hLz: 0.06
+    hRx: -0.24
+    hRy: 0.8
+    hRz: 0.06
+    eL: 0.25
+    eR: 0.25
+    hipY: 0.0
+    waist.x: 0.0
+    head.x: 0.0
+    smile: 0.0
+    mouth: 0.0
+    cL: 0.28
+    cR: 0.28
+    up: 0.0
+    pL: 0.0
+    pR: 0.0
+    fLy: 0.0
+    fRy: 0.0
+- t: 0.3
+  pose:
+    hLx: 0.28
+    hLy: 0.95
+    hLz: 0.22
+    hRx: -0.28
+    hRy: 0.95
+    hRz: 0.22
+    eL: 0.7
+    eR: 0.7
+    hipY: -0.17
+    waist.x: 0.2
+    head.x: -0.1
+    smile: 0.7
+    mouth: 0.0
+    cL: 0.9
+    cR: 0.9
+    up: 0.0
+    pL: 0.0
+    pR: 0.0
+    fLy: 0.0
+    fRy: 0.0
+- t: 0.55
+  pose:
+    hLx: 0.36
+    hLy: 1.85
+    hLz: 0.05
+    hRx: -0.36
+    hRy: 1.85
+    hRz: 0.05
+    eL: 0.8
+    eR: 0.8
+    hipY: 0.02
+    waist.x: -0.06
+    head.x: -0.15
+    smile: 1.0
+    mouth: 0.6
+    cL: 0.84
+    cR: 0.84
+    up: 0.17
+    pL: 0.6
+    pR: 0.6
+    fLy: 0.0
+    fRy: 0.0
+- t: 0.8
+  pose:
+    hLx: 0.36
+    hLy: 1.8
+    hLz: 0.08
+    hRx: -0.36
+    hRy: 1.8
+    hRz: 0.08
+    eL: 0.8
+    eR: 0.8
+    hipY: -0.1
+    waist.x: 0.06
+    head.x: -0.1285
+    smile: 1.0
+    mouth: 0.5
+    cL: 0.7153
+    cR: 0.7153
+    up: 0.0
+    pL: 0.0
+    pR: 0.0
+    fLy: 0.0
+    fRy: 0.0
+- t: 1.1
+  pose:
+    hLx: 0.34
+    hLy: 1.7
+    hLz: 0.1
+    hRx: -0.34
+    hRy: 1.7
+    hRz: 0.1
+    eL: 0.8
+    eR: 0.8
+    hipY: 0.0
+    waist.x: 0.0
+    head.x: -0.0754
+    smile: 0.9
+    mouth: 0.1
+    cL: 0.517
+    cR: 0.517
+    up: 0.0
+    pL: 0.0
+    pR: 0.0
+    fLy: 0.0
+    fRy: 0.0
+- t: 1.6
+  pose:
+    hLx: 0.24
+    hLy: 0.8
+    hLz: 0.06
+    hRx: -0.24
+    hRy: 0.8
+    hRz: 0.06
+    eL: 0.25
+    eR: 0.25
+    hipY: 0.0
+    waist.x: 0.0
+    head.x: 0.0
+    smile: 0.0
+    mouth: 0.0
+    cL: 0.28
+    cR: 0.28
+    up: 0.0
+    pL: 0.0
+    pR: 0.0
+    fLy: 0.0
+    fRy: 0.0
+keywords:
+- cheers
+- jumps for joy
+heard:
+- three cheers

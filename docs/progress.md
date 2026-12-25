@@ -396,8 +396,9 @@ All milestones M0 to M7 done.
 - First review round: two reviewers compared every place with its painting, and all eight were reworked and baked again.
 - Second review round: far things go soft (`blur`), rain on windows stays crisp, table tops catch windows and signs (`gloss`),
   and all eight places and the block map were reworked and baked again after three more reviews.
-- Known differences: leaves, blossom and brick have less fine detail than painted; the library's table is a little bright and
-  the far tables of the food court a little dim.
+- Third review round: fine detail in all eight places. Stones in wet ground keep their edges and joints (`rim` and `cut` of `mirror`).
+- Known differences: reflections in the lane are wider than painted, and only one height in a place
+  is a true mirror (table tops use the caught reflection instead).
 
 ## 2026-12-23 — 2.0: a soft distance
 
@@ -440,3 +441,81 @@ All milestones M0 to M7 done.
 - All four avatars have refitted heads: the fit now allows for how far the painted heads tilt up, which had made mouths
   wide and jaws long at eye level. New skin, lips, brows and stubble, hair with tapered ends, and a gentler `smile`.
 - Known: closed eyes on John and the player show two lines; the player's look is made up, as there is no painting.
+
+## 2026-12-24 — 2.0: finer rain
+
+- Falling rain is thin, slanted streaks about a pixel wide at any picture size, short far off and longer close by, as in
+  the paintings. `air.rain` still sets how much of it there is (0 to 1).
+
+## 2026-12-24 — Updating a personal copy can bring the 3D models
+
+- `tools/update_copy.py --models <world> --player <id>` also copies that world's `scene3d/`. The figure that is
+  `player` here goes to the copy's own character. Models only the copy has are kept, and the rest of the
+  world is still never touched.
+
+## 2026-12-24 — Movements: an editor for what people's bodies do
+
+- New window "Movements" (the dock and the phone in 2.0): anyone's figure on a stage, every built-in gesture and action to look
+  at, and your own to make. Pull a hand, foot or the hips and the limb follows, or turn any joint by itself, fingers too.
+  A movement is a few poses on a line of time; poses can be dragged, copied, flipped and eased.
+- A movement says when it is used: words the person says or does, words you say, coming in, leaving, talking, listening,
+  a mood, idle moments, instead of a built-in one, or a button when you click them. It can be kept to some people, places
+  and moods. Built-in ones take the same settings and can be put back.
+- People are told which movements they have, so the model can write them (`*takes a bow*`).
+- Saved as `worlds/<id>/moves/*.yaml` like everything else: logged, undone, exported and loaded. Three come with
+  Shannon's world: a twirl, a bow and a cheer.
+- Whoever is sitting or walking does only the upper half of a movement made for standing, unless you ask for it: then
+  they get up first.
+- The Change side of the box in 2.0 takes them too: "Shannon, take a bow", "make everyone dance", "John, stop".
+- Known: only 2.0 plays them, the original interface keeps the models' own poses. Not measured on a real graphics card.
+
+## 2026-12-24 — 2.0: change the world by asking
+
+- The box at the bottom of 2.0 has two sides, Say and Change (key C). On Change you ask in plain words: "make it night,
+  and it's raining", "make the sofa dark red", "give Shannon a white top with red stripes", "dim the lights", "add a
+  Christmas tree", "put flowers on the table", "undo". "Make it night" also works from Say. The answer says what changed,
+  and has an Undo.
+- `world/wish.py` reads the words with rules, so it works with no model running. Only what the rules can't read goes to the
+  chat model, and every change is checked by the engine. What was asked for is kept in `worlds/<id>/look.yaml` (weather,
+  clothes, colours, lights) and as items with a `look`; characters are told of it and can remark on it.
+- The hour and the weather show everywhere: a sky with sun, moon, stars, cloud, fog and snow, daylight and sun through
+  the windows of modelled rooms, snow on roofs and ground, rain on the glass, lightning with thunder, and wind. Rooms no
+  longer stay evening at every hour.
+- 24 things can be added; seats can be sat on, lamps, candles, fires and speakers used, and big ones are walked round.
+- Clothes, hair, walls, furniture and more take a colour, with stripes, checks or dots, without a new model.
+- Fixed: the mall took over a minute to open, looking for a wall to put a door in; it now takes seconds.
+- Known: people change the colour and pattern of what they wear, not the garment itself (see the next entry). The
+  original interface's 3D views do not show these changes yet. Not yet tried on a real graphics card.
+
+## 2026-12-24 — 2.0: a key for the mouse
+
+- ` (or the Mouse look button, or L) captures the mouse, in first person and in the free camera: moving it looks around
+  and a click uses what is in the middle of the view. ` again or Esc gives the pointer back.
+- The talk box, the phone, the map, a trip question and the buttons round a person borrow the pointer, and it is
+  captured again when they close. In the talk box ` is just a letter.
+- While captured, your own look wins over the turning that walking to a door or a thing does by itself.
+
+## 2026-12-24 — 2.0: clothes to change into, and a hundred more things
+
+- People can change clothes by asking: "put Shannon in a sundress", "give Lucia a little black dress", "silk pyjamas",
+  "a red velvet dress", "make her dress navy", "back in her own clothes". Shannon and Lucia have a sundress, a little black
+  dress, a maxi dress, a nightie, t-shirt and shorts, pyjamas, a bathrobe, gym clothes and swimwear; John and the player's
+  figure have t-shirt and shorts, knit and trousers, pyjamas, a bathrobe, gym clothes and swimwear.
+- Any of them can be another colour or pattern, and satin, velvet, linen, cotton, denim or leather.
+- Each is a model of its own (about 1 MB, `scene3d/wardrobe/<who>/<outfit>.glb`), sewn on the person's body by the cloth
+  solver in every pose, so skirts fall over the legs when someone sits. `people/outfits.py` in tools/world3d makes them.
+- 125 things to add instead of 24: beds, armchairs, a lounge chair, desks, wardrobes, lamps and mirrors; a hairbrush, phone,
+  laptop, handbag; towels, soap, scales; kettle, pizza, wine; a massage table, oils, hot stones, a singing bowl; sun loungers,
+  parasols, a cooler box; yoga mat and dumbbells; hammock, tent, barbecue, bicycle; chess and cards. Seats and beds can be
+  used, big things are walked round, lights and fires light the room.
+- Small things find a free bit of the table you face; what floats (pool ring, flamingo, air mattress) goes on the water.
+- Browse (key B, or the button beside Change it) shows all of it as pictures, by shelf, with colours and fabrics to pick.
+- People are told what they and the others are wearing.
+- Known: only 2.0 shows the outfits, and Movements shows people in their first clothes. Hats, coats, skirts and suits are not
+  made. Not yet tried on a real graphics card.
+
+## 2026-12-26 — Version 0.10.0 and a README with pictures
+
+- README: what it is, both interfaces, asking for changes, the map, Movements, the editors, and a features list.
+- `docs/images/` holds the pictures, all taken from a fresh copy of the shipped world, never from anyone's own.
+- 0.10.0 marks asking, Browse, outfits, Movements and mouse look, which the 0.9.0 download doesn't have.

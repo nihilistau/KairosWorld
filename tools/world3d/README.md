@@ -90,6 +90,17 @@ kwpy -m people.make <id> --clips[=walk,wave]    # only the movements again: a mi
 shot kitchen people=<id>:hob clip=wave t=1.2    # any moment of any clip, in a place
 ```
 
+What they can change into is made after that, a file for each (two or three minutes; a list of names makes several):
+
+```
+kwpy -m people.outfits <id> sundress robe       # -> out/wardrobe/<id>/<outfit>.glb; no names: all that person has
+kwpy -m people.outfits <id> robe --poses=sit    # quicker, to look at: only standing and the poses named
+node ../../ui/dev/pictures.mjs --outfits        # after publish.py: the small pictures for the Browse list
+```
+
+A new one is a few lines in `made()`, and its name, words and parts in `kworld/world/wardrobe.py`. Cut it again when the
+person's body or poses change.
+
 Loops: `stand idle2 talk lean cook sit sit2 perch lounge recline lie swim walk turnL turnR`. Once, starting and ending
 in `stand`: `wave nod shake shrug laugh point think beckon reach sip`. All stay on the spot: the app moves the person.
 What it needs to know of each is in the model, `gltf.scene.userData.clips[name]`:

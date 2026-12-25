@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { Body, REST, pose } from './body.js'
 import { DOINGS, GESTURES, MOODS, POSTURES, stride, walk } from './moves.js'
+import { isLower, postureOf } from './library.js'
 import { findPath, heightAt, isOpen, nearest, slide } from './nav.js'
 import { PROPS } from './props.js'
 
@@ -8,7 +9,8 @@ import { PROPS } from './props.js'
 // Every frame a target pose is made from posture, activity, walking, gesture, mood, talking and
 // where they look; the body eases toward it, so changes always flow into each other.
 
-const KEYS = Object.keys(REST)
+const WHOLE = ['up', 'spin', 'goX', 'goZ']      // moves the person, not the body: done in update()
+const KEYS = Object.keys(REST).filter((k) => !WHOLE.includes(k))
 const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a))
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const smooth = (u) => u * u * (3 - 2 * u)
@@ -20,7 +22,9 @@ export class Person {
     this.id = id; this.name = name; this.build = build
     this.root = new THREE.Group(); this.root.name = `person:${id}`
     this.model = model
-    this.root.add(model)
+    this.swing = new THREE.Group(); this.root.add(this.swing)      // what a movement does with the whole person
+    this.swing.add(model)
+    this.lib = null            // the world's own movements (library.js), once they are known
     this.body = new Body(model)
     this.height = height || this.body.height || 1.7
     this.x = 0; this.z = 0; this.y = 0; this.yaw = 0
@@ -80,16 +84,22 @@ export class Person {
   }
 
   gesture(name, delay = 0) {
-    const g = GESTURES[name]
-    if (!g) return
+    const g = this.clip(name)
+    if (!g || !g.len) return false
+    if (g.saved && !g.upper && !this.whole(g)) return false
     if (this.gestures.length > 3) this.gestures.shift()
     this.gestures.push({ ...g, name, t: -delay })
+    return true
   }
+  /** A movement as this person does it: theirs, the world's, or the app's own. Null if they don't. */
+  clip(name) { return !name ? null : this.lib ? this.lib.get(this.id, name) : GESTURES[name] || DOINGS[name] || null }
+  /** Whether a saved movement may have the legs and hips too, or only what is above them. */
+  whole(g) { return postureOf(this.posture.name) === g.posture && !this.path && !(this.speed > 0.06) }
   setDoing(name) {
-    const d = name && DOINGS[name] ? name : null
-    if (d === this.doing) return
-    this.doing = d
-    this.hold(d ? DOINGS[d].prop : null)
+    const clip = this.clip(name), d = clip ? name : null
+    if (d === this.doing && clip === this.busyWith) return
+    this.doing = d; this.busyWith = clip; this.doingT = 0
+    this.hold(clip?.prop)
   }
   hold(name) {
     if (this.prop) { this.prop.removeFromParent(); this.prop = null }
@@ -99,17 +109,26 @@ export class Person {
     this.prop = new THREE.Group()
     this.prop.add(PROPS[name]())
     this.prop.userData.name = name
-    this.root.add(this.prop)
+    this.swing.add(this.prop)
   }
 
   update(dt, { grid, others = [], camera = null } = {}) {
-    this.t += dt
+    this.t += dt; this.doingT = (this.doingT || 0) + dt
     this.move(dt, grid, others)
     const p = this.target()
     this.lookAt(p, camera)
     // Ease every number: quick when walking, soft otherwise.
     const slow = 1 - Math.exp(-dt * (this.speed > 0.1 ? 14 : 7)), quick = 1 - Math.exp(-dt * 26)
-    for (const k of KEYS) this.cur[k] += (p[k] - this.cur[k]) * (k === 'mouth' || k === 'round' || k === 'blink' ? quick : slow)
+    // A made movement is played as it was made; it comes and goes gently by itself.
+    const firm = 1 - Math.exp(-dt * 40)
+    for (const k of KEYS) this.cur[k] += (p[k] - this.cur[k]) * (this.firm.has(k) ? firm : k === 'mouth' || k === 'round' || k === 'blink' ? quick : slow)
+    for (const k of new Set([...Object.keys(p), ...Object.keys(this.cur)])) {
+      if (!k.includes('.')) continue
+      const to = p[k] || 0, v = (this.cur[k] || 0) + (to - (this.cur[k] || 0)) * (this.firm.has(k) ? firm : slow)
+      if (!to && Math.abs(v) < 1e-3) delete this.cur[k]; else this.cur[k] = v
+    }
+    for (const k of WHOLE) { const off = p[k] - (this.cur[k] || 0); this.cur[k] = (this.cur[k] || 0) + (k === 'spin' ? angle(off) : off) * firm }
+    this.swing.position.set(this.cur.goX, this.cur.up, this.cur.goZ); this.swing.rotation.y = this.cur.spin
     const wear = FIT[this.posture.name]
     for (const n of new Set(Object.values(FIT))) { const to = n === wear ? 1 : 0, w = this.fits[n] || 0; if (w !== to) this.body.fit(n, this.fits[n] = Math.abs(to - w) < 0.01 ? to : w + (to - w) * slow) }
     this.body.apply(this.cur)
@@ -202,21 +221,26 @@ export class Person {
     const mood = MOODS[this.mood] || MOODS.calm
     for (const k in mood) if (name !== 'lie' || k === 'smile') p[k] += mood[k]
 
-    const d = this.doing && !moving ? DOINGS[this.doing] : null
-    if (d) {
+    const d = this.doing && !moving ? this.busyWith : null
+    this.firm = new Set(); this.ownHead = 0
+    if (d?.saved) this.play(p, d, this.doingT, smooth(clamp(this.doingT / 0.5, 0, 1)))
+    else if (d) {
       if (d.to) this.over(p, d.to(t), 1)
       if (d.on) { const o = d.on(t); for (const k in o) p[k] += o[k] }
     }
     // Idle fidgets, when nothing else is going on.
     if (!moving && !d && !this.talking && !this.gestures.length && t > this.nextIdle) {
       this.nextIdle = t + 14 + Math.random() * 22
-      if (name === 'stand') this.gesture(IDLES[Math.floor(Math.random() * IDLES.length)])
+      const own = this.lib?.when(this.id, 'idle', { place: this.at, mood: this.mood })
+      if (own && this.gesture(own)) { /* one of their own */ }
+      else if (name === 'stand') this.gesture(IDLES[Math.floor(Math.random() * IDLES.length)])
       else if (name === 'sit' && Math.random() < 0.5) this.gesture('hair')
       else if (name === 'sit') this.posture = { ...this.posture, v: (this.posture.v + 1) % 3 }
     }
     for (const g of this.gestures) {
       const w = g.t < 0 ? 0 : smooth(clamp(Math.min(g.t / 0.32, (g.len - g.t) / 0.4), 0, 1))
-      if (w > 0) {
+      if (w > 0 && g.saved) this.play(p, g, g.t, w)
+      else if (w > 0) {
         if (g.to) this.over(p, g.to(g.t), w)
         if (g.on) { const o = g.on(g.t); for (const k in o) p[k] += o[k] * w }
       }
@@ -227,6 +251,17 @@ export class Person {
     return p
   }
 
+  /** A movement made in the editor, laid over the pose `p` with weight w. */
+  play(p, g, t, w) {
+    const all = this.whole(g)
+    this.over(p, g.to(t, all), w)
+    const o = g.on(t, all)
+    for (const k in o) p[k] = (p[k] || 0) + (k === 'spin' ? angle(o[k]) : o[k]) * w
+    for (const k of g.driven) if (all || !isLower(k)) this.firm.add(k)
+    if (g.head) this.ownHead = Math.max(this.ownHead, w)
+    if (g.prop && g.t !== undefined && this.prop?.userData.name !== g.prop) this.hold(g.prop)
+  }
+
   // Hand targets in moves.js are for someone standing. Seated, they come down with the shoulders.
   over(p, o, w) {
     // A hand that goes somewhere leaves the turn it had at rest, unless it is given one.
@@ -234,7 +269,11 @@ export class Person {
     for (const k in o) p[k] += (o[k] - p[k]) * w
   }
 
-  tick(dt) { this.gestures = this.gestures.filter((g) => { g.t += dt; return g.t < g.len }) }
+  tick(dt) {
+    const had = this.gestures.some((g) => g.prop)
+    this.gestures = this.gestures.filter((g) => { g.t += dt; return g.t < g.len })
+    if (had && !this.gestures.some((g) => g.prop)) this.hold(this.busyWith?.prop)
+  }
 
   lookAt(p) {
     if (!this.look || this.posture.name === 'lie') return
@@ -244,20 +283,19 @@ export class Person {
     let y = angle(Math.atan2(dx, dz) - this.root.rotation.y)
     if (Math.abs(y) > 2.1) return          // behind them: let it be
     y = clamp(y, -1.35, 1.35)
-    const w = this.speed > 0.3 ? 0.55 : 1
-    const busy = this.doing && DOINGS[this.doing].on && this.lookSoft ? 0.25 : 1
-    p.spY += y * 0.28 * w * busy; p.hdY = p.hdY * 0.3 + y * 0.66 * w * busy
-    p.hdP = p.hdP * (busy < 1 ? 1 : 0.45) - clamp(Math.atan2(dy, flat), -0.6, 0.6) * 0.75 * w * busy
+    const w = (this.speed > 0.3 ? 0.55 : 1) * (1 - 0.85 * this.ownHead)
+    const busy = this.doing && this.busyWith.on && this.lookSoft ? 0.25 : 1
+    p.spY += y * 0.28 * w * busy; p.hdY = p.hdY * (0.3 + 0.7 * this.ownHead) + y * 0.66 * w * busy
+    p.hdP = p.hdP * (busy < 1 ? 1 : 0.45 + 0.55 * this.ownHead) - clamp(Math.atan2(dy, flat), -0.6, 0.6) * 0.75 * w * busy
   }
 
   carry() {
-    const b = this.body, hand = b.now(b.R.hand), turn = b.d.get(b.R.hand)
+    const b = this.body, at = (x) => (b.bent ? b.real(x) : { p: b.now(x), q: b.d.get(x) }), R = at(b.R.hand)
     const s = this.model.scale.x
-    this.prop.position.copy(hand).addScaledVector(b.R.palm.clone().applyQuaternion(turn), 0.075 * b.k).multiplyScalar(s)
-    const n = this.prop.userData.name
-    const L = b.now(b.L.hand).multiplyScalar(s)
+    this.prop.position.copy(R.p).addScaledVector(b.R.palm.clone().applyQuaternion(R.q), 0.075 * b.k).multiplyScalar(s)
+    const n = this.prop.userData.name, left = n === 'book' ? at(b.L.hand) : null, L = left?.p.multiplyScalar(s)
     if (n === 'book') {
-      this.prop.position.lerp(L.addScaledVector(b.L.palm.clone().applyQuaternion(b.d.get(b.L.hand)), 0.07 * b.k * s), 0.5)
+      this.prop.position.lerp(L.addScaledVector(b.L.palm.clone().applyQuaternion(left.q), 0.07 * b.k * s), 0.5)
       this.prop.rotation.set(-0.75, 0, 0)
     } else if (n === 'phone') this.prop.rotation.set(-0.7, 0, 0)
     else this.prop.rotation.set(n === 'spoon' ? 0.5 : 0, 0, 0)

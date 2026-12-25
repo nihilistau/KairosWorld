@@ -19,7 +19,8 @@ from kworld.world.loader import load_world
 NOT_PROSE = {"id", "home", "location", "at", "held_by", "where", "who", "members", "parent", "connections",
              "travel_minutes", "links", "controlled_by", "protagonist", "cast", "start", "file", "kind", "role",
              "status", "template", "own_time", "mood", "outfit", "show", "type", "pronouns", "start_location",
-             "main_companion", "clock", "when", "until", "scene", "done", "days", "end", "start_time", "map", "affords"}
+             "main_companion", "clock", "when", "until", "scene", "done", "days", "end", "start_time", "map", "affords",
+             "builtin", "replaces", "pose", "posture", "prop", "places", "moods", "ease"}
 
 
 class RenameError(ValueError):

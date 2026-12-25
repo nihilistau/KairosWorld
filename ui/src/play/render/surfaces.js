@@ -63,12 +63,32 @@ export function paint(renderer, size = 512) {
   SHARED.kwA.value = pair.a.texture; SHARED.kwB.value = pair.b.texture
   return pair
 }
-const SHARED = { kwA: { value: null }, kwB: { value: null }, kwTime: { value: 0 } }
+const SHARED = { kwA: { value: null }, kwB: { value: null }, kwTime: { value: 0 }, kwDrip: { value: 1 } }
 export const tick = (t) => { SHARED.kwTime.value = t }
+/** How hard rain rings in what is wet. */
+export const drip = (k) => { SHARED.kwDrip.value = k }
 
-/** What a place tells its materials: its walls (so reflections line up) and how wet the ground is. */
-export function roomUniforms() { return { kwMin: { value: new THREE.Vector3(-1, -1, -1) }, kwMax: { value: new THREE.Vector3(1, 1, 1) }, kwEye: { value: new THREE.Vector3() }, kwBox: { value: 0 }, kwWet: { value: 0 }, kwDay: { value: new THREE.Vector3() } } }
+const V3 = (x = 0, y = x, z = x) => ({ value: new THREE.Vector3(x, y, z) }), many = (n, make) => ({ value: Array.from({ length: n }, make) })
+export const PANES = 4, EXTRA = 6
+/** What a place tells its materials: its walls (so reflections line up), how wet the ground is, and what
+ *  the hour, the weather and the lamps do to light that was painted for one evening (outlook.js sets it):
+ *  kwDay the sky's light from all round; kwPane* windows ([where, half its width, half its height, into the
+ *  room]) that let in kwSky; kwFill what bounces of it; kwSun [to the sun, how strong] and its colour;
+ *  kwLamp how bright and what colour the lamps are; kwAdd* small lights brought in later [where, reach];
+ *  kwSnow; kwDry how far the sun has dried the ground; and kwTop how high the first thing under the sky is, for shade and snow, over kwTopAt. */
+export function roomUniforms() {
+  const v3 = () => new THREE.Vector3(), v4 = () => new THREE.Vector4(0, 0, 0, 0)
+  return { kwMin: V3(-1), kwMax: V3(1), kwEye: V3(), kwBox: { value: 0 }, kwWet: { value: 0 }, kwDay: V3(), kwLamp: V3(1), kwSky: V3(), kwFill: V3(), kwPanes: { value: 0 }, kwPaneC: many(PANES, v3), kwPaneU: many(PANES, v3), kwPaneV: many(PANES, v3), kwPaneN: many(PANES, v3),
+    kwSun: { value: v4() }, kwSunC: V3(1), kwAdds: { value: 0 }, kwAddP: many(EXTRA, v4), kwAddC: many(EXTRA, v3), kwSnow: { value: 0 }, kwDry: { value: 0 }, kwTop: { value: null }, kwTopAt: { value: v4() } }
+}
 const NOWHERE = roomUniforms()
+// What one material alone is told: a new colour (dyes.js), and how much of a picture of the outside still shows.
+const own = new WeakMap()
+/** The dye of a material: rgb and how much of it, `by` what the texture's own brightness is on average, the pattern and its size. */
+export function dyeOf(mat) { if (!own.has(mat)) own.set(mat, { kwDye: { value: new THREE.Vector4(0, 0, 0, 0) }, kwDyeBy: { value: 0.2 }, kwMark: { value: new THREE.Vector4(0, 0, 0, 0) }, kwCloth: { value: new THREE.Vector4(0, 1, 0, 0) } }); return own.get(mat) }
+const fades = new WeakMap()
+/** Let a material dissolve: returns {value}, 1 there and 0 gone. To be called before the place is dressed. */
+export function fadeOf(mat) { if (!fades.has(mat)) fades.set(mat, { value: 1 }); return fades.get(mat) }
 
 /** A material made of something. `of` is a name from SIZE. */
 export function made(color, roughness = 0.85, metalness = 0, of = 'smooth', { scale = 1, bump = 1, wet = false } = {}) {
@@ -80,8 +100,23 @@ export function made(color, roughness = 0.85, metalness = 0, of = 'smooth', { sc
 
 const HEAD = `
 #define KW_ROOM
-varying vec2 vKwUv; varying vec3 vKwW;
-uniform mediump sampler2DArray kwA, kwB; uniform float kwLayer, kwSize, kwBump, kwBox, kwWet, kwTime, kwBaked, kwLift; uniform vec3 kwMin, kwMax, kwEye, kwDay;
+#define KW_PANES ${PANES}
+#define KW_EXTRA ${EXTRA}
+varying vec2 vKwUv; varying vec3 vKwW, vKwO;
+uniform mediump sampler2DArray kwA, kwB; uniform float kwLayer, kwSize, kwBump, kwBox, kwWet, kwTime, kwDrip, kwBaked, kwLift; uniform vec3 kwMin, kwMax, kwEye, kwDay;
+uniform vec3 kwLamp, kwSky, kwFill, kwPaneC[KW_PANES], kwPaneU[KW_PANES], kwPaneV[KW_PANES], kwPaneN[KW_PANES], kwSunC, kwAddC[KW_EXTRA]; uniform int kwPanes, kwAdds; uniform vec4 kwSun, kwAddP[KW_EXTRA], kwTopAt, kwDye, kwCloth, kwMark; uniform float kwSnow, kwDry, kwGlows, kwDyeBy; uniform sampler2D kwTop; float kwSnowed = 0.;
+float kwRoof(vec2 p){ vec2 s=(p-kwTopAt.xy)*kwTopAt.zw; return kwTopAt.z<=0.||s.x<0.||s.y<0.||s.x>1.||s.y>1. ? -99. : texture2D(kwTop,s).r; }
+// The day's light on a surface indoors: each window as a panel of sky, and the sun where it falls through one.
+vec3 kwIn(vec3 p, vec3 n){ vec3 e=vec3(0.); for(int i=0;i<KW_PANES;i++){ if(i>=kwPanes) break; vec3 d=kwPaneC[i]-p, N=kwPaneN[i]; float s=-dot(d,N), a=length(kwPaneU[i])*length(kwPaneV[i])*4.;
+    if(s<0.){ e=kwSky*(.62+.38*n.y); return e; }
+    float d2=dot(d,d); vec3 l=d*inversesqrt(d2); e+=kwSky*a*max(dot(n,l)*.86+.14,0.)*max(s*inversesqrt(d2),0.)/(3.14159*d2+a);
+    float c=dot(kwSun.xyz,-N), f=max(dot(n,kwSun.xyz),0.); if(kwSun.w>0.&&c>.05&&f>0.){ vec3 q=p+kwSun.xyz*(s/c)-kwPaneC[i]; vec2 u=vec2(dot(q,kwPaneU[i])/dot(kwPaneU[i],kwPaneU[i]),dot(q,kwPaneV[i])/dot(kwPaneV[i],kwPaneV[i])); float w=.03+.02*s; vec2 m=smoothstep(vec2(1.),vec2(1.-w*2.),abs(u)); e+=kwSunC*kwSun.w*f*m.x*m.y*smoothstep(.01,.02+w*.5,abs(u.x)); } }
+  return e; }
+// The sun outside, kept off by whatever stands between: the heights of the place, looked up along the way to it.
+vec3 kwOut(vec3 p, vec3 n){ float f=max(dot(n,kwSun.xyz),0.); if(kwSun.w<=0.||f<=0.) return vec3(0.); float lit=1.; vec2 h=kwSun.xz; float up=kwSun.y/max(length(h),.01); h=normalize(h);
+  if(kwTopAt.z>0.){ float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+kwTime*7.); for(int i=0;i<16;i++){ float r=.08+pow((float(i)+j)/16.,1.6)*13.; lit=min(lit,1.-smoothstep(-.05,.18,kwRoof(p.xz+h*r)-(p.y+up*r+.06))); if(lit<.02) break; } }
+  return kwSunC*kwSun.w*f*lit; }
+vec3 kwBrought(vec3 p, vec3 n){ vec3 e=vec3(0.); for(int i=0;i<KW_EXTRA;i++){ if(i>=kwAdds) break; vec3 d=kwAddP[i].xyz-p; float d2=dot(d,d), r=kwAddP[i].w, w=clamp(1.-d2*d2/(r*r*r*r),0.,1.); e+=kwAddC[i]*w*w*max(dot(n,d)*inversesqrt(d2)*.88+.12,0.)/(d2+.03); } return e; }
 float kwRing(vec2 p){ vec2 c=floor(p); vec3 q=fract(vec3(c.xyx)*.1031); q+=dot(q,q.yzx+33.33); vec2 r=fract((q.xx+q.yz)*q.zy); float t=fract(kwTime*1.1+r.x*7.), d=length(fract(p)-.3-.4*r); return sin((d-t*.42)*62.)*exp(-abs(d-t*.42)*26.)*(1.-t)*(1.-t); }
 `
 const BOXED = `if(kwBox>.5){ vec3 q=(kwMax-vKwW)/reflectVec, w=(kwMin-vKwW)/reflectVec, m=max(q,w); reflectVec=vKwW+reflectVec*max(min(min(m.x,m.y),m.z),0.)-kwEye; }`
@@ -100,16 +135,24 @@ const LOST = THREE.ShaderChunk.lights_fragment_begin
   .replace(/RE_Direct\([^;]*\);/g, '')
 function standard(sh, mat, room) {
   const of = mat.userData.of || 'smooth', [size, bump] = SIZE[of]
-  Object.assign(sh.uniforms, SHARED, room, { kwLayer: { value: NAMES.indexOf(of) }, kwSize: { value: size * (mat.userData.scale || 1) }, kwBump: { value: bump * (mat.userData.bump ?? 1) }, kwBaked: { value: mat.userData.baked ? 1 : 0 }, kwLift: { value: mat.userData.lift || 0 } })
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vKwUv; varying vec3 vKwW;')
+  Object.assign(sh.uniforms, SHARED, room, dyeOf(mat), { kwGlows: { value: mat.userData.outside ? 0 : 1 }, kwLayer: { value: NAMES.indexOf(of) }, kwSize: { value: size * (mat.userData.scale || 1) }, kwBump: { value: bump * (mat.userData.bump ?? 1) }, kwBaked: { value: mat.userData.baked ? 1 : 0 }, kwLift: { value: mat.userData.lift || 0 } })
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vKwUv; varying vec3 vKwW, vKwO;')
     .replace('#include <project_vertex>', `#include <project_vertex>
-      vKwUv = uv; vec4 kwp = vec4(transformed,1.);
+      vKwUv = uv; vKwO = position; vec4 kwp = vec4(transformed,1.);
       #ifdef USE_INSTANCING
         kwp = instanceMatrix*kwp;
       #endif
       vKwW = (modelMatrix*kwp).xyz;`)
   if (mat.userData.baked) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>', `vec3 kwLost = vec3(0.);\n${LOST}`)
-    .replace('#include <lights_fragment_end>', 'irradiance = max(irradiance-kwLost,irradiance*.16);\n // The baked light is the evening\'s; outside, the sky adds the day on top.\n irradiance += kwDay*(.62+.38*dot(geometryNormal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz));\n#include <lights_fragment_end>')
+    .replace('#include <lights_fragment_end>', `irradiance = max(irradiance-kwLost,irradiance*.16);
+      // The baked light is the evening's lamps: they can be turned down or another colour, and the day is added on top.
+      { vec3 n = (vec4(geometryNormal,0.)*viewMatrix).xyz; float nook = .5+.5*smoothstep(.0,.3,dot(irradiance,vec3(.3,.6,.1))); irradiance = irradiance*kwLamp + kwDay*(.62+.38*n.y) + (kwPanes>0 ? kwIn(vKwW,n)+kwFill*nook : kwFill*nook+kwOut(vKwW,n)) + kwBrought(vKwW,n); radiance *= mix(kwLamp,vec3(1.),.3)*(1.-.9*max(kwSnowed,kwDry*n.y)); }
+#include <lights_fragment_end>`)
+  else sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `
+      { vec3 n = (vec4(geometryNormal,0.)*viewMatrix).xyz; irradiance += (kwPanes>0 ? kwIn(vKwW,n)*.6 : kwOut(vKwW,n)) + kwBrought(vKwW,n); radiance *= 1.-.9*max(kwSnowed,kwDry*n.y); reflectedLight.directDiffuse *= kwLamp; reflectedLight.directSpecular *= kwLamp; }
+#include <lights_fragment_end>`)
+  // Wet ground under snow no longer mirrors (world3d/materials.js draws the mirror).
+  sh.fragmentShader = sh.fragmentShader.replace('float k = clamp( fr * uWet', 'float k = ( 1.0 - max( kwSnowed, kwDry ) ) * clamp( fr * uWet').replace('* sliver * uGain;', '* sliver * uGain * ( 1.0 - max( kwSnowed, kwDry ) );')
   sh.fragmentShader = G_OUT + sh.fragmentShader
     .replace('#include <common>', `#include <common>\n${OCT}\n${HEAD}`)
     .replace('#include <envmap_physical_pars_fragment>', THREE.ShaderChunk.envmap_physical_pars_fragment
@@ -121,20 +164,35 @@ function standard(sh, mat, room) {
       if(kwLayer>.5){ kwa = texture(kwA,vec3(kwUv,kwLayer)); kwb = texture(kwB,vec3(kwUv,kwLayer));
         // A second, much larger look at the same picture hides the repeat.
         float far = texture(kwA,vec3(kwUv*.173+.31,1.)).r*2.; diffuseColor.rgb *= kwa.rgb*2.*mix(1.,far,.55)*mix(1.,kwb.w,.8); }`)
-    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor+(kwb.z-.5),.04,1.);')
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor+(kwb.z-.5),.04,1.);\n' + `
+      // A new colour keeps the light and dark of what it covers.
+      if(kwDye.w>0.){ float l = dot(diffuseColor.rgb,vec3(.3,.6,.1))/kwDyeBy; vec3 c = kwDye.rgb;
+        if(kwCloth.x>.5){ vec2 q; if(kwCloth.w>.5) q = vKwO.xy*kwCloth.y; else { vec3 a = abs(cross(dFdx(vKwW),dFdy(vKwW))); q = (a.y>a.x&&a.y>a.z?vKwW.xz:a.x>a.z?vKwW.zy:vKwW.xy)*kwCloth.y; }
+          float g = dot(c,vec3(.3,.6,.1)); vec3 pale = g>.32 ? c*.22 : mix(c,vec3(.72,.70,.67),.88); vec2 w = max(fwidth(q),vec2(1e-4)), tri = abs(fract(q)-.5)*2., on = smoothstep(.5-w*2.,.5+w*2.,tri);
+          float m = kwCloth.x<1.5 ? (kwCloth.w>.5?on.y:on.x) : kwCloth.x<2.5 ? (on.x+on.y)*.5 : smoothstep(.36,.30,length(fract(q+vec2(step(1.,mod(q.y,2.))*.5,0.))-.5)); m = mix(m,.5,smoothstep(.35,.8,max(w.x,w.y))*step(kwCloth.x,2.5)); c = mix(c,kwMark.w>.5?kwMark.rgb:pale,m); }
+        diffuseColor.rgb = mix(diffuseColor.rgb,c*clamp(l,.25,2.2),kwDye.w); }
+      // Velvet is deep where you look straight at it and bright along its edges.
+      if(kwCloth.z>.5){ float e = 1.-abs(dot(normalize(vNormal),normalize(vViewPosition))); diffuseColor.rgb *= .5+2.4*e*e; }`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       vec2 kwn = (kwb.xy*2.-1.)*kwBump;
       #ifdef KW_WET
         vec3 kwUp = (viewMatrix*vec4(0.,1.,0.,0.)).xyz;
         float kwp = texture(kwA,vec3(vKwW.xz*.055,1.)).r*2.-1.; kwp = smoothstep(-.02,.1,kwp-(kwa.a-.5)*.12);
-        float kww = kwWet*smoothstep(.5,.9,dot(normal,kwUp));
+        float kww = kwWet*(1.-kwDry)*smoothstep(.5,.9,dot(normal,kwUp));
         diffuseColor.rgb *= mix(1.,.5,kww); roughnessFactor = mix(roughnessFactor, mix(.34,.07,kwp), kww); kwn *= 1.-.85*kwp*kww;
-        vec2 kwr = vec2(kwRing(vKwW.xz*3.1),kwRing(vKwW.zx*3.7+4.))*kwp*kww*.16;
+        vec2 kwr = vec2(kwRing(vKwW.xz*3.1),kwRing(vKwW.zx*3.7+4.))*kwp*kww*.16*kwDrip;
         normal = normalize(normal+(viewMatrix*vec4(kwr.x,0.,kwr.y,0.)).xyz);
       #endif
-      { vec3 p=-vViewPosition, a=dFdx(p), b=dFdy(p), c=cross(b,normal), d=cross(normal,a); vec2 u=dFdx(vKwUv), v=dFdy(vKwUv); vec3 T=c*u.x+d*v.x, B=c*u.y+d*v.y; float m=max(dot(T,T),dot(B,B)); if(m>0.) normal=normalize(normal+(T*kwn.x+B*kwn.y)*inversesqrt(m)*faceDirection); }`)
+      { vec3 p=-vViewPosition, a=dFdx(p), b=dFdy(p), c=cross(b,normal), d=cross(normal,a); vec2 u=dFdx(vKwUv), v=dFdy(vKwUv); vec3 T=c*u.x+d*v.x, B=c*u.y+d*v.y; float m=max(dot(T,T),dot(B,B)); if(m>0.) normal=normalize(normal+(T*kwn.x+B*kwn.y)*inversesqrt(m)*faceDirection); }
+      #ifdef KW_MIRROR
+        diffuseColor.rgb *= 1.+1.7*kwDry;   // painted wet, and stone dries lighter
+      #endif
+      if(kwSnow>0.&&kwLift<=0.){ float up = dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz), open = smoothstep(-.4,-.14,vKwW.y-kwRoof(vKwW.xz)), n = texture(kwA,vec3(vKwW.xz*.21,1.)).r;
+        // It lies over the front edges of roof tiles, which are what is seen from the ground.
+        if(vKwW.y>2.4&&kwTopAt.z>0.) up = max(up,smoothstep(-.22,-.08,vKwW.y-kwRoof(vKwW.xz))*step(-50.,kwRoof(vKwW.xz))); kwSnowed = smoothstep(.30,.62,smoothstep(.25,.85,up)*open*kwSnow*1.25-(1.-n)*.34*step(kwSnow,.999)-(1.-kwSnow)*.3);
+        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.80,.83,.90)*(.86+.28*n),kwSnowed); roughnessFactor = mix(roughnessFactor,.88,kwSnowed); }`)
     // People get a little light from where you look, so a face with a lamp behind it can still be read.
-    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb*kwLift*(.3+.7*max(dot(normal,normalize(vViewPosition)),0.));')
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance *= mix(vec3(1.),kwLamp,kwGlows); totalEmissiveRadiance += diffuseColor.rgb*kwLift*(.3+.7*max(dot(normal,normalize(vViewPosition)),0.));')
     .replace('#include <dithering_fragment>', `#include <dithering_fragment>
       // A lamp in a wet floor can be brighter than the picture can hold; one such dot would spoil the light all round.
       gl_FragColor.rgb = min(max(gl_FragColor.rgb,vec3(0.)),vec3(120.)); if(any(isnan(gl_FragColor.rgb))) gl_FragColor.rgb = vec3(0.);
@@ -148,9 +206,12 @@ export function ready(mat, room = NOWHERE) {
   if (mat.userData.kw || mat.isRawShaderMaterial || mat.glslVersion === THREE.GLSL3) return
   mat.userData.kw = true
   const own = Object.hasOwn(mat, 'onBeforeCompile') ? mat.onBeforeCompile : null, key = own ? mat.customProgramCacheKey() : ''
-  const std = mat.isMeshStandardMaterial
-  mat.onBeforeCompile = (sh, r) => { own?.call(mat, sh, r); if (std) standard(sh, mat, room); else second(sh) }
-  mat.customProgramCacheKey = () => `kw${std ? 's' : 'o'}${mat.userData.baked ? 'b' : ''}${key}`
+  const std = mat.isMeshStandardMaterial, fade = fades.get(mat), lit = (mat.isMeshBasicMaterial || mat.isSpriteMaterial) && !mat.userData.outside
+  mat.onBeforeCompile = (sh, r) => { own?.call(mat, sh, r); if (std) standard(sh, mat, room); else second(sh)
+    // What is painted as glowing or already lit goes with the lamps too.
+    if (lit) { sh.uniforms.kwLamp = room.kwLamp; sh.fragmentShader = `uniform vec3 kwLamp;\n${sh.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.rgb *= kwLamp;')}` }
+    if (fade) { sh.uniforms.kwFade = fade; sh.uniforms.kwTime = SHARED.kwTime; sh.fragmentShader = `uniform float kwFade;${std ? '' : ' uniform float kwTime;'}\n${sh.fragmentShader.replace(MAIN, '$&\n if(kwFade<.999 && fract(52.9829189*fract(dot(gl_FragCoord.xy+fract(kwTime*3.7)*vec2(47.,17.),vec2(.06711056,.00583715))))>=kwFade) discard;')}` } }
+  mat.customProgramCacheKey = () => `kw${std ? 's' : lit ? 'l' : 'o'}${mat.userData.baked ? 'b' : ''}${fade ? 'f' : ''}${key}`
   mat.needsUpdate = true
 }
 /** Everything under `root`, now. Cheap to call again for things added later. */

@@ -27,7 +27,7 @@ class Dresser:
     def __init__(self, body, rig, clips, quick=False):
         self.b, self.rig = body, rig
         clips = {k: f for k, f in clips.items() if not hasattr(f, "drape")}      # those borrow another clip's folds
-        self.poses = [k for k in clips if k == "stand" or not quick]
+        self.poses = [k for k in clips if k == "stand" or not quick or (quick != True and k in quick)]
         self.solved = {k: rig.solve(getattr(f, "neutral", f)(0.0)) for k, f in clips.items()}      # a moving clip may name a calmer pose for its cloth
         self.soft_n = normals(body.soft, body.tris)
 

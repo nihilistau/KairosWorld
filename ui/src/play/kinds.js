@@ -20,8 +20,9 @@ export function roomKind({ id = '', name = '', kind = '' } = {}) {
 export const isOutside = (k) => OUTSIDE.has(k)
 
 /** How light it is outside, 0 (night) to 1 (day), and how golden (dawn, dusk), from an ISO time. */
-export function daylight(iso = '') {
-  const m = /T(\d\d):(\d\d)/.exec(iso), h = m ? +m[1] + m[2] / 60 : 22
+export const daylight = (iso = '') => daylightAt(hourOf(iso))
+export function hourOf(iso = '') { const m = /T(\d\d):(\d\d)/.exec(iso); return m ? +m[1] + m[2] / 60 : 22 }
+export function daylightAt(h) {
   const ramp = (a, b) => { const u = Math.max(0, Math.min(1, (h - a) / (b - a))); return u * u * (3 - 2 * u) }
   const day = ramp(5.3, 7.8) * (1 - ramp(18, 20.3))
   return { day, gold: Math.max(0, 1 - Math.abs(day - 0.45) / 0.45) }

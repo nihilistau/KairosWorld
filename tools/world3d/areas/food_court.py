@@ -53,8 +53,8 @@ def surfaces():
     mat('concrete', '#3d3e47', .8, tex=soft, height=noise(512, 512, 50, 4, 3), depth=.5, size=2.4)
     p, h = plaster()
     mat('plaster', tex=p, height=h, depth=1.4, rough=.8, size=(2.4, 2.4))
-    mat('ceiling', '#302f37', .95, tex=soft, size=3)
-    mat('beam', '#363842', .55, tex=soft, size=2)
+    mat('ceiling', '#45434a', .95, tex=soft, size=3)
+    mat('beam', '#454650', .55, tex=soft, size=2)
     mat('frame', '#383a4c', .4)
     mat('frame-lip', '#7e7fae', .4, glow=.03)
     mat('dark', '#1d1d24', .5, metal=.2)
@@ -62,16 +62,17 @@ def surfaces():
     mat('panel-n', '#474a5c', .6, tex=soft, size=1.6)
     n = noise(1024, 1024, 60, 6, 3)
     mat('stone', '#857367', .35, tex=.5 + (n - .5) * .12 + np.clip((noise(1024, 1024, 220, 7, 1) - .72) * 1.2, 0, 1) - np.clip((noise(1024, 1024, 190, 8, 1) - .74) * 1.4, 0, 1), size=.9)
-    p, h = brushed('#3f3536', '#574a47', 9, .75)
+    p, h = brushed('#2b2324', '#463837', 9, 1.2)
     mat('table', tex=p, height=h, depth=.22, rough=.27, size=(1.5, .75))
     worn('table', .24, .29, noise(512, 256, 7, 71, 4, (3, .7)))
-    mat('rim', '#a08c80', .3, metal=.4)
-    mat('edge', '#2b2424', .45)
+    mat('rim', '#c2ab9a', .26, metal=.3)
+    mat('edge', '#3d3534', .4)
     mat('steel', '#2a2b35', .5, metal=.55)
     p, h = brushed('#2b2422', '#3f332d', 12)
     mat('ply', tex=p, rough=.36, size=(.7, .35), coat=.2)
-    mat('ply-edge', '#66503f', .45)
-    mat('seat', '#2c2322', .42, tex=.5 + (noise(256, 256, 6, 14, 3) - .5) * .25, height=noise(256, 256, 60, 15, 2), depth=.4, size=.5)
+    mat('ply-edge', '#94775f', .38)
+    mat('bolt', '#55504f', .35, metal=.4)
+    mat('seat', '#262121', .36, tex=.5 + (noise(256, 256, 6, 14, 3) - .5) * .25, height=noise(256, 256, 60, 15, 2), depth=.4, size=.5)
     for n, ior in (('table', 1.85), ('rim', 1.8), ('seat', 1.6), ('ply', 1.6)):    # satin varnish gives back more of the lights than bare wood
         MATS[n].node_tree.nodes['Principled BSDF'].inputs['IOR'].default_value = ior
     # the stalls
@@ -84,10 +85,12 @@ def surfaces():
     mat('jar', '#a9a096', .12, coat=.5)
     for n, c in GOODS.items():
         mat('g-' + n, c, .6, tex=.5 + (noise(128, 128, 5, 60, 2) - .5) * .12, size=.6)
+    mat('tray', '#8a6a55', .4)
     mat('paper-bag', '#a98457', .8, tex=soft, size=.5)
     mat('disc', '#ffe2b8', glow=7)
-    mat('bulb', '#ffdcb0', glow=16)
-    mat('shade-in', '#ffdcae', .5, glow=2.6)
+    mat('bulb', '#ffd2ac', glow=16)
+    mat('shade-in', '#ffc9a0', .5, glow=2.6)
+    mat('shade', '#4a4650', .45, metal=.3)
     mat('n-pink', '#ff9a90', glow=4.6)
     mat('n-red', '#ff3b38', glow=2.4)
     mat('n-amber', '#ffae58', glow=2.2)
@@ -98,7 +101,7 @@ def surfaces():
     mat('n-off', '#77707a', .3)
     mat('notice', '#4a2c2c', .7)
     for i in range(4):
-        mat(f'menu{i}', tex=menu(i) * np.float32([1, .86, .74]), rough=.6, size=1, glow=2.5)
+        mat(f'menu{i}', tex=menu(i) * np.float32([1, .82, .66]), rough=.6, size=1, glow=2.5)
     mat('menu-dim', tex=menu(9) * np.float32([.66, .42, .38]), rough=.6, size=1, glow=.5)
     mat('poster', tex=menu(5) * np.float32([.95, .8, .66]), rough=.7, size=1, glow=.45)
     # behind the painter
@@ -117,7 +120,8 @@ def surfaces():
     mat('door', '#3a3840', .45, tex=soft, size=1.1)
     mat('halo', tex=glimmer(), rough=1, size=1, glow=1)
     mat('strip', '#a884ff', glow=5)
-    mat('leaf', '#2c4636', .4, coat=.3)
+    mat('leaf', '#2f4c39', .4, coat=.3)
+    mat('leaf-2', '#4c6a48', .4, coat=.3)
     mat('earth', '#241c19', .95)
 
 
@@ -158,8 +162,8 @@ def glimmer():
     y, x = np.mgrid[-1:1:128j, -1:1:128j]
     d = np.clip(1 - np.hypot(x, y), 0, 1)
     a = np.empty((128, 128, 4), np.float32)
-    a[..., :3] = linear_free('#ffd9b4')
-    a[..., 3] = d ** 2.6 * .34
+    a[..., :3] = linear_free('#ffc6a2')
+    a[..., 3] = d ** 2.6 * .2
     return a
 
 
@@ -192,7 +196,7 @@ def glazed():
     return np.float32(p * (.5 + .5 * line)[..., None]), np.float32(line)
 
 
-GOODS = {'cream': '#c8a986', 'white': '#c0ae9a', 'red': '#8c3a33', 'orange': '#c4683c', 'dark': '#2c2629', 'brown': '#5a3b30', 'blue': '#7c8a94', 'grey': '#746a66', 'green': '#5d6a56', 'tan': '#a37e5e'}
+GOODS = {'cream': '#c8a986', 'white': '#c0ae9a', 'red': '#8c3a33', 'orange': '#c4683c', 'dark': '#2c2629', 'brown': '#5a3b30', 'blue': '#7c8a94', 'grey': '#746a66', 'green': '#5d6a56', 'tan': '#a37e5e', 'pink': '#a86a60'}
 
 
 def tiles():
@@ -323,7 +327,7 @@ def shopfront():
 
 
 def drops():
-    """Rain on these large panes: few drops, small, bright and sharp, most of them in lines down the glass, and thin threads between."""
+    """Rain on these large panes: many fine, sharp drops, a good part of them in lines down the glass, and thin threads between."""
     from PIL import Image, ImageDraw, ImageFilter
     n, r = 1024, random.Random(3)
     im = Image.new('L', (n, n))
@@ -332,23 +336,21 @@ def drops():
     def bead(x, y, s, v):
         for o in (-n, 0, n):
             d.ellipse([x - s, y + o - s * 1.4, x + s, y + o + s * 1.4], fill=v)
-    for _ in range(20):                                                      # runs: a dim thread that sways a little, a few drops hanging on it
-        x, y, ln, v, a = r.uniform(4, n - 4), r.uniform(0, n), r.uniform(120, 520), r.randint(34, 70), r.uniform(0, 6)
+    for _ in range(26):                                                      # runs: a broken thread that sways a little, drops hanging on it
+        x, y, ln, v, a, much = r.uniform(4, n - 4), r.uniform(0, n), r.uniform(100, 640), r.randint(50, 95), r.uniform(0, 6), r.uniform(.12, .4)
         for k in range(0, int(ln), 8):
-            p = [x + math.sin((k + t) * .015 + a) * 4 for t in (0, 9)]
-            for o in (-n, 0):
-                d.line([p[0], y + k + o, p[1], y + k + 9 + o], fill=int(v * r.uniform(.4, 1.2)), width=2 + (k % 48 < 16))
-        bead(x + math.sin(ln * .015 + a) * 4, y + ln, 2.8, 255)
-    for _ in range(52):                                                      # what runs left behind: drops of all sizes, loosely one under the other
-        x, y = r.uniform(0, n), r.uniform(0, n)
-        for _ in range(r.randint(3, 11)):
-            bead(x + r.gauss(0, 5), y % n, r.choice([1.2, 1.4, 1.6, 2, 2.5]), r.randint(110, 255))
-            y += r.uniform(14, 120)
-    for _ in range(180):
-        bead(r.uniform(0, n), r.uniform(0, n), r.choice([1.1, 1.3, 1.5, 1.8, 2.3]), r.randint(100, 255))
+            p = [x + math.sin((k + t) * .015 + a) * 3 for t in (0, 9)]
+            if r.random() < .5:
+                for o in (-n, 0):
+                    d.line([p[0], y + k + o, p[1], y + k + 9 + o], fill=int(v * r.uniform(.6, 1.2)), width=2)
+            if r.random() < much:
+                bead(p[0] + r.gauss(0, 1.5), (y + k + r.uniform(0, 8)) % n, r.choice([1.3, 1.5, 1.7]), r.randint(170, 255))
+        bead(x + math.sin(ln * .015 + a) * 3, (y + ln) % n, 2.4, 255)
+    for _ in range(760):                                                     # smaller or fainter ones would be lost between two dots of the screen
+        bead(r.uniform(0, n), r.uniform(0, n), r.choice([1.3, 1.4, 1.5, 1.6, 1.8]), r.randint(185, 255))
     a = np.empty((n, n, 4), np.float32)
     a[..., :3] = linear_free('#dcdcee')
-    a[..., 3] = np.clip(np.asarray(im.filter(ImageFilter.GaussianBlur(.6)), np.float32) / 255, 0, 1)
+    a[..., 3] = np.clip(np.asarray(im.filter(ImageFilter.GaussianBlur(.45)), np.float32) / 255, 0, 1)
     return a
 
 
@@ -367,7 +369,7 @@ def city(far=6.0):
     r = random.Random(12)
     hor = at(1000, 330)[1]
     t = np.clip(np.linspace(0, 1, h) * h / hor, 0, 1)[:, None, None]
-    a = np.array(linear_free('#282937')) * (1 - t) + np.array(linear_free('#424357')) * t
+    a = np.array(linear_free('#282937')) * (1 - t) + np.array(linear_free('#41424f')) * t
     a = np.repeat(a, w, 1) * (.86 + .28 * noise(w, h, 5, 3, 3, (3, 1)))[..., None]
     im = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8))
     d = ImageDraw.Draw(im)
@@ -384,24 +386,28 @@ def city(far=6.0):
     im = im.filter(ImageFilter.GaussianBlur(5))
     glow = Image.new('RGB', (w, h))
     g = ImageDraw.Draw(glow)
-    warm = ['#ffb25a', '#ff9d44', '#ffc27a', '#e8a35c', '#ffd0a0', '#a9b4d8', '#ff6fa6']
-    for i in range(260):
-        x, y = r.uniform(0, w), hor - 20 + r.gauss(0, 1) * 22
-        s = r.choice([.7, 1, 1, 1.4, 1.9, 2.8])
+    warm = ['#e8853c', '#d9743a', '#e89a58', '#d8885a', '#e8b48c', '#9aa6c8', '#e0588c']
+    groups = [(r.uniform(0, w), hor - r.uniform(2, 34), r.uniform(12, 34)) for _ in range(46)]
+    for i in range(190):
+        gx, gy, wide = r.choice(groups)
+        x, y = gx + r.gauss(0, 1) * wide, gy + r.gauss(0, 1) * 3.5
+        q = r.choice([.8, 1, 1.3, 1.8, 2.4])
         c = r.choice(warm)
-        g.ellipse([x - s, y - s, x + s, y + s], fill=c)
-        if r.random() < .3:
-            g.rectangle([x - s * .8, hor + 14, x + s * .8, hor + 14 + r.uniform(8, 40)], fill=r.choice(['#7a3560', '#8a4a6c', '#6a4c3a', '#54506e']))
+        g.ellipse([x - q, y - q * .8, x + q, y + q * .8], fill=c)
+        if r.random() < .22:                                                 # its streak in the wet below
+            g.rectangle([x - q * .7, hor + 12, x + q * .7, hor + 12 + r.uniform(14, 52)], fill=r.choice(['#5e2a4a', '#6c3a54', '#5a4030', '#42405a']))
     # lamps and little signs that the painting shows
-    for px, py, ww, hh, c in ((832, 277, 22, 12, '#e8a565'), (858, 272, 14, 14, '#ffc98a'), (762, 298, 16, 8, '#c99a70'), (786, 314, 9, 14, '#b06a8a'), (812, 300, 10, 9, '#9fb0c4'), (840, 304, 18, 8, '#c08a68'),
+    for px, py, ww, hh, c in ((832, 277, 22, 12, '#e08a4c'), (858, 272, 14, 14, '#f0a468'), (762, 298, 16, 8, '#c99a70'), (786, 314, 9, 14, '#b06a8a'), (812, 300, 10, 9, '#9fb0c4'), (840, 304, 18, 8, '#c08a68'),
                               (822, 318, 10, 14, '#a87860'), (776, 346, 10, 8, '#ff7fa8'), (802, 346, 8, 8, '#e87a98'), (846, 337, 7, 8, '#d88a80'), (858, 203, 6, 20, '#6f98a8'), (853, 240, 12, 8, '#8a90a4'), (758, 237, 10, 10, '#6a6c82'),
-                              (956, 280, 16, 9, '#ffc890'), (980, 269, 14, 10, '#b89070'), (998, 281, 10, 12, '#ffd9a0'), (940, 312, 32, 12, '#d8587c'), (944, 336, 14, 18, '#8a3c5c'), (978, 338, 10, 10, '#c85a7c'), (893, 321, 10, 8, '#c8c8d8'), (905, 341, 8, 10, '#8890a8'),
-                              (1036, 271, 11, 18, '#ff5f98'), (1064, 260, 10, 22, '#ff62a8'), (1053, 266, 6, 24, '#8ab0b8'), (1062, 305, 18, 12, '#e0b088'), (1088, 290, 12, 22, '#d8c0a0'), (1108, 281, 12, 10, '#f0dcc0'), (1134, 262, 9, 24, '#c87870'), (1134, 285, 8, 8, '#ffd0b0'),
+                              (956, 280, 16, 9, '#eca06c'), (980, 269, 14, 10, '#b89070'), (998, 281, 10, 12, '#eeb080'), (940, 312, 32, 12, '#d8587c'), (944, 336, 14, 18, '#8a3c5c'), (978, 338, 10, 10, '#c85a7c'), (893, 321, 10, 8, '#c8c8d8'), (905, 341, 8, 10, '#8890a8'),
+                              (1036, 271, 11, 18, '#ff5f98'), (1064, 260, 10, 22, '#ff62a8'), (1053, 266, 6, 24, '#8ab0b8'), (1062, 305, 18, 12, '#dc9a78'), (1088, 290, 12, 22, '#d8c0a0'), (1108, 281, 12, 10, '#ecc4a8'), (1134, 262, 9, 24, '#c87870'), (1134, 285, 8, 8, '#ffd0b0'),
                               (1034, 316, 9, 12, '#d08878'), (1034, 340, 11, 14, '#ff6a98'), (1064, 344, 7, 32, '#e85a94'), (1102, 332, 7, 40, '#98486c'), (1140, 322, 10, 14, '#7c6c80'),
-                              (1172, 320, 14, 10, '#d8b088'), (1192, 335, 9, 9, '#ff7ab0'), (1189, 355, 13, 14, '#ff70a8'), (1239, 354, 8, 24, '#c0ccdc'), (1255, 247, 34, 16, '#6a5a54'), (1222, 294, 10, 12, '#8c7060'), (1262, 322, 26, 6, '#7078a0')):
+                              (1172, 320, 14, 10, '#d89a70'), (1192, 335, 9, 9, '#ff7ab0'), (1189, 355, 13, 14, '#ff70a8'), (1239, 354, 8, 24, '#c0ccdc'), (1255, 247, 34, 16, '#6a5a54'), (1222, 294, 10, 12, '#8c7060'), (1262, 322, 26, 6, '#7078a0')):
         x, y = at(px, py)
         e = abs(at(px + 10, py)[0] - x) / 10
-        g.ellipse([x - ww * e * .34, y - hh * e * .27, x + ww * e * .34, y + hh * e * .27], fill=c)
+        g.ellipse([x - ww * e * .27, y - hh * e * .22, x + ww * e * .27, y + hh * e * .22], fill=c)
+        if 255 < py < 320 and int(c[1:3], 16) > 190:
+            g.rectangle([x - ww * e * .16, hor + 10, x + ww * e * .16, hor + 10 + 44], fill='#' + ''.join('%02x' % int(int(c[k:k + 2], 16) * .4) for k in (1, 3, 5)))
     big = np.asarray(glow.filter(ImageFilter.GaussianBlur(7)), np.float32) / 255
     small = np.asarray(glow.filter(ImageFilter.GaussianBlur(1.7)), np.float32) / 255
     sign = Image.new('RGB', (w, h))
@@ -437,7 +443,7 @@ def city(far=6.0):
             s.line([x + 2, q, x + ww - r.uniform(2, ww * .5), q], fill='#e8dcea', width=2)
     halo = np.asarray(sign.filter(ImageFilter.GaussianBlur(15)), np.float32) / 255
     sharp = np.asarray(sign.filter(ImageFilter.GaussianBlur(1.5)), np.float32) / 255
-    a = np.asarray(im, np.float32) / 255 + big * 1.2 + small * 1.2 + halo * .4
+    a = np.asarray(im, np.float32) / 255 + big * .95 + small * 1.0 + halo * .4
     m = np.clip(sharp.max(2, keepdims=True) * 3, 0, 1)
     a = a * (1 - m) + np.maximum(a, sharp) * m
     mat('city', tex=np.clip(a, 0, 1), rough=1, glow=.67)
@@ -712,6 +718,16 @@ def gear(kind, x, y, z, high, r):
     return o
 
 
+def trays(x0, y0, x1, y1, z, n):
+    """A stack of canteen trays: round corners, a lighter lip on each."""
+    c, o = .035, []
+    out = [(cx + c * math.cos(a), cy + c * math.sin(a)) for cx, cy, q in ((x1 - c, y1 - c, 0), (x0 + c, y1 - c, 1), (x0 + c, y0 + c, 2), (x1 - c, y0 + c, 3)) for a in [(q + i / 5) * math.pi / 2 for i in range(6)]]
+    for k in range(n):
+        at = (.0025 * math.sin(k * 2.4), .0025 * math.cos(k * 1.7), z + k * .0135)
+        o += [slab('t', mat('g-brown'), [(p, q) for p, q in out], .008, .002, at=(at[0], at[1], at[2] + .005), side=mat('tray')), slab('t', mat('dark'), [((p - (x0 + x1) / 2) * .94 + (x0 + x1) / 2, (q - (y0 + y1) / 2) * .92 + (y0 + y1) / 2) for p, q in out], .005, at=at)]
+    return o
+
+
 def rail(y0, y1, z, x, r):
     """Ladles, turners and sieves on a steel rail."""
     m = mat('hood')
@@ -853,19 +869,34 @@ def stalls():
             one += gear(k, BACK + .14, y + WIDE[k] / 2, z, high * r.uniform(.8, 1), r)
             y += WIDE[k] + r.uniform(.01, .06)
     Y = -.10
-    for px0, py0, px1, c in ((-40, 330, -14, 'white'), (-10, 308, 9, 'red'), (11, 318, 22, 'cream'), (20, 341, 50, 'cream'), (52, 336, 74, 'white'), (60, 306, 92, 'cream'), (78, 322, 124, 'red'), (78, 341, 107, 'brown'), (111, 317, 122, 'cream'), (116, 341, 146, 'dark'), (126, 330, 150, 'white'),
-                             (150, 340, 170, 'brown'), (162, 324, 183, 'cream'), (184, 330, 230, 'brown'), (195, 311, 213, 'white')):
-        back = py0 < 326 and c != 'brown'
-        if c in ('cream', 'white', 'brown') and px0 > -20:                    # cartons and trays, stacked
-            one.append(thing('g-' + c, px0, py0, px1, 358, Y - (.24 if back else .02), .2))
-        elif px1 - px0 > 22 or back:
-            one += goods(px0, py0, px1, 358, Y - (.24 if back else 0), .2, r)
-    for px0, py0, px1, py1, c in ((84, 300, 112, 318, 'grey'), (102, 286, 142, 304, 'blue'), (108, 270, 140, 286, 'white'), (118, 304, 150, 322, 'cream'), (146, 296, 172, 324, 'cream'), (84, 318, 122, 336, 'red'), (140, 268, 160, 294, 'grey')):
-        p, q = screen(px0, py1, -.5), screen(px1, py0, -.5)                    # the wall of white cartons in the middle of the picture
-        one.append(box('t', m('g-' + c), (-.74, p.y, p.z), (-.5, q.y, q.z), .004, 1))
-    p, q = screen(76, 336, -.5), screen(176, 300, -.5)
-    one.append(box('t', m('panel'), (-.76, p.y, .9), (-.48, q.y, p.z), .004, 1))
-    one += [lathe('t', m('dark'), [(0, 0), (.09, 0), (.09, .03), (.06, .05), (.07, .2), (.05, .33), (.02, .36), (0, .36)], 16, (-.38, screen(34, 330, -.38).y, COUNTER))]
+    one += goods(-60, 326, 60, 358, Y, .2, r) + goods(60, 332, 178, 358, Y, .2, r) + goods(-40, 306, 30, 358, Y - .24, .2, r)
+    one += [thing('g-brown', 192, 332, 232, 358, Y - .02, .2), thing('g-cream', 196, 318, 214, 332, Y - .05, .12, r=.003), thing('g-dark', 112, 340, 138, 358, Y + .05, .1), thing('g-pink', 80, 338, 100, 349, Y + .06, .08), thing('g-grey', 62, 345, 78, 358, Y + .06, .08), thing('g-white', 101, 336, 110, 347, Y + .06, .08), thing('g-tan', 142, 344, 156, 358, Y + .05, .1)]
+    lo, hi = screen(70, 336, -.62), screen(188, 336, -.62)                     # an open steel rack in the middle of the picture, all its shelves full of small things
+    zs = [COUNTER + .02, COUNTER + .27, COUNTER + .49, COUNTER + .70]
+    for q in (lo.y, (lo.y + hi.y) / 2, hi.y):
+        for x in (-.74, -.5):
+            one.append(tube('t', m('hood'), [(x, q, COUNTER), (x, q, zs[-1] + .03)], .008, 6))
+    for i, z in enumerate(zs):
+        if i:
+            one.append(box('t', m('hood'), (-.75, lo.y - .01, z - .012), (-.49, hi.y + .01, z), .002, 1))
+        y, high = lo.y + .04, (.2 if i < 3 else .17)
+        while y < hi.y - .07:
+            k = r.choice(['cups', 'bowls', 'plates', 'cartons', 'cartons', 'cartons', 'cups', 'bowls', 'jar', 'tins'])
+            if k in ('cartons', 'tins'):                                       # little packets with a label, or a pair of tins
+                wide = r.uniform(.07, .13)
+                for j in range(r.randint(1, 3)):
+                    if k == 'tins':
+                        one.append(lathe('t', m(r.choice(['hood', 'g-red', 'g-grey'])), [(0, 0), (.036, 0), (.036, .06), (0, .06)], 14, (-.55, y + .04, z + j * .061)))
+                        continue
+                    h, c = r.uniform(.035, .06), r.choice(['g-white', 'g-white', 'g-white', 'g-grey', 'g-cream', 'g-blue', 'g-pink'])
+                    one.append(box('t', m(c), (-.66, y, z + j * .061), (-.5 + r.uniform(-.02, .015), y + wide, z + j * .061 + h), .003, 1))
+                    if r.random() < .6:
+                        one.append(box('t', m(r.choice(['g-red', 'g-dark', 'g-orange'])), (-.6, y + wide * .25, z + j * .061 + h * .25), (-.484, y + wide * .75, z + j * .061 + h * .7)))
+                y += wide + r.uniform(.01, .03)
+            else:
+                one += gear(k, -.6, y + WIDE[k] / 2, z, high * r.uniform(.75, 1), r)
+                y += WIDE[k] + r.uniform(.0, .02)
+    one += gear('urn', -.38, screen(34, 330, -.38).y, COUNTER, .33, r) + gear('knives', -.36, screen(8, 330, -.36).y, COUNTER, .3, r)
     # stall two
     two += flat('menu3', 300, 233, 345, 268, X) + flat('menu1', 348, 234, 391, 269, X) + flat('menu-dim', 394, 234, 430, 270, X) + flat('menu-dim', 434, 235, 470, 270, X) + flat('menu2', 526, 253, 565, 283, BACK + .32)
     two += flat('poster', 350, 284, 386, 322, X) + flat('poster', 477, 266, 504, 285, X)
@@ -938,8 +969,10 @@ def chair():
         ps.append(tube('c', st, [(s * .235, -.255, 0), (s * .188, -.195, .40), (s * .182, -.193, .48), (s * .163, -.232, .70), (s * .160, -.238, .775)], [.0155, .019, .019, .016, .014], 4, smooth=False))
         ps.append(box('c', st, (s * .176, -.2, .395), (s * .2, .19, .42)))
         ps.append(ball('c', st, .0165, (s * .160, -.238, .776), seg=8))
+    for s in (-1, 1):                                                         # what holds the back to them: a long rounded head each
+        ps.append(tube('c', mat('bolt'), [(s * .160, -.232, .682), (s * .160, -.237, .69), (s * .160, -.2465, .745), (s * .160, -.243, .753)], [.006, .0115, .0115, .006], 8))
     ps += [box('c', st, (-.19, .172, .395), (.19, .196, .42)), box('c', st, (-.19, -.208, .395), (.19, -.184, .42))]
-    pad = cushion('c', mat('seat'), (.425, .415, .052), .42, at=(0, .0, .444), n=9, sharp=.07, crease=.0015)
+    pad = cushion('c', mat('seat'), (.435, .425, .066), .5, at=(0, .0, .442), n=13, sharp=.16, crease=.0015)
     ps.append(pad)
     # the plywood back: rounded corners, bent round the sitter
     W_, z0, z1, rad, t = .215, .605, .815, .062, .013
@@ -973,15 +1006,44 @@ def chair():
 def table(name, x, y, turn, w, d):
     m = mat
     top = .74
-    a, b, e, r = w / 2, d / 2, .045, .012
+    a, b, e, r = w / 2, d / 2, .05, .014
     out = lambda k: [(sx * (a - k - (r if i else 0)), sy * (b - k - (0 if i else r))) for sx, sy, o in ((1, -1, 0), (1, 1, 1), (-1, 1, 0), (-1, -1, 1)) for i in ((1, 0) if not o else (0, 1))]
     ps = [box('t', m('steel'), (-.042, -.042, .012), (.042, .042, top - e), .004, 1)]
-    ps += [slab('t', m('table'), out(.007), .004, at=(0, 0, top - .0035), side=m('rim')), slab('t', m('rim'), out(.0), .009, .002, at=(0, 0, top - .009)), slab('t', m('edge'), out(.002), e - .009, at=(0, 0, top - e))]
+    ps += [slab('t', m('table'), out(.006), .001, at=(0, 0, top - .0003), side=m('rim')), slab('t', m('rim'), out(.0), .009, .0035, at=(0, 0, top - .009)), slab('t', m('edge'), out(.003), e - .009, .003, at=(0, 0, top - e))]
     lay(ps[1], along='y')
     ps.append(box('t', m('steel'), (-.225, -.225, 0), (.225, .225, .012), .004, 1))
     t = join(name, ps)
     t.location, t.rotation_euler = (x, y, 0), (0, 0, math.radians(turn))
     return mark(t, use='table', part=name, top=top)
+
+
+def contact(chairs, tables):
+    """Soft dark under every foot and under the tables' plates, finer than the baked light can draw it."""
+    y, x = np.mgrid[-1:1:64j, -1:1:64j]
+    a = np.zeros((64, 64, 4), np.float32)
+    a[..., 3] = np.clip(1 - np.hypot(x, y), 0, 1) ** 1.3 * .7
+    m, wide = mat('haze', tex=a, rough=1, size=1), mat('mist', tex=a * .45, rough=1, size=1)          # feet go through what is called so
+    v, f, far = [], [], []
+
+    def spot_(x, y, a, b, t):
+        c, s, k = math.cos(t), math.sin(t), len(v)
+        v.extend((x + p * a * c - q * b * s, y + p * a * s + q * b * c, .0022) for p, q in ((-1, -1), (1, -1), (1, 1), (-1, 1)))
+        f.append((k, k + 1, k + 2, k + 3))
+        far.append(a > .1)
+    for x, y, turn in chairs:
+        t = -math.radians(turn)
+        for p, q in ((-.235, .235), (.235, .235), (-.235, -.255), (.235, -.255)):
+            spot_(x + p * math.cos(t) - q * math.sin(t), y + p * math.sin(t) + q * math.cos(t), .062, .062, t)
+        spot_(x, y, .40, .40, t)
+    for x, y, turn, w, d in tables:
+        spot_(x, y, .40, .40, math.radians(turn))
+        spot_(x, y, w * .72, d * .72, math.radians(turn))
+    o = put('contact', v, f, m)
+    o.data.materials.append(wide)
+    o.data.polygons.foreach_set('material_index', far)
+    for q in o.data.polygons:
+        for i, c in zip(q.loop_indices, ((0, 0), (1, 0), (1, 1), (0, 1))):
+            o.data.uv_layers['UVMap'].data[i].uv = c
 
 
 def furniture():
@@ -1003,6 +1065,7 @@ def furniture():
         o.name = f'chair-{i}'
         o.location, o.rotation_euler = (x, y, 0), (0, 0, -math.radians(f))
         mark(o, use='sit', part=f'chair-{i}', seats=[[round(x, 2), round(y, 2), .47]], face=round(f) % 360)
+    contact(more, SEEN + REST + [(14.62, y, 0, .8, .9) for y in BENCH])
 
 
 # -- lamps -----------------------------------------------------------------------------------------------------------------------
@@ -1015,14 +1078,14 @@ def lamps():
         spots.append((Vector((x, y, 2.72)), .16))
     ps, bl = [], []
     for p, r_ in spots:
-        s = lathe('l', m('steel'), [(.022, .16), (.026, .10), (.05, .085), (.62 * r_, .06), (r_, 0)], 28, p)
-        ps.append(lathe('l', m('shade-in'), [(0, .06), (.04, .058), (.6 * r_, .045), (r_ - .002, 0)], 28, p))
+        s = lathe('l', m('shade'), [(.02, .205), (.03, .2), (.034, .155), (.05, .14), (.66 * r_, .075), (r_, .006), (r_, 0)], 28, p)
+        ps.append(lathe('l', m('shade-in'), [(0, .11), (.045, .108), (.64 * r_, .06), (r_ - .002, 0)], 28, p))
         ps += [s, tube('l', m('steel'), [(p.x, p.y, p.z + .15), (p.x, p.y, 3.95)], .0065, 6), lathe('l', m('steel'), [(0, 0), (.05, 0), (.05, .02), (0, .02)], 16, (p.x, p.y, 3.93))]
         bl.append(ball('bulb', m('bulb'), .036, p + Vector((0, 0, .018)), (1, 1, .8), 12))
         if p in (a, b):                                                        # the mist round the two in front
             q, u, v = p - VIEW.ahead * .2 - Vector((0, 0, .03)), VIEW.right * .3, Vector((0, 0, .3))
             put('halo', [q - u - v, q + u - v, q + u + v, q - u + v], [(0, 1, 2, 3)], m('halo'), uv=lambda c, n, q=q, u=u: (.5 + (c - q).dot(u) / .18, .5 + (c.z - q.z) / .6))
-        spot(p + Vector((0, 0, -.02)), p + Vector((0, 0, -2)), 26 if p.x < 3 and p.y > -9 else 75, '#ffcba4', 128, .8, .04, 'pendant')
+        spot(p + Vector((0, 0, -.02)), p + Vector((0, 0, -2)), 20 if p.x < 3 and p.y > -9 else 75, '#ffcba4', 128, .8, .04, 'pendant')
         point(p + Vector((0, 0, -.03)), 2.2, '#ffc48e', .03, 'pendant-soft')
     # the little ceiling light in front of the corner
     p = VIEW.away(721, 45, 9.9)
@@ -1062,8 +1125,7 @@ def behind():
         x = 6.35 + i * .62
         bs += [box('b', m('slats'), (x, y + .02, .05), (x + .6, y + .56, 1.12), .008, along='z'), box('b', m('dark'), (x + .1, y + .55, .72), (x + .5, y + .565, .94), .01), box('b', m(c), (x + .16, y + .56, .98), (x + .44, y + .568, 1.04), .003), box('b', m('dark'), (x + .02, y + .04, 0), (x + .58, y + .53, .05))]
     bs.append(box('b', m('steel'), (6.33, y + .01, 1.12), (8.21, y + .59, 1.15), .006))
-    for k in range(9):
-        bs.append(box('b', m('g-brown' if k % 3 else 'g-dark'), (6.45 + .004 * (k % 2), y + .1, 1.15 + k * .014), (6.9 + .004 * (k % 2), y + .46, 1.161 + k * .014), .005, 1))
+    bs += trays(6.45, y + .1, 6.9, y + .46, 1.15, 9)
     mark(join('bins', bs), use='bin', part='bins')
     # the long bench on the east wall, its slatted back, prints and wall lights
     x = EAST
@@ -1102,8 +1164,7 @@ def behind():
                box('t', m('hood'), (x0 + .05, b - .024, .63), (x1 - .05, b - .018, .79), .004, 1), box('t', m('dark'), (x0 + .06, b - .026, .64), (x1 - .06, b - .02, .78)),
                box('t', m('door'), (x0 + .06, b - .032, .70), (x1 - .06, b - .024, .775), .003, 1)]
         ps += [tube('t', m('hood'), [(a + .2 + k * .47, b - .04, .50), (a + .34 + k * .47, b - .04, .50)], .006, 6)]
-    for k in range(12):
-        ps.append(box('t', m('g-brown' if k % 3 else 'g-dark'), (a + .06 + .004 * (k % 2), b + .1, .935 + k * .014), (a + .5 + .004 * (k % 2), b + .46, .946 + k * .014), .005, 1))
+    ps += trays(a + .06, b + .1, a + .5, b + .46, .935, 12)
     for k, g in enumerate(('cups', 'urn', 'cups', 'napkins', 'sauces')):
         ps += gear(g, a + .68 + k * .18, b + (.2 if k % 2 else .4), .935, .34, r_)
     mark(join('station', ps), use='look', part='station')
@@ -1112,7 +1173,7 @@ def behind():
     for k, (px, py) in enumerate(((8.42, -13.55), (13.75, -13.5), (15.5, -.5), (.45, -13.5))):
         pl = [box('p', m('concrete'), (px - .2, py - .2, 0), (px + .2, py + .2, .5), .015), box('p', m('earth'), (px - .18, py - .18, .5), (px + .18, py + .18, .505))]
         v, f = [], []
-        for i in range(46):
+        for i in range(84):
             q, up = r.uniform(0, math.tau), r.uniform(.5, 1.35)
             ln, o = r.uniform(.5, .85), Vector((math.cos(q), math.sin(q), 0))
             side = Vector((-math.sin(q), math.cos(q), 0))
@@ -1120,11 +1181,15 @@ def behind():
             for t in range(6):
                 u = t / 5
                 c = Vector((px, py, .5)) + o * (.05 + ln * .42 * u ** 1.4) + Vector((0, 0, up * u - .28 * u ** 3))
-                wd = .026 * math.sin(math.pi * min(1, u * .93 + .06)) ** .7
+                wd = .036 * math.sin(math.pi * min(1, u * .93 + .06)) ** .7
                 v += [c - side * wd, c + side * wd]
                 if t:
                     f.append((s + 2 * t - 2, s + 2 * t - 1, s + 2 * t + 1, s + 2 * t))
-        pl.append(put('p', v, f, m('leaf'), smooth=True))
+        o = put('p', v, f, m('leaf'), smooth=True)
+        o.data.materials.append(m('leaf-2'))
+        for i, q in enumerate(o.data.polygons):
+            q.material_index = i // 5 % 3 == 0
+        pl.append(o)
         join(f'planter-{k}', pl)
     # the west wall south of the stalls: a board of notices and a stand with sauces and napkins
     nb = [box('n', m('dark'), (0, -12.1, 1.15), (.03, -10.3, 2.25), .006)]
@@ -1163,13 +1228,13 @@ def lights():
     soft(area((3.2, -.7, 3.3), (3.6, -2.6, .7), (6, .8), 210, '#847cb8', 'fill-violet'))
     soft(area((9.6, -.7, 3.3), (9.4, -2.6, .7), (6, .8), 180, '#847cb8', 'fill-violet'))
     # what the table tops send back of windows and signs, each from a small light close above it, so that only the top takes it
-    for i, dx, dy, w, d, p, c in ((6, 0, 0, .9, .7, 30, '#a29aea'), (7, .1, 0, .9, .6, 11, '#a29aea'), (10, 0, 0, .9, .7, 26, '#a29aea'), (5, .1, .05, .8, .5, 10, '#a096e8'), (8, -.3, .15, .5, .6, 10, '#a884ff'),
-                                  (9, -.15, .4, .7, .25, 3.5, '#a08cff'), (9, -.45, -.1, .25, .8, 1.6, '#ff9c70'), (0, -.12, -.05, .7, .45, 9, '#ff5648'), (3, 0, 0, .8, .5, 2, '#ff7a60'), (12, 0, 0, .9, .7, 9, '#8a80ff'), (13, 0, 0, .9, .7, 9, '#8a80ff'), (14, 0, 0, .9, .7, 9, '#8a80ff')):
+    for i, dx, dy, w, d, p, c in ((9, -.32, 0, .5, .9, 4, '#ffb088'), (9, .1, .25, .9, .6, 5, '#9a9cf0'), (9, 0, 0, 1, .9, 1, '#a0b0b8'), (6, 0, 0, .9, .7, 20, '#9c9cec'), (7, .1, 0, .9, .6, 8, '#9c9cec'), (10, 0, 0, .9, .7, 17, '#9c9cec'), (5, .1, .05, .8, .5, 5, '#a096e8'), (8, -.3, .15, .5, .6, 4, '#a884ff'),
+                                  (0, -.12, -.05, .7, .45, 7, '#ff5648'), (3, 0, 0, .8, .5, 2, '#ff7a60'), (12, 0, 0, .9, .7, 4, '#8a80ff'), (13, 0, 0, .9, .7, 4, '#8a80ff'), (14, 0, 0, .9, .7, 4, '#8a80ff')):
         x, y = (SEEN + REST)[i][:2]
         area((x + dx, y + dy, 1.12), (x + dx, y + dy, .74), (w, d), p, c, 'fill-top').data.spread = math.radians(70)
     # the kitchens, and what they throw into the hall
     for y0, y1, n in ((ONE[0], -4.1, 'one'), (-3.9, TWO[1], 'two')):
-        soft(area((-.9, (y0 + y1) / 2, 2.42), (-.9, (y0 + y1) / 2, 0), (.9, y1 - y0), 185, '#ffd8c0', 'kitchen-' + n))
+        soft(area((-.9, (y0 + y1) / 2, 2.42), (-.9, (y0 + y1) / 2, 0), (.9, y1 - y0), 185, '#ffe0d0', 'kitchen-' + n))
     for y0, y1, n in ((*ONE, 'one'), (*TWO, 'two')):
         soft(area((.02, (y0 + y1) / 2, 1.42), (4, (y0 + y1) / 2, .6), (y1 - y0, .85), 165, '#ffb88e', 'spill-' + n), .10)
     for px, py in ((45, 155), (90, 150), (155, 170)):
@@ -1182,7 +1247,7 @@ def lights():
     soft(area((11, SOUTH - .3, 2.7), (11, SOUTH + 4, 0), (4.2, .8), 70, '#d9b8e0', 'mall'), .15)
     # the dim light that fills the hall: down from the ceiling, and a little onto the ceiling
     soft(area((8, -7, 3.40), (8, -7, 0), (15.6, 13.6), 1900, '#a9a7a8', 'fill'))
-    soft(area((8, -7, 3.42), (8, -7, 5), (15.6, 13.6), 640, '#a4a4ae', 'fill-up'))
+    soft(area((8, -7, 3.42), (8, -7, 5), (15.6, 13.6), 900, '#a4a4a8', 'fill-up'))
     sky('#434248', .15)
 
 

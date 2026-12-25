@@ -15,14 +15,14 @@ const INK = 0x17161b, WOOD = 0x46352d, DARKWOOD = 0x261e1d, STONE = 0x6b666c, WH
 const OF = { [WOOD]: 'wood', [DARKWOOD]: 'wood', [STONE]: 'stone', [STEEL]: 'steel', [CLOTH]: 'fabric', [LEAF]: 'leaf', [SEAT]: 'leather' }
 // The same colour, roughness and stuff is the same material, so pieces can be drawn together.
 let shelf = new Map()
-const M = (color, roughness = 0.85, metalness = 0, of) => {
-  const c = color?.isColor ? color.getHex() : color, what = of || OF[c] || (metalness > 0.25 ? 'steel' : roughness >= 0.95 ? 'fabric' : 'smooth'), key = [c, roughness, metalness, what].join()
-  if (!shelf.has(key)) shelf.set(key, made(c, roughness, metalness, what))
+const M = (color, roughness = 0.85, metalness = 0, of, name = '') => {
+  const c = color?.isColor ? color.getHex() : color, what = of || OF[c] || (metalness > 0.25 ? 'steel' : roughness >= 0.95 ? 'fabric' : 'smooth'), key = [c, roughness, metalness, what, name].join()
+  if (!shelf.has(key)) shelf.set(key, Object.assign(made(c, roughness, metalness, what), { name }))
   return shelf.get(key)
 }
 
 export class Kit {
-  constructor(root, W, D, sky = null) { this.root = root; this.sky = sky; this.H = 2.6; this.lamps = []; this.ticks = []; shelf = new Map(); this.W = W; this.D = D; this.back = -D / 2; this.things = []; this.spots = []; this.blocks = [] }
+  constructor(root, W, D, sky = null) { this.root = root; this.sky = sky; this.H = 2.6; this.lamps = []; this.ticks = []; shelf = new Map(); this.W = W; this.D = D; this.back = -D / 2; this.things = []; this.spots = []; this.blocks = []; this.panes = [] }
   add(mesh, x, y, z, yaw = 0) { mesh.position.set(x, y, z); mesh.rotation.y = yaw; mesh.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true }); this.root.add(mesh); return mesh }
   /** A box standing on y. */
   box(w, h, d, m, x, y, z, { yaw = 0, r = 0.02 } = {}) {
@@ -69,6 +69,7 @@ export class Kit {
     if (!this.sky) return
     const s = Math.sin(yaw), c = Math.cos(yaw), put = (o, a, y, d) => { o.position.set(x + c * a + s * d, y, z - s * a + c * d); o.rotation.y = yaw; this.root.add(o); return o }, metal = M(0x121116, 0.45, 0.4, 'smooth')
     const g = rainGlass(this.sky, w, h); put(g.mesh, 0, sill + h / 2, 0.014); this.ticks.push(g.tick)
+    this.panes.push({ c: g.mesh.position.clone(), u: new THREE.Vector3(c, 0, -s).multiplyScalar(w / 2), v: new THREE.Vector3(0, h / 2, 0), n: new THREE.Vector3(s, 0, c), area: w * h })
     const bar = (bw, bh, a, y, bd = 0.07) => this.add(new THREE.Mesh(metric(new RoundedBoxGeometry(bw, bh, bd, 1, 0.006)), metal), x + c * a + s * bd / 2, y, z - s * a + c * bd / 2, yaw)
     for (const e of [-1, 1]) { bar(0.06, h + 0.12, e * (w / 2 + 0.02), sill + h / 2); bar(w + 0.1, 0.06, 0, sill + h / 2 + e * (h / 2 + 0.02)) }
     for (let i = 1; i < bars; i++) bar(0.05, h, (i / bars - 0.5) * w, sill + h / 2, 0.055); if (cross) bar(w, 0.04, 0, sill + h * cross, 0.05)
@@ -79,7 +80,7 @@ export class Kit {
   curtain(x, z, yaw, w, top, low = 0.02) {
     const g = new THREE.PlaneGeometry(w, top - low, 64, 6), p = g.attributes.position, o = rnd() * 9
     for (let i = 0; i < p.count; i++) { const u = p.getX(i) / w, v = p.getY(i) / (top - low) + 0.5; p.setZ(i, Math.sin(u * 40 + o + Math.sin(v * 2 + o) * 0.5) * 0.035 * (1.1 - v * 0.35) + Math.sin(u * 17 + o) * 0.018) }
-    g.computeVertexNormals(); const m = M(0x3b3743, 0.95, 0, 'fabric').clone(); m.userData = { of: 'fabric', scale: 1.4 }; m.side = THREE.DoubleSide
+    g.computeVertexNormals(); const m = M(0x3b3743, 0.95, 0, 'fabric', 'curtain').clone(); m.userData = { of: 'fabric', scale: 1.4 }; m.side = THREE.DoubleSide
     const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w * 1.6, uv.getY(i) * (top - low))
     this.add(new THREE.Mesh(g, m), x, (top + low) / 2, z, yaw)
   }
@@ -147,7 +148,7 @@ export class Kit {
   }
   counter(x0, x1, z = this.back + 0.31, { d = 0.62, h = 0.9, front = 0x2b2930, top = STONE } = {}) {
     const w = x1 - x0, x = (x0 + x1) / 2, n = Math.max(1, Math.round(w / 0.55))
-    this.box(w, h - 0.14, d - 0.05, M(front, 0.62, 0, 'wood'), x, 0.1, z); this.box(w - 0.04, 0.1, d - 0.12, M(INK), x, 0, z, { r: 0 }); this.box(w + 0.02, 0.04, d, M(top, 0.3), x, h - 0.04, z)
+    this.box(w, h - 0.14, d - 0.05, M(front, 0.62, 0, 'wood', 'cupboard'), x, 0.1, z); this.box(w - 0.04, 0.1, d - 0.12, M(INK), x, 0, z, { r: 0 }); this.box(w + 0.02, 0.04, d, M(top, 0.3, 0, undefined, 'bench'), x, h - 0.04, z)
     for (let i = 0; i < n; i++) this.box(0.14, 0.012, 0.02, M(STEEL, 0.35, 0.7), x0 + (i + 0.5) * w / n, h - 0.24, z + d / 2 - 0.01, { r: 0 })
   }
   tap(x, y, z, { id = `tap-${this.things.length}`, use = 'tap', basin = true, h = 0.26, len = 0.24, reach = 0.17, ...more } = {}) {
@@ -157,26 +158,26 @@ export class Kit {
     this.tube(0.013, 0.03, m, x, y + h - 0.03, z + reach); this.box(0.05, 0.012, 0.014, m, x + 0.03, y + h * 0.55, z)
     return this.thing({ id, use, at: [x, y + h * 0.7, z + 0.06], from: [x, y + h - 0.03, z + reach], len, ...more })
   }
-  table(w, d, h, x, z, m = M(WOOD, 0.6)) { this.box(w, 0.04, d, m, x, h - 0.04, z); this.legs(w, d, h - 0.04, m, x, z) }
-  chair(x, z, yaw, does, m = M(DARKWOOD)) {
+  table(w, d, h, x, z, m = M(WOOD, 0.6, 0, 'wood', 'table')) { this.box(w, 0.04, d, m, x, h - 0.04, z); this.legs(w, d, h - 0.04, m, x, z) }
+  chair(x, z, yaw, does, m = M(DARKWOOD, 0.85, 0, 'wood', 'chair')) {
     const s = Math.sin(yaw), c = Math.cos(yaw)
     this.box(0.42, 0.05, 0.42, m, x, 0.42, z, { yaw }); this.box(0.42, 0.45, 0.04, m, x - s * 0.2, 0.47, z - c * 0.2, { yaw })
     for (const a of [-0.17, 0.17]) for (const b of [-0.17, 0.17]) this.box(0.035, 0.42, 0.035, m, x + a * c + b * s, 0, z - a * s + b * c, { yaw, r: 0 })
     this.spot('sit', x, z, yaw, does, { h: 0.47 })
   }
-  stool(x, z, yaw, does) { this.tube(0.185, 0.07, M(SEAT, 0.5), x, 0.6, z, 0.175); this.tube(0.02, 0.62, M(INK, 0.4, 0.6), x, 0, z); this.tube(0.16, 0.02, M(INK, 0.4, 0.6), x, 0, z); this.spot('stool', x, z, yaw, does, { h: 0.67 }) }
-  sofa(x, z, yaw, w = 2.1, m = M(CLOTH, 0.95), does = ['tv', 'read', 'phone', 'drink'], { cushions = [0x57525c, 0x2b2931, 0x6a6065], rug = 0x5d5553 } = {}) {
+  stool(x, z, yaw, does) { this.tube(0.185, 0.07, M(SEAT, 0.5, 0, 'leather', 'stool'), x, 0.6, z, 0.175); this.tube(0.02, 0.62, M(INK, 0.4, 0.6), x, 0, z); this.tube(0.16, 0.02, M(INK, 0.4, 0.6), x, 0, z); this.spot('stool', x, z, yaw, does, { h: 0.67 }) }
+  sofa(x, z, yaw, w = 2.1, m = M(CLOTH, 0.95, 0, 'fabric', 'sofa'), does = ['tv', 'read', 'phone', 'drink'], { cushions = [0x57525c, 0x2b2931, 0x6a6065], rug = 0x5d5553 } = {}) {
     const g = new THREE.Group(), put = (a, b, c, px, py, pz, r = 0.05) => { const q = new THREE.Mesh(metric(new RoundedBoxGeometry(a, b, c, 4, r), { grain: false }), m); q.position.set(px, py, pz); g.add(q) }
     put(w, 0.26, 0.85, 0, 0.2, 0); put(w - 0.1, 0.5, 0.18, 0, 0.56, -0.34, 0.07); for (const s of [-1, 1]) put(0.17, 0.46, 0.85, s * (w / 2 - 0.085), 0.36, 0, 0.06)
     const n = w > 1.6 ? 2 : 1, cw = (w - 0.36) / n, c = Math.cos(yaw), s = Math.sin(yaw), at = (a, y, b) => [x + c * a + s * b, y, z - s * a + c * b]
     for (let i = 0; i < n; i++) { put(cw - 0.008, 0.16, 0.62, (i - (n - 1) / 2) * cw, 0.39, 0.09, 0.06); put(cw - 0.012, 0.42, 0.18, (i - (n - 1) / 2) * cw, 0.64, -0.2, 0.075) }
     this.add(g, x, 0, z, yaw); for (const a of [-1, 1]) for (const b of [-1, 1]) this.tube(0.018, 0.08, M(INK, 0.4, 0.5), ...at(a * (w / 2 - 0.12), 0, b * 0.34))
-    cushions.forEach((k, i) => this.cushion(0.44, 0.17, 0.42, M(k, 0.95, 0, 'fabric'), ...at([-w / 2 + 0.36, w / 2 - 0.36, -w / 2 + 0.72][i], 0.66, [-0.02, -0.02, 0.05][i]), { yaw: yaw + [0.35, -0.35, -0.12][i], tilt: PI / 2 - 0.42 }))
-    if (rug != null) this.drape(0.42, 0.62, 0.3, M(rug, 1, 0, 'fabric'), ...at(w / 2 - 0.42, 0.485, 0.12), { yaw, folds: 0.7 })
+    cushions.forEach((k, i) => this.cushion(0.44, 0.17, 0.42, M(k, 0.95, 0, 'fabric', 'cushion'), ...at([-w / 2 + 0.36, w / 2 - 0.36, -w / 2 + 0.72][i], 0.66, [-0.02, -0.02, 0.05][i]), { yaw: yaw + [0.35, -0.35, -0.12][i], tilt: PI / 2 - 0.42 }))
+    if (rug != null) this.drape(0.42, 0.62, 0.3, M(rug, 1, 0, 'fabric', 'throw'), ...at(w / 2 - 0.42, 0.485, 0.12), { yaw, folds: 0.7 })
     for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * cw; this.spot('sit', x + c * o + s * 0.14, z - s * o + c * 0.14, yaw, does, { h: 0.47 }) }
   }
   shelf(x, z, w = 1.2, h = 2, { yaw = 0, use = true } = {}) {
-    const g = new THREE.Group(), m = M(DARKWOOD), put = (a, b, c, px, py, pz) => { const q = new THREE.Mesh(metric(new THREE.BoxGeometry(a, b, c)), m); q.position.set(px, py, pz); g.add(q) }
+    const g = new THREE.Group(), m = M(DARKWOOD, 0.85, 0, 'wood', 'shelf'), put = (a, b, c, px, py, pz) => { const q = new THREE.Mesh(metric(new THREE.BoxGeometry(a, b, c)), m); q.position.set(px, py, pz); g.add(q) }
     put(w, h, 0.02, 0, h / 2, -0.14); for (const s of [-1, 1]) put(0.03, h, 0.3, s * w / 2, h / 2, 0)
     const rows = Math.round(h / 0.36), books = []
     for (let r = 0; r <= rows; r++) { const y = Math.min(h - 0.015, r * h / rows + 0.015); put(w, 0.03, 0.3, 0, y, 0); if (r < rows) for (let bx = -w / 2 + 0.04; bx < w / 2 - 0.06;) { const t = 0.022 + rnd() * 0.03, bh = 0.18 + rnd() * 0.1; if (rnd() < 0.88) books.push([bx + t / 2, y + 0.015 + bh / 2, t, bh]); bx += t + 0.002 } }
@@ -200,7 +201,7 @@ export class Kit {
   }
   /** A light in a flower bed, throwing warm light up a plant or a fence. */
   uplight(x, z, { power = 3, lean = -0.5 } = {}) { const m = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: WARM, emissiveIntensity: 16 }); this.tube(0.035, 0.07, M(INK, 0.5, 0.4), x, 0, z); const d = this.tube(0.026, 0.006, m, x, 0.07, z); d.castShadow = false; const l = this.light(new THREE.SpotLight(0xffa760, power, 5, 0.85, 1, 1.5), x, 0.09, z); l.target.position.set(x, 2, z + lean); this.root.add(l.target) }
-  rug(w, d, x, z, color = 0x4d3a45) { this.box(w, 0.012, d, M(color, 1, 0, 'carpet'), x, 0, z, { r: 0.005 }) }
+  rug(w, d, x, z, color = 0x4d3a45) { this.box(w, 0.012, d, M(color, 1, 0, 'carpet', 'rug'), x, 0, z, { r: 0.005 }) }
   mug(x, y, z) { this.tube(0.036, 0.085, M(0x9a918b, 0.5), x, y, z, 0.04) }
   music(x, y, z) {
     this.box(0.24, 0.16, 0.13, M(INK, 0.6), x, y, z); const c = this.tube(0.05, 0.012, M(0x55525f, 0.5), x, y + 0.074, z + 0.066); c.rotation.x = PI / 2
@@ -288,11 +289,11 @@ export const ROOMS = {
   } },
   bedroom: { W: 5.6, D: 5, wall: 0x534f56, floor: 0x3d2f2c, of: 'planks', surface: 'carpet', bed: { loops: { room: 0.8 } }, make(k) {
     const z = k.back + 1.08, w = k.W / 2
-    const bed = M(0x57535c, 0.95, 0, 'fabric'), pale = M(0x8f8a90, 0.95, 0, 'fabric')
+    const bed = M(0x57535c, 0.95, 0, 'fabric', 'duvet'), pale = M(0x8f8a90, 0.95, 0, 'fabric', 'sheet')
     k.rug(3.2, 2.2, 0, z + 0.45, 0x423b45); k.box(1.78, 0.24, 2.1, M(DARKWOOD), 0, 0.05, z); k.box(1.7, 0.2, 2.02, pale, 0, 0.29, z, { r: 0.07 }); k.drape(1.7, 1.42, 0.3, bed, 0, 0.51, z + 0.31, { folds: 1.25 }); k.drape(1.72, 0.3, 0.16, pale, 0, 0.525, z - 0.38, { folds: 0.5 })
-    k.box(1.9, 1.12, 0.1, M(0x46424b, 0.95, 0, 'fabric'), 0, 0.05, k.back + 0.07, { r: 0.045 }); k.art(0, 1.72, k.back + 0.01, 0, 1.0, 0.72)
+    k.box(1.9, 1.12, 0.1, M(0x46424b, 0.95, 0, 'fabric', 'headboard'), 0, 0.05, k.back + 0.07, { r: 0.045 }); k.art(0, 1.72, k.back + 0.01, 0, 1.0, 0.72)
     for (const s of [-1, 1]) {
-      k.cushion(0.68, 0.24, 0.46, M(s < 0 ? 0x9a959b : 0x8a858c, 0.95, 0, 'fabric'), s * 0.42, 0.68, k.back + 0.32, { tilt: 0.95, yaw: s * 0.06 }); k.cushion(0.6, 0.2, 0.42, M(s < 0 ? 0x4b4750 : 0x75707a, 0.95, 0, 'fabric'), s * 0.4, 0.64, k.back + 0.52, { tilt: 0.75, yaw: s * -0.1 })
+      k.cushion(0.68, 0.24, 0.46, M(s < 0 ? 0x9a959b : 0x8a858c, 0.95, 0, 'fabric', 'pillow'), s * 0.42, 0.68, k.back + 0.32, { tilt: 0.95, yaw: s * 0.06 }); k.cushion(0.6, 0.2, 0.42, M(s < 0 ? 0x4b4750 : 0x75707a, 0.95, 0, 'fabric', 'pillow-front'), s * 0.4, 0.64, k.back + 0.52, { tilt: 0.75, yaw: s * -0.1 })
       k.box(0.5, 0.48, 0.42, M(0x2b2930, 0.6, 0, 'wood'), s * 1.27, 0, k.back + 0.25); k.lamp(s * 1.24, 0.96, k.back + 0.26, { id: s < 0 ? 'lamp-left' : 'lamp-right', stand: 0.48, shade: 0.115, power: 2, aim: [0.25, -s * 0.7], arm: s * -0.07 })
     }
     for (const [i, c] of [0x1d1c22, 0x2c2a33, 0x1d1c22].entries()) k.box(0.24, 0.035, 0.17, M(c, 0.55), -1.32, 0.48 + i * 0.036, k.back + 0.36, { yaw: i * 0.13 - 0.1, r: 0.004 })

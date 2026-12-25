@@ -10,11 +10,14 @@ never share one), so any reference can be resolved without knowing its kind.
 
 from __future__ import annotations
 
+import math
 import re
 from datetime import datetime
 from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from kworld.world.moves import BUILTINS, CHANNELS
 
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 
@@ -158,10 +161,24 @@ class Location(Entity):
     affords: list[str] = Field(default_factory=list)  # sleep, eat, cook, wash, swim, read, relax, ... (see life/needs.py)
 
 
+class ItemLook(Strict):
+    """How a thing stands in the 3D world. `model` names one of the shapes the app can make
+    (ui/src/play/objects.js); metres and radians, in the place's own space."""
+
+    model: str
+    x: float = 0
+    y: float = 0
+    z: float = 0
+    yaw: float = 0
+    size: float = Field(1.0, ge=0.3, le=3)
+    color: Optional[str] = Field(None, pattern=r"^#[0-9a-f]{6}$")
+
+
 class Item(Entity):
     description: str = ""
     at: Optional[str] = None              # a location id
     held_by: Optional[str] = None         # a character id
+    look: Optional[ItemLook] = None       # stands in the 3D world too
 
 
 class Event(Entity):
@@ -223,6 +240,72 @@ class Media(Entity):
     show: Literal["auto", "portrait", "backdrop", "popup", "inline"] = "auto"
 
 
+class MoveKey(Strict):
+    """One pose of a movement, `t` seconds in. `pose` holds only the parts of the body it moves
+    (see moves.CHANNELS); everything else goes on doing what it was doing."""
+
+    t: float = Field(ge=0, le=60)
+    pose: dict[str, float] = Field(default_factory=dict)
+    ease: Literal["smooth", "linear", "hold"] = "smooth"      # how it goes from here to the next pose
+
+    @field_validator("pose")
+    @classmethod
+    def _pose(cls, v: dict[str, float]) -> dict[str, float]:
+        for k, x in v.items():
+            if k not in CHANNELS:
+                raise ValueError(f"{k!r} is not a part of the body")
+            if not math.isfinite(x) or abs(x) > 40:
+                raise ValueError(f"{k} is {x}, which no body can do")
+        return v
+
+
+class Move(Entity):
+    """A movement someone can make in the 3D world, and when they make it.
+
+    `keys` are its poses. `replaces` plays it instead of a movement the app comes with. A file with
+    `builtin` and no keys holds settings for one of those. A loop goes on for as long as someone is
+    doing what `doing` says; anything else happens once (`rounds` times over)."""
+
+    builtin: Optional[str] = None
+    replaces: Optional[str] = None
+    description: str = ""
+    length: float = Field(1.5, ge=0.1, le=60)
+    loop: bool = False
+    rounds: int = Field(1, ge=1, le=50)
+    posture: Literal["stand", "sit", "lie", "recline", "lean", "float"] = "stand"   # what it was made in
+    prop: Optional[Literal["mug", "glass", "phone", "book", "spoon"]] = None
+    keys: list[MoveKey] = Field(default_factory=list, max_length=400)
+    off: bool = False                                            # nobody does it for now
+    who: list[str] = Field(default_factory=list)                 # character ids; empty = everyone
+    keywords: list[str] = Field(default_factory=list)            # when they say or do this themselves
+    heard: list[str] = Field(default_factory=list)               # when you say this to them
+    when: list[Literal["arrive", "you-arrive", "leave", "idle", "talking", "listening", "mood"]] = Field(default_factory=list)
+    moods: list[Literal["bright", "calm", "soft", "smirk", "sharp", "wide", "down"]] = Field(default_factory=list)
+    places: list[str] = Field(default_factory=list)              # location ids (or what they are in); empty = anywhere
+    doing: list[str] = Field(default_factory=list)               # words in what they are up to, for a loop
+    chance: float = Field(1.0, ge=0, le=1)
+    menu: bool = False                                           # a button when you click them
+    tell: bool = True                                            # the character knows they can do it
+
+    @field_validator("builtin", "replaces")
+    @classmethod
+    def _known(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and v not in BUILTINS:
+            raise ValueError(f"the app has no movement called {v!r}")
+        return v
+
+    @model_validator(mode="after")
+    def _fits(self) -> "Move":
+        if self.builtin and (self.keys or self.replaces):
+            raise ValueError("settings for a movement the app comes with can't have poses of their own")
+        ts = [k.t for k in self.keys]
+        if ts != sorted(ts) or len(set(ts)) != len(ts):
+            raise ValueError("the poses must be in order, each at a time of its own")
+        if ts and ts[-1] > self.length + 1e-6:
+            raise ValueError("a pose lies after the end of the movement")
+        return self
+
+
 #: kind name -> (model, folder name inside a world)
 KINDS: dict[str, tuple[type[Entity], str]] = {
     "character": (Character, "characters"),
@@ -232,4 +315,5 @@ KINDS: dict[str, tuple[type[Entity], str]] = {
     "group": (Group, "groups"),
     "arc": (Arc, "arcs"),
     "media": (Media, "media"),
+    "move": (Move, "moves"),
 }

@@ -14,6 +14,7 @@ from typing import Any
 from kworld.chat import stance as stance_mod
 from kworld.chat.scenes import NARRATOR
 from kworld.story import arcs
+from kworld.world import moves, wish
 from kworld.world.loader import WorldBundle, location_path
 from kworld.world.schema import Character
 from kworld.world.state import MOODS
@@ -119,12 +120,19 @@ def system_prompt(bundle: WorldBundle, speaker: Character, present: list[str], l
         moment.append(f"You are {mine}.")
     if loc and loc.description:
         moment.append(loc.description)
+    changed = wish.sense(bundle.path, bundle, location_id, present)
+    if changed:
+        moment.append(changed)
     parts.append(" ".join(moment))
     if extra:
         parts.append(extra)
     heading = arcs.steering(bundle.entities.get("arc", {}), speaker.id)
     if heading:
         parts.append(heading)
+
+    own = moves.prompt_block(bundle, speaker.id, location_path(bundle, location_id))
+    if own:
+        parts.append(own)
 
     parts.append(
         "# How you reply\n"

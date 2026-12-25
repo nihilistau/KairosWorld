@@ -52,7 +52,7 @@ export class Pipeline {
       motion: pass(F.MOTION, { color: null, vel: null, tiles: null, amount: 0, out_: new THREE.Vector2(), frame: 0 }, { TAPS: 8 }),
       down: pass(F.DOWN, { map: null, px: new THREE.Vector2(), first: 0 }), up: pass(F.UP, { map: null, px: new THREE.Vector2() }),
       eye: pass(F.EYE, { map: null, was: null, rate: 0 }),
-      film: pass(F.FILM, { color: null, bloom: null, eye: null, exposure: 1, t: 0, px: new THREE.Vector2(), sharp: 0.7, tint: new THREE.Vector3(0.965, 1, 1.06), depth: null, world: new THREE.Matrix4(), inv: new THREE.Matrix4(), eyeAt: new THREE.Vector3(), rain: 0 }),
+      film: pass(F.FILM, { color: null, bloom: null, eye: null, exposure: 1, t: 0, px: new THREE.Vector2(), sharp: 0.7, tint: new THREE.Vector3(0.965, 1, 1.06), depth: null, world: new THREE.Matrix4(), inv: new THREE.Matrix4(), eyeAt: new THREE.Vector3(), rain: 0, snow: 0, top: null, topAt: new THREE.Vector4(), inMin: new THREE.Vector3(), inMax: new THREE.Vector3() }),
       copy: pass(F.COPY, { map: null }),
     }
     this.P.up.blending = THREE.CustomBlending; this.P.up.blendSrc = THREE.OneFactor; this.P.up.blendDst = THREE.OneFactor; this.P.up.transparent = true
@@ -193,7 +193,9 @@ export class Pipeline {
     // 9. Film.
     const O = P.film.uniforms
     O.color.value = img; O.bloom.value = T.mips[0][0].texture; O.eye.value = T.eye.texture; O.exposure.value = this.exposure * (p.look?.exposure || 1); O.t.value = this.time; O.px.value.set(1 / this.ow, 1 / this.oh)
-    O.depth.value = this.depth; O.world.value.copy(cam.matrixWorld); O.inv.value.copy(cam.projectionMatrixInverse); O.eyeAt.value.setFromMatrixPosition(cam.matrixWorld); O.rain.value = air.rain || 0
+    O.depth.value = this.depth; O.world.value.copy(cam.matrixWorld); O.inv.value.copy(cam.projectionMatrixInverse); O.eyeAt.value.setFromMatrixPosition(cam.matrixWorld); O.rain.value = air.rain || 0; O.snow.value = air.snow || 0
+    O.top.value = p.cover?.map || this.black; if (p.cover) O.topAt.value.copy(p.cover.at); else O.topAt.value.set(0, 0, 0, 0)
+    if (p.walls) { O.inMin.value.set(...p.walls.min).addScalar(-0.15); O.inMax.value.set(...p.walls.max).addScalar(0.15) } else { O.inMin.value.setScalar(0); O.inMax.value.setScalar(0) }
     this.draw(P.film, null)
     if (q) { gl.endQuery(this.timer.TIME_ELAPSED_EXT); this.queries.push(q) }
     this.prev.copy(this.vp); this.fresh = false; this.frame++

@@ -241,14 +241,16 @@ def gloss(name, a):
 
 
 def surfaces():
-    t, h, g = blocks('#5c4b42', '#9b8070', 21, 1, across=(9, 15))
+    t, h, g = blocks('#644d42', '#8a6c5d', 12, 1, across=(5, 8), calm=.5)
     mat('stone', tex=t, height=h, depth=3, rough=.6, size=4)
     gloss('stone', g)
-    t, h, g = blocks('#3c3638', '#5a5152', 10, 2, mossy=True, across=(6, 10))
+    t, h, g = blocks('#38302f', '#524644', 6, 2, across=(3, 6), calm=.6)
     mat('plinth', tex=t, height=h, depth=3, rough=.45, size=3.2)
     gloss('plinth', g * .8)
+    t, h, g = blocks('#604f48', '#836d62', 10, 5, across=(5, 8), calm=.7)
+    mat('stack', tex=t, height=h, depth=3, rough=.6, size=3)
     grain = .5 + (noise(512, 512, 16, 4, 4) - .5) * .28
-    mat('ashlar', '#77604f', .5, tex=grain, height=noise(512, 512, 40, 5, 3), depth=1, size=1.6)
+    mat('ashlar', '#6b564a', .5, tex=grain, height=noise(512, 512, 40, 5, 3), depth=1, size=1.6)
     mat('shade', '#382d2b', .7, tex=grain, size=1.6)
     mat('step-edge', tex=np.clip(glints() * 1.75, 0, 1), rough=.2, size=(2.6, 2.6))
     mat('wet', tex=glints(), rough=.25, size=(2.6, 2.6))
@@ -258,7 +260,7 @@ def surfaces():
     mat('slate', tex=t, height=h, depth=3, rough=.32, size=3)
     mat('lead', '#55525f', .4, metal=.2)
     t, h, g = setts()
-    mat('paving', tex=t, height=h, depth=1.0, rough=.2, size=4.6)
+    mat('paving', tex=t, height=h, depth=1.0, rough=.2, size=4.8)
     MATS['paving'].node_tree.nodes['Principled BSDF'].inputs['IOR'].default_value = 3.1
     gloss('paving', g)
     cut = grain.copy()                                                # kerb stones, .8 m long
@@ -272,17 +274,18 @@ def surfaces():
     mat('steel-light', '#4c4b55', .3, metal=.4)
     mat('sash', '#54463f', .45)
     mat('timber', tex=wood('#26252b', '#424048', 512, 256, 8, 6)[0], rough=.3, size=(1.4, .7), coat=.3)
+    mat('slats', tex=wood('#121217', '#24242b', 512, 256, 8, 6)[0], rough=.35, size=(1.4, .7))
     mat('pane', '#a7a3b4', .04, alpha=.10)
     mat('pane-dark', '#3c3e52', .06, alpha=.62)
     # inside
     mat('hall', tex=hall(), rough=.9, size=(8, 4), glow=.42)
     mat('plaster', '#c09a7c', .85, glow=.1)
     mat('room', tex=room(), rough=.8, size=(4.2, 2.6), glow=.6)
-    mat('loft', '#807e8e', .8, tex=.5 + (noise(512, 256, 5, 19, 3, (.4, 3)) - .5) * .5, size=(6, 3), glow=.85)
+    mat('loft', '#5c5f78', .8, tex=.5 + (noise(512, 256, 5, 19, 3, (.4, 3)) - .5) * .5, size=(6, 3), glow=.85)
     mat('stacks', tex=stacks(), rough=.8, size=(6, 3), glow=.22)
     mat('ceiling', '#c6a68c', .8, glow=.2)
-    mat('library-wall', '#c6aea2', .85, glow=.2)
-    mat('library-ceiling', '#d6bfb2', .8, glow=.36)
+    mat('library-wall', tex=panels(), rough=.85, size=(3, 3), glow=.24)
+    mat('library-ceiling', tex=grid(), rough=.8, size=(2.4, 2.4), glow=.30)
     mat('library-floor', '#8d7e76', .3, glow=.14)
     mat('dim', '#4a3c34', .7)
     mat('floor', '#8f7a6b', .3, glow=.10)
@@ -294,27 +297,30 @@ def surfaces():
     mat('cafe', tex=cafe(), rough=.8, size=1, glow=1.1)
     # green and violet things
     mat('bark', tex=bark(), height=noise(512, 512, 12, 9, 4, (.4, 4)), depth=5, rough=.36, size=(.8, 1.6))
-    mat('blossom', tex=blossoms() * np.array([.86, .89, .80, 1], np.float32), rough=.8, size=1, glow=.17)
+    mat('blossom', tex=blossoms(), rough=.8, size=1, glow=.24)
+    mat('petal', '#8475a0', .5, glow=.10)
     mat('leaves', tex=np.clip(leaves() * np.array([1.3, 1.35, 1.25, 1], np.float32), 0, 1), rough=.4, size=1)
     # the sky, the street and the rain
     mat('sky', tex=clouds(), rough=1, glow=1.8, size=1)
     mat('road', '#3b3a42', .22, tex=grain, height=noise(512, 512, 40, 10, 3), depth=1, size=2)
     mat('render', '#857a80', .75, tex=.5 + (noise(512, 512, 5, 61, 4, (.6, 2)) - .5) * .3, size=3)
     mat('render-b', '#8f766a', .75, tex=.5 + (noise(512, 512, 5, 62, 4, (.6, 2)) - .5) * .3, size=3)
-    mat('trim', '#b3a59f', .5)
+    mat('trim', '#9c908c', .92)
     mat('parlour', tex=parlour(), rough=.9, size=1, glow=1.0)
     mat('halo', tex=halo(), rough=1, size=1, glow=.9)
     mat('streaks', tex=streaks(), rough=.5, size=1, glow=.45)
-    mat('splash', '#a9a6b6', .3, glow=.22)
+    mat('splash', '#c4c1d0', .3, glow=.4)
     mat('letters', '#d8b27a', .35, metal=.6, glow=.3)
 
 
-def blocks(dark, light, rows, seed, mossy=False, across=(5, 8)):
-    """Coursed sandstone blocks, each its own tone, tooled and stained by rain."""
+def blocks(dark, light, rows, seed, across=(5, 8), calm=1):
+    """Coursed sandstone blocks, each its own tone, tooled and stained by rain. calm: how much they differ, and how plain the
+    joints are to see. Here and there a worn edge has a chip out of it, or catches the wet light."""
     n, r = 1024, np.random.default_rng(seed)
     e = np.cumsum(r.uniform(.75, 1.3, rows))
     e = np.concatenate([[0], np.round(e / e[-1] * n)]).astype(int)
     tone, joint, tilt = np.zeros((n, n), np.float32), np.ones((n, n), np.float32), np.zeros((n, n), np.float32)
+    lip = np.zeros((n, n), np.float32)
     hue = np.zeros((n, n), np.float32)
     x = np.arange(n)
     rag = (noise(n, n, 70, seed + 30, 2) - .5) * 7                    # edges knocked about
@@ -328,8 +334,9 @@ def blocks(dark, light, rows, seed, mossy=False, across=(5, 8)):
         y = np.arange(a, b)
         d = np.minimum(np.minimum(y - a, b - 1 - y)[:, None], edge)
         joint[a:b] = np.clip((d + rag[a:b] - 1.2) / 1.7, 0, 1)
-        tone[a:b] = r.uniform(-.24, .24, k)[i]
-        hue[a:b] = r.uniform(-1, 1, k)[i]
+        lip[a:b] = np.clip(1 - np.abs(np.broadcast_to((y - a)[:, None], d.shape) - 5) / 2, 0, 1) * (d > 3)
+        tone[a:b] = r.uniform(-.24, .24, k)[i] * calm
+        hue[a:b] = r.uniform(-1, 1, k)[i] * calm
         tilt[a:b] = r.uniform(-.3, .3, k)[i]
     fine, big = noise(n, n, 60, seed + 20, 3), noise(n, n, 5, seed + 21, 5)
     run = noise(n, n, 14, seed + 22, 4, (.5, 7))                     # rain runs down
@@ -337,24 +344,28 @@ def blocks(dark, light, rows, seed, mossy=False, across=(5, 8)):
     pic = mix(dark, light, t)
     pic[..., 0] *= 1 + hue * .03
     pic[..., 2] *= 1 - hue * .035
-    pic *= (.2 + .8 * joint)[..., None]
+    broken = np.clip((noise(n, n, 16, seed + 23, 3, (2, 1)) - .5) * 9, 0, 1)
+    pic *= (1 - (1 - joint) * (.8 if calm == 1 else .30 + .5 * broken))[..., None]
+    pic += (lip * np.clip((noise(n, n, 22, seed + 24, 3, (2.5, 1)) - .60) * 9, 0, 1))[..., None] * np.array([.15, .13, .13])
+    chip = np.clip((noise(n, n, 60, seed + 25, 2, (2.6, 1)) - .79) * 14, 0, 1)
+    pic *= (1 - .4 * chip)[..., None]
     rough = np.clip(.62 - (run - .5) * .9 + (fine - .5) * .3, .22, .9)
     return np.clip(pic, 0, 1), joint * .8 + fine * .35 + tilt * .4, rough
 
 
 def glints():
-    """Where water stands on a ledge: nearly the stone's own dark, with short broken lights along it."""
+    """Where water stands on a ledge: the wet stone, with broken lights along it."""
     n = 1024
     g = noise(n, n, 34, 71, 3, (1, .2)) * .6 + noise(n, n, 7, 72, 3, (1, .1)) * .4
-    t = np.clip((g - .60) * 9, 0, 1)
-    return mix('#4a4144', '#a49ca4', t * (.5 + .5 * noise(n, n, 90, 73, 2)))
+    t = np.clip((g - .47) * 9, 0, 1)
+    return mix('#5d5254', '#bdb5bd', t * (.6 + .4 * noise(n, n, 90, 73, 2)))
 
 
 def carving():
-    """A band of scrolls in relief, one tone with the wall: a stem that runs in waves, with a curl of leaves in every bend."""
+    """Two bands of leafwork in relief: a stem that wanders, curled leaves with deep holes between them, no two the same."""
     from PIL import Image, ImageDraw, ImageFilter
     w, h, k = 1024, 512, 2
-    W2, H2 = w * k, h * k
+    W2, H2, r = w * k, h * k, random.Random(4)
     im = Image.new('L', (W2, H2), 0)
     d = ImageDraw.Draw(im)
 
@@ -362,38 +373,52 @@ def carving():
         for ox in (-W2, 0, W2):
             d.ellipse([x + ox - s, y - s, x + ox + s, y + s], fill=int(v))
 
-    def leaf(x, y, a, ln):                                            # three lobes, fuller in the middle
-        for da, l in ((-.7, .7), (.7, .7), (0, 1)):
-            for q in range(14):
-                t = q / 13
-                dot(x + math.cos(a + da * t) * ln * l * t, y + math.sin(a + da * t) * ln * l * t, ln * .24 * math.sin(math.pi * (.15 + .8 * t)) + 1.5, 150 + 80 * t)
-    n, R = 4, H2 * .235
-    for row, flip in ((0, 1), (1, -1)):                               # two rows, mirrored, so half the picture is a band of its own
-        cy0 = H2 * (.25 + .5 * row)
-        for i in range(n):
-            s = (1 if i % 2 else -1) * flip
-            cx = (i + .5) * W2 / n
-            for q in range(170):                                      # the curl
-                t = q / 169
-                a, rr = s * (t * 9.2) + math.pi * (.5 if s > 0 else 1.5), R * (1 - .84 * t)
-                dot(cx + math.cos(a) * rr * 1.12, cy0 + math.sin(a) * rr * .95, 17 - 7 * t, 190 + 50 * t)
-            for q in range(7):
-                a, rr = s * (q * .95 + .3) + math.pi * (.5 if s > 0 else 1.5), R * (.95 - .085 * q)
-                leaf(cx + math.cos(a) * rr * 1.05, cy0 + math.sin(a) * rr * .9, a + s * 2.2, R * (.55 - .03 * q))
-            for q in range(6):                                        # the flower in its eye
-                dot(cx + math.cos(q * 1.047) * 24, cy0 + math.sin(q * 1.047) * 24, 14, 235)
-            dot(cx, cy0, 13, 255)
-            for q in (-1, 1):                                         # leaves that fill the corners
-                for u in (-1, 1):
-                    leaf(cx + u * W2 / n * .5, cy0 + q * H2 * .20, math.pi / 2 * q + math.pi, R * .42)
+    def leaf(x, y, a, ln, curl, v):                                   # a rib that curls, with lobes on both sides, hollow along the middle
+        for side in (-1, 0, 1):
+            for q in range(4 if side else 1):
+                b, u = a, 0
+                px, py = x, y
+                n = 16
+                for i in range(n):
+                    t = i / (n - 1)
+                    b += curl / n
+                    px, py = px + math.cos(b) * ln / n, py + math.sin(b) * ln / n
+                    if side and abs(t - (.15 + .25 * q)) < .5 / n:
+                        c, e = b + side * .95, ln * .34 * (1 - .15 * q)
+                        for m in range(8):
+                            f = m / 7
+                            dot(px + math.cos(c - side * f * .8) * e * f, py + math.sin(c - side * f * .8) * e * f, ln * .085 * math.sin(math.pi * (.2 + .75 * f)) + 1, v * (.75 + .25 * f))
+                    if not side:
+                        dot(px, py, ln * .06 * (1.2 - t) + 1.5, v)
+    for row in (0, 1):
+        for sub in (0, 1):
+            cy, H = H2 * (.125 + .25 * sub + .5 * row), H2 * .25
+            ph, at = r.uniform(0, 6), 0
+            wave = lambda x: cy + math.sin(x / W2 * math.tau * 5 + ph) * H * .22
+            while at < W2:                                            # leaves behind, then the stem, then curls in front
+                leaf(at, cy + r.uniform(-.38, .38) * H, r.uniform(0, 6.28), H * r.uniform(.35, .55), r.uniform(-2, 2), r.uniform(95, 140))
+                at += r.uniform(20, 34)
+            for x in range(0, W2, 5):
+                dot(x, wave(x), 6, 175)
+            at = 0
+            while at < W2:
+                s = r.choice((-1, 1))
+                leaf(at, wave(at), s * r.uniform(.5, 1.5), H * r.uniform(.42, .72), s * r.uniform(1.2, 3.4), r.uniform(180, 250))
+                if r.random() < .4:
+                    x, y = at + r.uniform(-10, 40), cy - s * H * r.uniform(.15, .3)
+                    for q in range(6):
+                        dot(x + math.cos(q * 1.047) * 11, y + math.sin(q * 1.047) * 11, 7, 235)
+                at += r.uniform(38, 74)
     for y in (0, H2 // 2, H2 - 1):
         d.rectangle([0, y - 9, W2, y + 9], fill=225)
     im = im.resize((w, h), Image.LANCZOS)
-    a = np.asarray(im.filter(ImageFilter.GaussianBlur(1.8)), np.float32) / 255
-    soft = np.asarray(im.filter(ImageFilter.GaussianBlur(10)), np.float32) / 255
-    lit = np.roll(a, 4, 0) - np.roll(a, -4, 0)                        # what rain and a little sky light do to its upper edges
-    t = np.clip(.30 + a * .42 + (a - soft) * .25 - lit * .30 + (noise(w, h, 50, 8, 2) - .5) * .12, 0, 1)
-    return mix('#2a201c', '#8d705e', t), a
+    a = np.asarray(im.filter(ImageFilter.GaussianBlur(1.0)), np.float32) / 255
+    soft = np.asarray(im.filter(ImageFilter.GaussianBlur(7)), np.float32) / 255
+    lit = np.roll(a, 2, 0) - np.roll(a, -2, 0)                        # what rain and a little sky light do to its upper edges
+    t = np.clip(.16 + a * .72 + (a - soft) * .35 - lit * .35 + (noise(w, h, 50, 8, 2) - .5) * .12, 0, 1)
+    pic = mix('#1b1412', '#957766', t)
+    pic += (np.clip(-lit * 2.2 - .55, 0, 1) * np.clip((noise(w, h, 24, 9, 2) - .45) * 6, 0, 1))[..., None] * np.array([.24, .22, .23])
+    return np.clip(pic, 0, 1), a
 
 
 def slates():
@@ -412,19 +437,19 @@ def slates():
 
 
 def setts():
-    """Large worn setts of all lengths: dark, black between, with a wet rim on most of them."""
+    """Worn flagstones of all shapes, about .7 x .5 m: a black joint round each, a worn edge that holds the light, chips and drops."""
     n, r = 2048, np.random.default_rng(8)
     X, Y = np.meshgrid(np.arange(n, dtype=np.float32), np.arange(n, dtype=np.float32))
-    wob, wob2 = (noise(n, n, 22, 12, 2) - .5) * 13, (noise(n, n, 22, 13, 2) - .5) * 13      # worn edges, but true courses
-    ny, nx = 19, 10
-    rise = np.concatenate([[0], np.cumsum(r.uniform(.86, 1.16, ny))])
+    wob, wob2 = (noise(n, n, 14, 12, 3) - .5) * 34, (noise(n, n, 14, 13, 3) - .5) * 34
+    ny, nx = 12, 8
+    rise = np.concatenate([[0], np.cumsum(r.uniform(.8, 1.24, ny))])
     rise = rise / rise[-1] * n
     y = np.clip(Y + wob2 * np.sin(math.pi * Y / n).clip(0, .2) * 5, 0, n - 1)
     j = np.clip(np.searchsorted(rise, y.ravel(), side='right').reshape(n, n) - 1, 0, ny - 1)
     high = (rise[1:] - rise[:-1])[j]
     fy = (y - rise[j]) / high
-    cuts = np.stack([np.cumsum(q) / q.sum() for q in r.uniform(.58, 1.5, (ny, nx))])          # every course has its own lengths
-    lean = r.uniform(-14, 14, (ny, 1))[j[:, :1], 0] + (noise(n, n, 6, 17, 1) - .5) * 26       # no joint quite square
+    cuts = np.stack([np.cumsum(q) / q.sum() for q in r.uniform(.62, 1.45, (ny, nx))])         # every course has its own lengths
+    lean = r.uniform(-50, 50, (ny, 1))[j[:, :1], 0] + (noise(n, n, 8, 17, 1) - .5) * 90       # no joint quite square
     x = ((X + wob + (fy - .5) * lean + r.uniform(0, n, ny)[j]) % n) / n
     i = np.zeros((n, n), int)
     for k in range(nx - 1):
@@ -432,17 +457,22 @@ def setts():
     left = np.where(i > 0, cuts[j, np.maximum(i - 1, 0)], 0)
     fx = (x - left) / (cuts[j, i] - left)
     dx, dy = np.minimum(x - left, cuts[j, i] - x) * n, np.minimum(fy, 1 - fy) * high
-    c = 17                                                             # rounded corners
-    d = np.where((dx < c) & (dy < c), c - np.hypot(c - dx, c - dy), np.minimum(dx, dy)) + (noise(n, n, 60, 19, 2) - .5) * 5
-    joint = np.clip((d - 3.2 - r.uniform(0, 2.4, (ny, nx))[j, i]) / 2.6, 0, 1)
-    rim = np.clip(1 - np.abs(d - 8.6) / 2.8, 0, 1) * np.clip((noise(n, n, 30, 18, 2) - .44) * 6, 0, 1)
-    tone, warm = r.uniform(.74, 1.2, (ny, nx))[j, i], r.uniform(0, 1, (ny, nx))[j, i]
-    pic = mix('#24242a', '#302c2f', warm) * (tone * (.78 + .44 * noise(n, n, 80, 14, 3)))[..., None]
-    pic = pic * (.16 + .84 * joint)[..., None] + (rim * joint)[..., None] * np.array([.23, .22, .245])
-    dome = np.clip(d / 20, 0, 1) ** .7
+    c = 26                                                             # rounded corners
+    d = np.where((dx < c) & (dy < c), c - np.hypot(c - dx, c - dy), np.minimum(dx, dy)) + (noise(n, n, 60, 19, 2) - .5) * 9
+    joint = np.clip((d - 6 - r.uniform(0, 4, (ny, nx))[j, i]) / 3, 0, 1)
+    rim = np.clip(1 - np.abs(d - 16) / 4.5, 0, 1) * np.clip((noise(n, n, 22, 18, 3) - .40) * 5, 0, 1)
+    tone, warm = r.uniform(.5, 1.42, (ny, nx))[j, i], r.uniform(0, 1, (ny, nx))[j, i]
+    pic = mix('#312e34', '#40383a', warm) * (tone * (.7 + .6 * noise(n, n, 60, 14, 4)))[..., None]
+    lines = np.clip(1 - np.abs(noise(n, n, 9, 24, 4) - .5) * 60, 0, 1) * np.clip((noise(n, n, 7, 25, 2) - .55) * 7, 0, 1)      # cracks
+    pic *= (1 - .55 * lines)[..., None]
+    pic = pic * (.10 + .90 * joint)[..., None] + (rim * joint)[..., None] * np.array([.40, .375, .40])
+    drop = np.clip((noise(n, n, 200, 26, 1) - .955) * 40, 0, 1)
+    pic += (drop * joint)[..., None] * np.array([.30, .29, .33])
+    dome = np.clip(d / 24, 0, 1) ** .7
     tx, ty = r.normal(0, 1, (ny, nx))[j, i], r.normal(0, 1, (ny, nx))[j, i]
-    ht = dome * 2.8 + (fx - .5) * tx * 1.9 + (fy - .5) * ty * 1.2 + noise(n, n, 40, 15, 3) * 1.1
-    rough = np.clip(.12 + r.uniform(-.04, .07, (ny, nx))[j, i] + (noise(n, n, 14, 16, 4) - .5) * .16 + (1 - joint) * .5, .07, .8)
+    ht = dome * 3.0 + (fx - .5) * tx * 5 + (fy - .5) * ty * 3.4 + noise(n, n, 34, 15, 3) * 3.0 + noise(n, n, 120, 27, 2) * 1.6
+    dull = (r.random((ny, nx)) < .28) * r.uniform(.18, .32, (ny, nx))   # some stones hardly mirror: that breaks up the lights
+    rough = np.clip(.10 + r.uniform(-.04, .07, (ny, nx))[j, i] + dull[j, i] + (noise(n, n, 14, 16, 4) - .5) * .30 + (1 - joint) * .6, .07, .85)
     f = lambda a: a.reshape(n // 2, 2, n // 2, 2, *a.shape[2:]).mean((1, 3))
     return np.clip(f(pic), 0, 1), f(ht), f(rough)
 
@@ -475,7 +505,8 @@ def hall():
     a = np.asarray(im.filter(ImageFilter.GaussianBlur(1.2)), np.float32) / 255
     X, Y = np.meshgrid(np.arange(w), np.arange(h))
     g = sum(np.exp(-(((X - c + o) / 120) ** 2 + ((Y - 90) / 170) ** 2)) for c in (0, 258, 514, 768) for o in (0, -w))
-    return np.clip(a * (.62 + .75 * g)[..., None], 0, 1)
+    a = a * (.62 + .75 * g)[..., None]
+    return np.clip(a + (a.mean(2, keepdims=True) - a) * .22, 0, 1)
 
 
 def room():
@@ -505,6 +536,40 @@ def books(d, r, x0, x1, y0, y1, dim=1):
         if r.random() > .07:
             d.rectangle([x, y1 - (y1 - y0) * t, min(x + b, x1) - 1, y1], fill=tuple(int(q * dim * r.uniform(.8, 1.1)) for q in c))
         x += b
+
+
+def panels():
+    """The library's inner walls: pale boards with dark joints, tall dark cases let into them."""
+    n, r = 512, np.random.default_rng(31)
+    a = mix('#8f7a6e', '#ab9486', noise(n, n, 4, 32, 3, (.4, 3)))
+    x = 0
+    while x < n - 20:
+        w = int(r.choice([34, 52, 52, 70, 88]))
+        a[:, x:x + 4] *= .42
+        if r.random() < .4:                                           # a case, with rows of backs in it
+            a[60:, x + 6:x + w - 4] = np.array(linear_free('#4a3d39'))
+            for y in range(70, n - 30, 40):
+                q = x + 9
+                while q < min(x + w - 10, n - 6):
+                    b = int(r.integers(3, 8))
+                    a[y + int(r.integers(0, 10)):y + 34, q:q + b] = np.array(linear_free(r.choice(['#94705a', '#6a544c', '#b59a7e', '#5d5c68', '#7d4f45'])))
+                    q += b + 1
+        x += w
+    a[238:246] *= .5
+    return np.clip(a, 0, 1)
+
+
+def grid():
+    """A ceiling of square panels in a dark grid, a few with a slot for air."""
+    n, r = 512, np.random.default_rng(33)
+    k = n // 4
+    Y, X = np.mgrid[0:n, 0:n]
+    a = mix('#ab9688', '#bfa99a', noise(n, n, 3, 34, 3)) * r.uniform(.86, 1.08, (4, 4))[Y // k, X // k][..., None]
+    a[(X % k < 5) | (Y % k < 5)] *= .5
+    for i, j in ((0, 2), (2, 1), (3, 3)):
+        for q in range(30, 100, 14):
+            a[i * k + q:i * k + q + 5, j * k + 24:j * k + 104] *= .55
+    return np.clip(a, 0, 1)
 
 
 def stacks():
@@ -563,43 +628,47 @@ def cafe():
 def bark():
     n = noise(512, 512, 14, 17, 4, (.35, 5))
     f = noise(512, 512, 40, 18, 3, (.5, 3))
-    a = mix('#1c1a1e', '#564c49', np.clip((n - .36) * 2.6 + (f - .5) * .7, 0, 1) ** 1.4)
-    a += (np.clip((n - .66) * 5, 0, 1) * .16)[..., None]             # wet ridges
+    a = mix('#141216', '#443b3a', np.clip((n - .36) * 2.6 + (f - .5) * .7, 0, 1) ** 1.4)
+    a += (np.clip((n - .66) * 5, 0, 1) * .10)[..., None]
+    q = noise(512, 512, 5, 19, 3, (.6, 5))                            # water that runs down in threads and holds the light
+    thread = np.clip(1 - np.abs(q - .52) * 42, 0, 1) * np.clip((noise(512, 512, 9, 20, 3, (1, 2)) - .5) * 9, 0, 1)
+    a += thread[..., None] * np.array([.40, .38, .42])
     return np.clip(a, 0, 1)
 
 
 def blossoms():
-    """Four open sprays of dusty lilac bells on thin black twigs, cut out."""
+    """Four loose sprays of lilac petals on thin black twigs, cut out: few, large and pointed, each with its own tone."""
     from PIL import Image, ImageDraw
     n, r = 2048, random.Random(12)
-    big = Image.new('RGBA', (n, n), (122, 109, 150, 0))
+    big = Image.new('RGBA', (n, n), (82, 68, 112, 0))
     d = ImageDraw.Draw(big)
     c = n // 2
     for q in range(4):
-        ox, oy = q % 2 * c, q // 2 * c
-        spots = []
-        for k in range(13):                                           # clusters, with air between them
-            a, t = k * 2.4 + r.uniform(-.3, .3), c * math.sqrt((k + .5) / 13) * .37
-            mx, my = ox + c / 2 + math.cos(a) * t, oy + c / 2 + math.sin(a) * t
-            d.line([ox + c / 2, oy + c / 2, mx, my], fill=(38, 31, 38, 255), width=8)
-            for _ in range(3):                                        # and bare tips beyond the bells
-                b, u = a + r.uniform(-.9, .9), c * r.uniform(.08, .15)
-                d.line([mx, my, mx + math.cos(b) * u, my + math.sin(b) * u], fill=(42, 35, 42, 255), width=5)
-            for _ in range(r.randint(15, 19)):
-                b, u = r.uniform(0, 6.28), math.sqrt(r.random()) * c * .13
-                spots.append((mx + math.cos(b) * u, my + math.sin(b) * u))
-        r.shuffle(spots)
-        for i, (x, y) in enumerate(spots):
-            f = i / len(spots)
-            tone = .64 + .32 * f + r.uniform(-.07, .07)               # those behind lie in shade
-            base = r.choice([(147, 132, 176), (138, 124, 168), (160, 144, 186), (150, 136, 172)])
-            a0, s = r.uniform(0, 6.28), r.uniform(23, 37)
-            for k in range(5):
-                a = a0 + k * 1.257 + r.uniform(-.25, .25)
-                p = [(x + math.cos(a) * s * .55 + math.cos(b) * s * .55, y + math.sin(a) * s * .55 + math.sin(b) * s * .42) for b in (m * .57 for m in range(11))]
-                v = tone * r.uniform(.84, 1.14)
-                d.polygon(p, fill=tuple(min(255, int(z * v)) for z in base) + (255,))
-            d.ellipse([x - 5, y - 5, x + 5, y + 5], fill=tuple(int(z * tone * .6) for z in base) + (255,))
+        ox, oy = q % 2 * c + c / 2, q // 2 * c + c / 2
+        tips = []
+        for k in range(7):                                            # twigs that fork and end in the open
+            a, t = k * .9 + r.uniform(-.4, .4), c * r.uniform(.24, .40)
+            sx, sy = ox + r.uniform(-70, 70), oy + r.uniform(-70, 70)
+            mx, my = sx + math.cos(a) * t * .55, sy + math.sin(a) * t * .55
+            d.line([ox, oy, sx, sy, mx, my], fill=(24, 19, 25, 255), width=12)
+            tips.append((mx, my, a))
+            for _ in range(2):
+                b = a + r.uniform(-.9, .9)
+                ex, ey = mx + math.cos(b) * t * .45, my + math.sin(b) * t * .45
+                d.line([mx, my, ex, ey], fill=(28, 23, 29, 255), width=8)
+                tips.append((ex, ey, b))
+        r.shuffle(tips)
+        for i, (x, y, b) in enumerate(tips):
+            f, a0 = i / len(tips), r.uniform(0, 6.28)
+            for k in range(r.randint(2, 4)):                          # a tuft: two to four petals that lean outwards
+                a = a0 + k * 1.7 + r.uniform(-.5, .5)
+                ln, wd = r.uniform(105, 165), r.uniform(36, 58)
+                while max(abs(x + math.cos(a) * ln - ox), abs(y + math.sin(a) * ln - oy)) > c / 2 - 8 and ln > 30:
+                    ln *= .85
+                v = (.60 + .36 * f) * r.uniform(.8, 1.2)
+                base = r.choice([(124, 106, 139), (131, 113, 145), (116, 99, 130), (140, 121, 151)])
+                P = [(x + math.cos(a) * ln * u - math.sin(a) * wd * o, y + math.sin(a) * ln * u + math.cos(a) * wd * o) for u, o in ((0, .12), (.3, .75), (.62, 1), (.86, .55), (1, 0), (.86, -.55), (.62, -1), (.3, -.75), (0, -.12))]
+                d.polygon(P, fill=tuple(min(255, int(z * v)) for z in base) + (255,), outline=tuple(int(z * v * .5) for z in base) + (255,), width=6)
     return np.asarray(big.resize((n // 2, n // 2), Image.LANCZOS), np.float32) / 255
 
 
@@ -1191,6 +1260,13 @@ def library():
             w = 5.0 if i == 0 else 4.4
             H.box('stacks', (x, w + .02, z0), (x + .4, w + 2.6, z0 + 1.7), W, skip=(0, 4))
             H.box('dim', (x - .02, w, z0), (x + .42, w + .02, z0 + 1.74), W, skip=(0, 4))
+    # dark beams and a duct under the upper ceilings, a dark case along the deck
+    for z in (12.0, 8.18):
+        for w in (3.4, 5.2, 7.0):
+            H.box('dim', (x0, w, z - .16), (x1, w + .12, z), W, skip=(1, 3, 5))
+        H.rod('steel-light', W(x0, 4.3, z - .38), W(x1, 4.3, z - .38), .17, 10)
+    H.box('dim', (x0 + 1.4, 3.1, 8.42), (x1 - 1.0, 3.5, 9.5), W, skip=(0,))
+    H.box('stacks', (x0 + 1.5, 3.08, 8.5), (x1 - 1.1, 3.1, 9.42), W, skip=(0, 1, 3, 4, 5))
     # the deck of the top floor with its rail
     H.box('ashlar', (x0, .72, 8.18), (x1, .78, 8.42), W, skip=(4,))
     H.box('ceiling', (x0, .7, 8.16), (x1, .74, 8.44), W, skip=(4, 0, 1))
@@ -1200,14 +1276,7 @@ def library():
         x = x0 + .5 + k * 1.05
         H.rod('steel', W(x, .76, 8.42), W(x, .76, 9.4), .02, 4)
     H.box('steel', (x0, -.95, zg0 - .02), (x1, .0, zg0), W, skip=(0,))
-    # a second row of thin bars between the big ones, above and below, and a low rail of balusters inside the ground floor
-    for a, b in zip((x0 + .6, *mul), (*mul, x1 - .2)):
-        for k in range(1, 3 if b - a > 1.1 else 2):
-            x = a + (b - a) * k / (3 if b - a > 1.1 else 2)
-            H.box('steel-light', (x - .011, .02, zg0), (x + .011, .06, zg1), L, skip=(0, 1, 4))
-    for a, b in zip(posts, posts[1:]):
-        if a != d0 - .04 and b - a > .7:
-            H.box('steel-light', ((a + b) / 2 - .012, .02, .08), ((a + b) / 2 + .012, .06, zb - .1), W, skip=(0, 1, 4))
+    # a low rail of balusters inside the ground floor
     for a, b in ((x0 + .3, d0 - .5), (d1 + .5, x1 - .7)):
         H.box('steel-light', (a, .60, .98), (b, .64, 1.02), W)
         for k in range(int((b - a) / .15) + 1):
@@ -1387,18 +1456,23 @@ def lantern(H, p, s=1):
 def terrace(H, G, W, u0, u1, seed):
     """A row of two-storey terraces along the street: sash windows with frames, curtains and lit rooms, doors, cornices."""
     r = random.Random(seed)
-    n = round((u1 - u0) / 4.6)
-    wide = (u1 - u0) / n
+    n = round((u1 - u0) / 4.8)
+    cuts = np.cumsum([r.choice((.88, .95, 1, 1.12, 1.3)) for _ in range(n)])
+    cuts = [u0] + [u0 + (u1 - u0) * c / cuts[-1] for c in cuts]
+    last = None
     for i in range(n):
-        a, m = u0 + i * wide, 'render' if i % 2 else 'render-b'
-        win = [arch(a + .75, a + 1.95, .95, 2.75), arch(a + 2.85, a + 3.75, .12, 2.75)]
-        up = [arch(a + .85, a + 1.85, 4.7, 6.6, .22, 'round'), arch(a + 2.75, a + 3.75, 4.7, 6.6, .22, 'round')]
+        a, wide = cuts[i], cuts[i + 1] - cuts[i]
+        m = last = r.choice([q for q in ('stone', 'stone', 'render', 'render-b') if q != last])
+        e, f = (wide - 4.0) * r.uniform(.2, .5), r.uniform(-.1, .1)
+        flat = r.random() < .3                                        # a wide window over a narrow one, or a pair
+        win = [arch(a + e + .75, a + e + 1.95, .95, 2.75), arch(a + wide - 1.05 - e * .5, a + wide - .15 - e * .5, .12, 2.75)]
+        up = [arch(a + e + .55, a + e + 2.05, 4.75, 6.5), arch(a + wide - 1.3 - e * .5, a + wide - .5 - e * .5, 4.75, 6.5)] if flat else [arch(a + e + .85 + f, a + e + 1.85 + f, 4.7, 6.6, .22, 'round'), arch(a + wide - 1.35 - e * .5, a + wide - .35 - e * .5, 4.7, 6.6, .22, 'round')]
         wall(H, W, a, a + wide, 0, 3.9, win, m)
         wall(H, W, a, a + wide, 3.9, 9, up, m)
         for k, P in enumerate((win[0], *up)):
             zb, zs = P[0][1], P[1][1]
             opening(H, G, W, P, [(.09, 0), (.09, -.05), (0, -.05), (0, .16)], 'trim', 0, ((zb + zs) / 2,), glass='pane', m='trim')
-            on = r.random() < .42
+            on = r.random() < .36
             c = r.randrange(3) if on else 3
             p, q = P[0][0], P[-1][0]
             H.face('parlour', W, [(p - .1, .55, zb - .05), (q + .1, .55, zb - .05), (q + .1, .55, zs + .3), (p - .1, .55, zs + .3)], [((c + x) / 4, z) for x, z in ((.02, 0), (.98, 0), (.98, 1), (.02, 1))])
@@ -1414,7 +1488,7 @@ def terrace(H, G, W, u0, u1, seed):
         H.box('kerb', (p - .15, -.5, 0), (q + .15, .2, .12), W, skip=(0,))
         H.box('pipe', (a - .05, -.07, 0), (a + .05, 0, 8.6), W, skip=(0, 1, 4))
         H.string(W, a + .1, a + wide - .1, 4.45, .14, .12, m='trim')
-        if i % 3 == 1:                                                # a gable over the parapet
+        if r.random() < .3 and wide > 4.4:                            # a gable over the parapet
             m_ = a + wide / 2
             for w in (-.10, .12):
                 q = [(a + .5, w, 8.9), (a + wide - .5, w, 8.9), (m_, w, 11.0)]
@@ -1588,16 +1662,15 @@ def bench(name, at, turn, ln=2.4):
     back = lambda z: .205 + (z - .45) * .22                           # the back leans
     for i in range(6):                                                # the seat: slats with a little light on each edge
         y, z = -.27 + i * .082, .435 + .006 * (i - 2.5) ** 2 * .6
-        H.box('timber', (-h, y, z), (h, y + .058, z + .028))
+        H.box('slats', (-h, y, z), (h, y + .058, z + .028))
         H.box('wet', (-h, y - .002, z + .022), (h, y + .006, z + .031), skip=(0, 4))
-    def bar(x0, x1, z, t, m='timber'):
+    def bar(x0, x1, z, t, m='slats'):
         H.add(m, [(x, back(z) + b + q * .22, z + q) for q in (0, t) for x, b in ((x0, 0), (x1, 0), (x1, .024), (x0, .024))], BOX)
     n = round(ln / .105)
     for k in range(n):                                                # the back: upright slats between two rails, wet along their edges
         x = -h + .05 + k * (ln - .1) / (n - 1)
         bar(x - .024, x + .024, .55, .35)
-        for e in (x - .026, x + .022):
-            bar(e, e + .004, .56, .33, 'step-edge')
+        bar(x - .027, x - .023, .56, .33, 'steel-light')
     bar(-h, h, .50, .06)
     bar(-h, h, .89, .085)
     H.box('step-edge', (-h, back(.975) - .004, .97), (h, back(.975) + .028, .981), skip=(0, 4))
@@ -1646,9 +1719,7 @@ def ground():
     for x, y in ((8.2, -1.5), (8.2, 9.5), (.2, -13.4), (9.8, -13.4), (12.6, 20.6)):
         post(H, x, y)
     H.flush('ground')
-    c, s = math.cos(math.radians(13)), math.sin(math.radians(13))
-    ln = 2.5
-    bench('bench-1', (.80 + s * ln / 2, 4.75 + c * ln / 2, 0), 90 - 13, ln)
+    bench('bench-1', (1.37, 4.86, 0), -118, 2.5)                       # its back to the painter
     bench('bench-2', (-21.4, 21.9, 0), 90, 2.2)
     bench('bench-3', (12.9, 8.5, 0), 270, 2.4)
     bench('bench-4', (14.8, -10.1, 0), 180, 2.4)
@@ -1694,7 +1765,7 @@ def grow(start, aims, step, reach, kill, r):
     return P, up, end, aims
 
 
-def tree(name, limbs, aims, seed, cards, size=.46, step=.34, tip=.0095, open_=.27):
+def tree(name, limbs, aims, seed, cards, size=.6, step=.34, tip=.0095, open_=.27):
     """limbs: painted lines, each a list of (point, radius), the first the trunk; aims: where blossom hangs."""
     r = random.Random(seed)
     start = []
@@ -1841,7 +1912,7 @@ def trees():
         x, y = VIEW.px(p)
         if not (-20 < x < 560 and -10 < y < 400):
             A.append(p)
-    tree('jacaranda-1', L, A, 1, 3900, .36)
+    tree('jacaranda-1', L, A, 1, 1750, .56)
     # the round one by the corner
     L = [[(foot(T2, -.05), .30), (foot(T2, .4), .24)] + limb(T2, [(621, 466, .215, 0), (623, 438, .20, 0)]),
          limb(T2, [(622, 440, .085, 0), (614, 405, .065, 0), (603, 372, .045, .2), (575, 350, .04, .4), (540, 345, .025, .5)]),
@@ -1854,7 +1925,7 @@ def trees():
          limb(T2, [(640, 425, .04, -.1), (672, 402, .03, -.3), (705, 388, .02, -.4), (742, 382, .012, -.5)])]
     blobs = [(648, 232, 34, 22, 0), (615, 262, 34, 22, 0), (690, 258, 38, 24, 0), (640, 288, 95, 34, 0), (565, 295, 36, 26, 0), (550, 278, 16, 10, 0), (725, 292, 40, 26, 0), (640, 325, 115, 30, 0),
              (555, 345, 36, 28, 0), (600, 352, 42, 18, 0), (740, 335, 42, 28, 0), (765, 355, 26, 24, 0), (700, 356, 60, 20, 0), (745, 378, 24, 12, 0), (690, 392, 12, 10, 0)]
-    tree('jacaranda-2', L, spray(T2, blobs, r, .021, 1.35), 2, 4200, .37, .34)
+    tree('jacaranda-2', L, spray(T2, blobs, r, .021, 1.35), 2, 1700, .70, .34)
     # the right-hand one, before the library
     L = [[(foot(T3, -.05), .36), (foot(T3, .5), .30)] + limb(T3, [(1222, 450, .28, 0), (1222, 400, .27, 0), (1222, 360, .25, 0)]),
          limb(T3, [(1222, 365, .19, 0), (1223, 300, .155, 0), (1220, 245, .12, .1), (1206, 190, .085, .2), (1192, 135, .055, .2), (1185, 100, .03, .2)]),
@@ -1868,7 +1939,7 @@ def trees():
     blobs = [(1208, 96, 50, 20, 0), (1255, 115, 45, 30, .1), (1150, 115, 55, 24, 0), (1190, 150, 75, 34, 0), (1255, 180, 50, 45, 0), (1105, 155, 40, 26, 0), (1130, 205, 60, 30, 0), (1055, 195, 32, 16, 0),
              (1195, 215, 55, 30, 0), (1060, 235, 48, 24, 0), (1110, 262, 55, 26, 0), (1030, 268, 32, 14, 0), (1165, 255, 36, 24, 0), (1255, 240, 40, 32, 0), (1070, 302, 45, 18, 0), (1130, 312, 32, 14, 0), (1088, 340, 36, 16, 0), (1060, 352, 18, 10, 0),
              (1190, 285, 20, 12, 0), (1330, 140, 60, 55, .2), (1345, 230, 55, 55, .2), (1262, 300, 30, 18, 0), (1390, 290, 35, 30, 0)]
-    tree('jacaranda-3', L, spray(T3, blobs, r, .0185, .95), 3, 2700, .34, .32, .012)
+    tree('jacaranda-3', L, spray(T3, blobs, r, .0185, .95), 3, 1350, .60, .32, .012)
     # young ones in the beds of the made-up half
     for i, (x, y) in enumerate(((15.8, 8.5), (14.8, -12.6), (-5.7, -12.9))):
         b = Vector((x, y, 0))
@@ -1878,7 +1949,7 @@ def trees():
         for _ in range(110):
             a, t = r.uniform(0, 6.28), math.sqrt(r.random())
             A.append(b + Vector((math.cos(a) * t * 2.1, math.sin(a) * t * 2.1, h + 1.3 + 1.6 * math.sqrt(1 - t * t) * r.uniform(.3, 1))))
-        tree(f'jacaranda-{i + 4}', L, A, 10 + i, 1300, .46, .32)
+        tree(f'jacaranda-{i + 4}', L, A, 10 + i, 620, .56, .32)
     # fallen bells on the setts
     F = Heap()
     for t, rad, n in ((T1, 5.5, 420), (T2, 4.6, 260), (T3, 4.6, 380), ((15.8, 8.5), 2.6, 90), ((14.8, -12.6), 2.6, 90), ((-5.7, -12.9), 2.6, 90)):
@@ -1889,40 +1960,39 @@ def trees():
                 continue
             c, d = Vector((x, y, .012)), Vector((math.cos(b), math.sin(b), 0)) * s
             e = Vector((-d.y, d.x, 0))
-            u, v = r.uniform(.1, .3) + .5 * r.randint(0, 1), r.uniform(.1, .3) + .5 * r.randint(0, 1)
-            F.add('blossom', [c - d - e, c + d - e, c + d + e, c - d + e], [(0, 1, 2, 3)], [(u, v), (u + .09, v), (u + .09, v + .09), (u, v + .09)])
+            F.quad('petal', [c - d, c - e * .5, c + d, c + e * .5])
     F.flush('fallen')
 
 
 # -- roofs, chimneys, sky, rain -------------------------------------------------------------------------------------------------------
 
 def chimney(H, x0, x1, y0, y1, z0, z1, cap='flat', pots=2):
-    H.box('stone' if x1 - x0 > 1.15 or cap == 'flat' else 'ashlar', (x0, y0, z0), (x1, y1, z1 - .45), skip=(0, 1))
+    H.box('stack', (x0, y0, z0), (x1, y1, z1 - .45), skip=(0, 1))
     for a, h in ((.05, .10), (.12, .12), (.20, .14)):
         z = z1 - .45 + {.05: 0, .12: .10, .20: .22}[a]
-        H.box('ashlar', (x0 - a, y0 - a, z), (x1 + a, y1 + a, z + h))
+        H.box('stack', (x0 - a, y0 - a, z), (x1 + a, y1 + a, z + h))
     H.box('wet', (x0 - .21, y0 - .21, z1 - .10), (x1 + .21, y1 + .21, z1 - .075))
-    H.box('ashlar', (x0 - .07, y0 - .07, z0 + 1.1), (x1 + .07, y1 + .07, z0 + 1.25))
+    H.box('stack', (x0 - .07, y0 - .07, z0 + 1.1), (x1 + .07, y1 + .07, z0 + 1.25))
     t = z1 - .08
     if cap == 'flat':
         q = .12
         V = [(x0 - .15, y0 - .15, t), (x1 + .15, y0 - .15, t), (x1 + .15, y1 + .15, t), (x0 - .15, y1 + .15, t), (x0 + q, y0 + q, t + .2), (x1 - q, y0 + q, t + .2), (x1 - q, y1 - q, t + .2), (x0 + q, y1 - q, t + .2)]
-        H.add('ashlar', V, BOX[1:])
+        H.add('stack', V, BOX[1:])
         n = pots
         for k in range(n):
             f = (k + .5) / n
             p = (x0 + (x1 - x0) * f, (y0 + y1) / 2, t + .18) if x1 - x0 > y1 - y0 else ((x0 + x1) / 2, y0 + (y1 - y0) * f, t + .18)
-            H.turned('ashlar', p, [(.14, 0), (.11, .3), (.13, .34), (.10, .36)], 10)
+            H.turned('stack', p, [(.14, 0), (.11, .3), (.13, .34), (.10, .36)], 10)
     else:
         c = ((x0 + x1) / 2, (y0 + y1) / 2)
         s = (x1 - x0) / 2 * 1.414 + .1
-        H.turned('ashlar', (*c, t), [(s, 0), (s * .84, .28), (s * .62, .56), (s * .36, .80), (s * .1, .98), (0, 1.0)], 4, False)
+        H.turned('stack', (*c, t), [(s, 0), (s * .84, .28), (s * .62, .56), (s * .36, .80), (s * .1, .98), (0, 1.0)], 4, False)
         for k in range(4):                                             # sunk panels with ribs between
             a = math.tau * k / 4 + math.pi / 4
-            H.rod('ashlar', (c[0] + math.cos(a) * s * .93, c[1] + math.sin(a) * s * .93, z0), (c[0] + math.cos(a) * s * .93, c[1] + math.sin(a) * s * .93, z1 - .45), .1, 6)
+            H.rod('stack', (c[0] + math.cos(a) * s * .93, c[1] + math.sin(a) * s * .93, z0), (c[0] + math.cos(a) * s * .93, c[1] + math.sin(a) * s * .93, z1 - .45), .1, 6)
         for f in (.5,):
             for p, q in (((x0 + (x1 - x0) * f, y0 - .02), (.07, .03)), ((x1 + .02, y0 + (y1 - y0) * f), (.03, .07))):
-                H.box('ashlar', (p[0] - q[0], p[1] - q[1], z0 + 1.2), (p[0] + q[0], p[1] + q[1], z1 - .45), skip=(0, 1))
+                H.box('stack', (p[0] - q[0], p[1] - q[1], z0 + 1.2), (p[0] + q[0], p[1] + q[1], z1 - .45), skip=(0, 1))
 
 
 def roofs():
@@ -1941,10 +2011,10 @@ def roofs():
     lead((re_, SY - .4, zw), (re_, rn, zw))
     # the higher piece beside the library and its little stone gable
     g0, g1, gm, gy, gt = -14.05, -12.05, -13.05, NY - .75, 14.35
-    H.add('stone', [(g0, gy, 12.2), (g1, gy, 12.2), (g1, gy, 12.75), (gm, gy, gt), (g0, gy, 12.75)], [(0, 1, 2, 3, 4)])
+    H.add('stack', [(g0, gy, 12.2), (g1, gy, 12.2), (g1, gy, 12.75), (gm, gy, gt), (g0, gy, 12.75)], [(0, 1, 2, 3, 4)])
     for a, s in ((g0, -1), (g1, 1)):
         d = Vector((gm - a, 0, gt - 12.75))
-        for w, m, q in ((.0, 'ashlar', .14), (.14, 'wet', .03)):
+        for w, m, q in ((.0, 'stack', .14), (.14, 'wet', .03)):
             p0, p1 = Vector((a + s * .10, gy - .12, 12.62 + w)), Vector((gm, gy - .12, gt + .02 + w))
             V = [p0, p1, p1 + Vector((0, 0, q)), p0 + Vector((0, 0, q))]
             V += [v + Vector((0, .3, 0)) for v in V]
@@ -1999,12 +2069,17 @@ def falling():
             u, v = k * .37, k * .61
             H.quad('streaks', [P[0], P[1], P[1] + up, P[0] + up], [(u, v), (u + w / tile, v), (u + w / tile, v + high / tile), (u, v + high / tile)])
     r = random.Random(77)                                              # drops bursting on the stones
-    for _ in range(2600):
+    for i in range(5200):
         x, y = r.uniform(WX + .3, EX - .3), r.uniform(SY + .3, NY - .6)
+        if i > 2400:                                                   # most of them where the painter looks
+            a, q = VIEW.yaw + r.uniform(-.6, .6), r.uniform(3, 26)
+            x, y = VIEW.at.x + math.sin(a) * q, VIEW.at.y + math.cos(a) * q
+            if not (WX + .3 < x < EX - .3 and y < NY - 1.2):
+                continue
         if math.hypot(x - VIEW.at.x, y - VIEW.at.y) < 2:
             continue
         for k in range(2):
-            a, s = r.uniform(0, 6.28), r.uniform(.004, .011)
+            a, s = r.uniform(0, 6.28), r.uniform(.004, .013)
             d = Vector((math.cos(a), math.sin(a), 0))
             c = Vector((x, y, .004)) + d * s
             H.quad('splash', [c, c + d * s * 1.2, c + d * s * 2.2 + Vector((0, 0, s * 2.4)), c + d * s * 1.6 + Vector((0, 0, s * 2.4))])
@@ -2022,7 +2097,7 @@ def soft(*a):
 
 
 def lights():
-    warm = '#ffc290'
+    warm = '#ffcda6'
     # the cloisters behind the arched windows, spilling over the sills
     for u in (14.8, 18.2, 22.2):
         point(WEST(u, 1.2, 4.3), 17, warm, .16, 'cloister')
@@ -2053,7 +2128,7 @@ def lights():
     soft(EAST(-4.1, -.3, 2.0), EAST(-4.1, -6, 0), (8, 2.6), 60, warm, 'cafe-spill')
     # the evening sky: cool from above, a little warmth thrown back by the wet ground
     soft((-2, 4, 24), (-6, 8, 0), (44, 44), 8600, '#bdb8c8', 'sky-light')
-    soft((9, -12, 21), (-9, 14, 4), (36, 24), 10200, '#c9c0c2', 'sky-fill')
+    soft((9, -5, 21), (-9, 19, 4), (36, 24), 10300, '#c9c0c2', 'sky-fill')
     soft((-2, 6, .3), (-2, 6, 9), (38, 34), 1500, '#bab2b6', 'ground-glow')
     sky('#3a3850', .3)
 

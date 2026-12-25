@@ -10,7 +10,7 @@
    ]},
   {"id": "walk", "title": "Walking the 3D world", "about": "Look, walk, open doors and talk.", "starts": "3d", "style": "2.0",
    "steps": [
-    {"id": "look", "title": "Look around", "body": "Drag with the mouse. Or press L to look with the mouse like a game, and Esc to get the pointer back.", "done_when": "did:look"},
+    {"id": "look", "title": "Look around", "body": "Drag with the mouse. Or press ` (the key above Tab) and just move it, like in a game. Press ` again, or Esc, to get the pointer back.", "done_when": "did:look"},
     {"id": "walk", "title": "Walk", "body": "Use W, A, S and D, or click the floor. Hold Shift to go faster.", "done_when": "did:walk"},
     {"id": "door", "title": "Go through a door", "body": "Click a door or its label and you walk through. Things you can use or sit on work the same way, or face them and press E.", "done_when": "did:door"},
     {"id": "talk", "title": "Talk to someone", "body": "Press Enter, type, and press Enter again.", "done_when": "did:talk"},
@@ -23,6 +23,14 @@
     {"id": "persona", "title": "Who they really are", "body": "Persona is the long version, in plain writing. Show how they talk with a line or two they would say. That works better than describing it.", "open": "characters", "spot": "textarea.persona"},
     {"id": "limits", "title": "Where they draw the line", "body": "How far someone goes, with flirting, temper or secrets, is whatever their persona says under Limits. Rewrite it to suit you.", "open": "characters", "spot": "textarea.persona"},
     {"id": "save", "title": "Try it", "body": "Change one thing, press Save, then talk to them. You can undo it in Worlds.", "open": "characters", "done_when": "saved:character"}
+   ]},
+  {"id": "moves", "title": "Movements", "about": "Make a wave, a dance or a bow of your own.", "starts": "open:moves",
+   "steps": [
+    {"id": "see", "title": "See what they can do", "body": "Pick a movement on the left and press Play. Drag the picture to look from another side.", "open": "moves", "spot": ".mv-play"},
+    {"id": "new", "title": "Start one", "body": "Press New, or open one that comes with the app and make your own version of it.", "open": "moves", "spot": ".mv-win .ed-tools"},
+    {"id": "time", "title": "Pick a moment", "body": "Click along the line to choose when. Each diamond is a pose, and the body flows from one to the next.", "open": "moves", "spot": ".mv-line"},
+    {"id": "bend", "title": "Bend something", "body": "Click a dot on the body. Pull drags a hand, a foot or the hips and the rest follows. Turn bends the one joint.", "open": "moves", "spot": ".mv-stage"},
+    {"id": "use", "title": "Put it in the game", "body": "In the game says who does it and when: words, moods, places, or a button when you click them. Then press Save.", "open": "moves", "spot": ".mv-tabs", "done_when": "saved:move"}
    ]},
   {"id": "events", "title": "Events", "about": "Plan a dinner, a party or a surprise.", "starts": "open:events",
    "steps": [

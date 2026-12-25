@@ -13,6 +13,8 @@ export function mannequin(id = 'someone', build = 'female') {
   const top = made(new THREE.Color().setHSL(hue, 0.2, 0.15), 0.92, 0, 'fabric')
   const legs = made(new THREE.Color().setHSL((hue + 0.55) % 1, 0.16, 0.09), 0.9, 0, 'fabric')
   const hair = made(new THREE.Color().setHSL(0.06, 0.4, 0.03 + (h >> 5) % 12 / 100), 0.45, 0, 'smooth')
+  Object.assign(top, { name: 'top' }); Object.assign(legs, { name: 'legs' }); Object.assign(hair, { name: 'hair' })
+  const shoes = hair.clone(); shoes.userData = { ...hair.userData }; shoes.name = 'shoes'
   const g = new THREE.Group(), m = build === 'male' ? 1 : 0
   const bone = (name, parent, x, y, z) => {
     const b = new THREE.Bone(); b.name = name
@@ -53,7 +55,7 @@ export function mannequin(id = 'someone', build = 'female') {
     limb(w, V(s * (sh + 0.45), 0.96, 0.025), 0.034, 0.03, skin).scale.set(0.7, 1, 1)
     const t = bone(`${n}upleg`, hips, s * 0.09, 0.9, 0), k = bone(`${n}leg`, t, s * 0.095, 0.49, 0.005), an = bone(`${n}foot`, k, s * 0.095, 0.085, 0)
     limb(t, V(s * 0.095, 0.49, 0.005), 0.083, 0.06, legs); limb(k, V(s * 0.095, 0.085, 0), 0.058, 0.04, legs)
-    const shoe = limb(an, V(s * 0.1, 0.035, 0.12), 0.043, 0.04, hair); shoe.scale.set(1.05, 1, 0.8)
+    const shoe = limb(an, V(s * 0.1, 0.035, 0.12), 0.043, 0.04, shoes); shoe.scale.set(1.05, 1, 0.8)
   }
   return g
 }

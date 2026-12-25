@@ -53,9 +53,13 @@ def entity_files(world_dir: Path, kind: str) -> list[Path]:
     return sorted(p for p in folder.glob("*.yaml") if p.is_file())
 
 
+# The C reader is several times faster, which shows once a world has movements with hundreds of numbers.
+_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
 def read_yaml(path: Path) -> Any:
     with path.open("r", encoding="utf-8") as fh:
-        return yaml.safe_load(fh)
+        return yaml.load(fh, Loader=_LOADER)
 
 
 def write_text_atomic(path: Path, text: str) -> None:

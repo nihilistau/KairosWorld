@@ -1,8 +1,8 @@
 """Put finished models into a world: python tools/world3d/publish.py [ids ...] [--world shannon] [--from OUT]
 
-Copies each packed place and person from the workshop ($KW3D_OUT, or $KW3D_HOME/out) into
-`worlds/<world>/scene3d/` and lists them in its scene.yaml, with their size and place in the house
-from plan.json. Only what has been packed goes in, and what is already there stays. Uses the app's
+Copies each packed place and person, and what each person can change into, from the workshop
+($KW3D_OUT, or $KW3D_HOME/out) into `worlds/<world>/scene3d/` and lists them in its scene.yaml, with
+their size and place in the house from plan.json. Only what has been packed goes in, and what is already there stays. Uses the app's
 own Python (no Blender).
 """
 
@@ -20,7 +20,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
 
 from kworld.config import load_settings  # noqa: E402
-from kworld.world import scene3d, store  # noqa: E402
+from kworld.world import scene3d, store, wardrobe  # noqa: E402
 
 
 def _tidy(x):
@@ -75,6 +75,13 @@ def publish(out: Path, world_dir: Path, only: list[str] | None = None, say=print
         if _copy(src, dest / "people" / src.name):
             done["people"].append(cid)
         data["people"][cid] = f"people/{src.name}"
+    # Outfits need no listing: the engine looks for the ones it knows (kworld/world/wardrobe.py).
+    for src in sorted(p for k in ("glb", "webp") for p in (out / "wardrobe").glob(f"*/*.{k}")):
+        cid = src.parent.name
+        if (only and cid not in only) or src.stem not in wardrobe.OUTFITS or cid not in data["people"]:
+            continue
+        if _copy(src, dest / "wardrobe" / cid / src.name) and src.suffix == ".glb":
+            done["people"].append(f"{cid} ({src.stem})")
     data["places"] = {k: data["places"][k] for k in sorted(data["places"])}
     store.save_scene3d(world_dir, data, by="publish-3d")
     size = sum(f.stat().st_size for f in dest.rglob("*") if f.is_file()) / 1e6

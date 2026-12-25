@@ -35,23 +35,27 @@ def surfaces():
     for k in range(4):                                             # painted boards, upright, 35 cm wide
         seam[:, k * 128:k * 128 + 3] = .62
         seam[:, k * 128 + 3:k * 128 + 5] = 1.12
-    mat('wall', '#645d59', .85, tex=wall * seam, height=np.minimum(seam, 1) * .8 + n40 * .06, depth=1.5, size=1.4)
+    mat('wall', '#59534f', .85, tex=wall * seam, height=np.minimum(seam, 1) * .8 + n40 * .06, depth=1.5, size=1.4)
     mat('plaster', '#57565a', .9, tex=wall, height=noise(512, 512, 60, 3, 3), depth=.35, size=2.2)
     mat('ceiling', '#5b5958', .95, tex=.5 + (wall - .5) * .4, size=3)
     mat('band', '#5a5756', .9, tex=.5 + (wall - .5) * .4, size=2)
     mat('frame', '#45444c', .42)
     mat('floor', tex=tiles(), height=tiles(True), depth=1.6, rough=.26, size=2.4)
-    p, h = close_grain('#2b2523', '#362e2b', 5)
+    p, h = close_grain('#2a241c', '#3c3327', 5)
     mat('panel-lip', '#8a7768', .4)
     mat('seam', '#1a1718', .6)
-    mat('seam-lit', '#4a4240', .5)
+    mat('seam-lit', '#6a5a4c', .5)
     mat('panel', tex=p, height=h, depth=.04, rough=.42, size=(1.6, .7))
-    p, h = close_grain('#574437', '#785f50', 9)
-    mat('table', tex=p, height=h, depth=.05, rough=.36, size=(1.6, .8), coat=.3)
+    p, h = close_grain('#524230', '#735c46', 9)
+    worn(mat('table', tex=p, rough=.36, size=(1.6, .8), coat=.3), .52, .20)
     p, h = close_grain('#6c5a54', '#8f7a72', 9)
-    mat('table-far', tex=p, height=h, depth=.05, rough=.3, size=(1.6, .8), coat=.3)       # by the window: its polish holds the evening
+    worn(mat('table-far', tex=p, rough=.3, size=(1.6, .8), coat=.3), .46, .16)       # by the window: its polish holds the evening
+    p, h = close_grain('#50433e', '#6c5c56', 9)
+    worn(mat('table-left', tex=p, rough=.3, size=(1.6, .8), coat=.3), .46, .16)
+    mat('chair-steel', '#34323a', .34, metal=.4)
+    mat('steel-rim', '#75727c', .4, glow=.10)
     mat('table-rim', '#a48873', .4)
-    p, h = close_grain('#443529', '#66513f', 14)
+    p, h = close_grain('#3c2c22', '#5a4535', 14)
     mat('ply', tex=p, height=h, depth=.4, rough=.68, size=(.8, .36))
     mat('ply-edge', '#93755f', .5)
     p, h = close_grain('#4e4036', '#705d4e', 21)
@@ -91,10 +95,12 @@ def surfaces():
     mat('strip', '#ffe6c8', glow=6)
     mat('bulb', '#ffe0b4', glow=16)
     mat('shade-in', '#d9b490', .55, glow=.35)
-    mat('china', '#b5aaa0', .24, coat=.4)
+    mat('china', '#ab9f95', .24, coat=.4)
     mat('china-dark', '#7d7571', .3, coat=.4)
-    mat('tray', '#b09883', .55)
+    mat('tray', '#a38e7b', .5)
     mat('paper', '#d8cabd', .85)
+    leaves_ = np.clip(.44 + .22 * (np.random.default_rng(6).random((32, 1), np.float32) - .5) + .10 * (noise(256, 32, 6, 73, 2) - .5), 0, 1)
+    mat('leaves', '#a89a8c', .85, tex=leaves_.astype(np.float32), size=(.4, .022))
     mat('page', tex=page(), rough=.85, size=1)
     mat('page-ruled', tex=page(True), rough=.85, size=1)
     mat('card', '#a09286', .8, tex=.5 + (n5 - .5) * .15, size=.3)
@@ -109,11 +115,11 @@ def surfaces():
     mat('tin-label', tex=poster(5), rough=.75, size=1)
     mat('note', '#9a8f88', .9, tex=.5 + (n5 - .5) * .2, size=.4)
     mat('crust', tex=crust(), rough=.42, size=1, coat=.15)
-    mat('bun', tex=pastry('#5f3820', '#c08f60', '#f4d8ac', 1), rough=.5, size=1)
-    mat('pie', tex=pastry('#5a331d', '#bd8a5b', '#f4d8ac', 2), rough=.5, size=1)
+    mat('bun', tex=pastry('#55331f', '#b07e53', '#eec79a', 1), rough=.5, size=1)
+    mat('pie', tex=pastry('#55301d', '#ac784c', '#eec79a', 2), rough=.5, size=1)
     mat('choc', tex=pastry('#2a1a13', '#553726', '#c9b09a', 3), rough=.88, size=1)
     mat('tart', tex=pastry('#2a120b', '#6b3a20', '#c99663', 4), rough=.4, size=1)
-    fold = np.repeat((.46 + .17 * np.sin(np.arange(64) / 64 * math.tau))[None], 16, 0).astype(np.float32)
+    fold = np.repeat((.46 + .11 * np.sin(np.arange(64) / 64 * math.tau))[None], 16, 0).astype(np.float32)
     mat('liner', '#8c6447', .75, tex=fold, size=1)
     mat('liner-dark', '#5e4334', .8, tex=fold, size=1)
     mat('beans', '#2b1b14', .6, tex=noise(256, 256, 40, 51, 2), size=.12)
@@ -123,7 +129,18 @@ def surfaces():
     mat('flask', tex=flask(), rough=.2, size=1, glow=.12)
     for i, c in enumerate(('#4a3a36', '#2f3b47', '#6e5a43', '#5c2f2a', '#3f4a3c', '#8a7a68')):
         mat(f'book{i}', c, .7, tex=.5 + (n5 - .5) * .25, size=.3)
+    mat('cup-edge', '#6b625d', .4)
     mat('leather', '#4a3128', .5, tex=.5 + (n5 - .5) * .3, size=.6)
+
+
+def worn(m, middle, swing):
+    """Polish that is worn along the grain: a picture of roughness in long streaks, so that a light smears with the wood."""
+    n = .7 * noise(512, 256, 40, 71, 3, (30, .6)) + .3 * noise(512, 256, 5, 72, 3, (3, 1))
+    nt = m.node_tree
+    t = nt.nodes.new('ShaderNodeTexImage')
+    t.image = image(m.name + '-r', np.clip(middle + (n - .5) * swing * 2, .05, 1), data=True)
+    nt.links.new(t.outputs['Color'], nt.nodes['Principled BSDF'].inputs['Roughness'])
+    return m
 
 
 def close_grain(dark, light, seed, w=1024, h=512):
@@ -224,7 +241,7 @@ def reflected():
         d.ellipse([x - q, y - q, x + q, y + q], fill=r.randint(170, 255))
     t = np.asarray(im.filter(ImageFilter.GaussianBlur(3)), np.float32) / 255
     t = np.clip(t * .9 + (noise(w, h, 5, 54, 4) - .5) * .4, 0, 1)
-    return np.concatenate([mix('#34343a', '#8a8b98', t), (.34 + .3 * t)[..., None]], 2)
+    return np.concatenate([mix('#1c1c22', '#55555f', t), (.58 + .3 * t)[..., None]], 2)
 
 
 def flask():
@@ -273,7 +290,7 @@ def tiles(height=False):
     if height:
         return joint * .8 + n * .2
     tone = r.uniform(.8, 1.16, (k, k)).astype(np.float32)[y // c, x // c]
-    return mix('#363538', '#7f7c80', np.clip((n - .15) * .95, 0, 1)) * (tone * (.4 + .6 * joint))[..., None]
+    return mix('#2e2d31', '#6c696f', np.clip((n - .15) * .95, 0, 1)) * (tone * (.4 + .6 * joint))[..., None]
 
 
 # -- handwriting -----------------------------------------------------------------------------------------------------------------
@@ -479,12 +496,15 @@ def crust():
     y, x = np.mgrid[0:h, 0:w]
     f = (x % (w // k)) / (w // k)
     n, s = noise(w, h, 24, 91, 4, (1, .6)), noise(w, h, 10, 92, 3, (.35, 5))
-    t = np.clip(.36 + .62 * np.sin(np.clip(f * 1.12, 0, 1) * math.pi) ** .8 * (.55 + .5 * s) + (n - .5) * .7, 0, 1)
-    a = mix('#66402a', '#b58555', t)
-    hi = np.clip((s - .47) * 3.2, 0, 1) * np.clip(np.sin(f * math.pi) * 1.3 - .2, 0, 1)
-    hi = np.clip(hi * .6 + np.exp(-((y / h - .76) / .07) ** 2) * np.clip(np.sin(f * math.pi), 0, 1) * (.35 + .8 * s), 0, 1)       # and a glaze along its back
-    a = a * (1 - hi[..., None] * .7) + np.array(linear_free('#f6dcb4'), np.float32) * hi[..., None] * .7
-    a *= (1 - .34 * np.exp(-(f / .06) ** 2) - .18 * np.exp(-((1 - f) / .05) ** 2))[..., None]
+    t = np.clip(.40 + .38 * np.sin(np.clip(f * 1.12, 0, 1) * math.pi) ** .6 * (.55 + .5 * s) + (n - .5) * .8, 0, 1)
+    a = mix('#5a3521', '#b07f56', t)
+    over = np.clip(np.sin(f * math.pi) * 1.3 - .25, 0, 1)
+    back = np.exp(-((y / h - .74) / .13) ** 2)                                   # its upper side
+    broken = np.clip((noise(w, h, 26, 93, 3, (.5, 3)) - .50) * 9, 0, 1)
+    hi = np.clip(np.clip((s - .5) * 3, 0, 1) * over * .45 + back * broken * over * .95, 0, 1)
+    a = a * (1 - hi[..., None] * .75) + np.array(linear_free('#eec79a'), np.float32) * hi[..., None] * .75
+    a *= (1 - .66 * np.exp(-(f / .032) ** 2) - .45 * np.exp(-((1 - f) / .04) ** 2))[..., None]
+    a *= (1 - .30 * np.exp(-((y / h - .24) / .20) ** 2))[..., None]                # and its belly is dark
     return np.clip(a, 0, 1)
 
 
@@ -513,13 +533,14 @@ def pastry(dark, main, light, kind):
             q, u = r.uniform(0, 6.3), r.uniform(0, 80)
             cx, cy = 128 + math.cos(q) * u, 128 + math.sin(q) * u
             ln, g = r.uniform(16, 46), q + r.uniform(1, 2)
-            d.line([(cx - math.cos(g) * ln, cy - math.sin(g) * ln), (cx + 5, cy + 5), (cx + math.cos(g) * ln, cy + math.sin(g) * ln)], fill=255, width=r.choice([8, 12, 16]), joint='curve')
-    k = np.asarray(m.filter(ImageFilter.GaussianBlur(1.5 if kind > 2 else 3)), np.float32) / 255 * (.55 + .7 * n)
+            d.line([(cx - math.cos(g) * ln, cy - math.sin(g) * ln), (cx + 5, cy + 5), (cx + math.cos(g) * ln, cy + math.sin(g) * ln)], fill=255, width=r.choice([4, 6, 9]), joint='curve')
+    k = np.asarray(m.filter(ImageFilter.GaussianBlur(1.3 if kind > 2 else 1.6)), np.float32) / 255 * (.55 + .7 * n)
     k = np.clip(k * (.95 if kind > 2 else .8) * (rr < .92), 0, 1)
     a = a * (1 - k[..., None]) + np.array(linear_free(light), np.float32) * k[..., None]
     if kind < 3:                                          # and a few darker cracks beside the light ridges
         dk = np.roll(np.roll(k, 6, 0), 6, 1) * (1 - k)
-        a *= (1 - .8 * dk)[..., None]
+        a *= (1 - .95 * np.clip(dk * 1.5, 0, 1))[..., None]
+    a *= (1 - .22 * np.clip((rr - .55) / .4, 0, 1))[..., None]
     return np.clip(a, 0, 1)
 
 
@@ -716,16 +737,17 @@ def drops():
             d.ellipse([(x - q) * k, (y + dy - q * long) * k, (x + q) * k, (y + dy + q * long) * k], fill=v)
     for _ in range(34):
         x, y, n = r.uniform(4, w - 4), r.uniform(0, w), r.uniform(120, 620)
-        v, a, b = r.randint(30, 74), r.uniform(0, 6), r.uniform(.6, 3)
-        on = lambda t: x + b * math.sin(t * .02 + a)
+        v, a, b, c = r.randint(22, 58), r.uniform(0, 6), r.uniform(1, 4), r.uniform(.8, 3)
+        on = lambda t: x + b * math.sin(t * .017 + a) + c * math.sin(t * .043 + a * 3)
         for dy in (-w, 0):
-            d.line([(on(t) * k, (y + t + dy) * k) for t in range(0, int(n), 6)], fill=v, width=r.choice([1, 2, 2]))
-        drop(on(n), (y + n) % w, r.uniform(1.1, 1.7), r.randint(215, 255), 1.9)
+            d.line([(on(t) * k, (y + t + dy) * k) for t in range(0, int(n * .55), 6)], fill=int(v * .6), width=1)
+            d.line([(on(t) * k, (y + t + dy) * k) for t in range(int(n * .5), int(n), 6)], fill=v, width=r.choice([1, 2]))
+        drop(on(n), (y + n) % w, r.uniform(.75, 1.15), r.randint(200, 255), 1.9)
         for _ in range(int(n / 26)):
             t = r.uniform(0, n)
-            drop(on(t), (y + t) % w, r.uniform(.6, 1.1), r.randint(130, 250), r.uniform(1.6, 3))
-    for _ in range(2000):
-        drop(r.uniform(4, w - 4), r.uniform(0, w), r.choice([.45, .5, .6, .65, .8, 1.05]), r.randint(90, 255), r.uniform(1.1, 1.9))
+            drop(on(t), (y + t) % w, r.uniform(.4, .75), r.randint(120, 240), r.uniform(1.6, 3))
+    for _ in range(2500):
+        drop(r.uniform(4, w - 4), r.uniform(0, w), r.choice([.35, .4, .45, .5, .6, .8]), r.randint(90, 255), r.uniform(1.1, 1.9))
     a = np.asarray(im.resize((w, w), Image.LANCZOS), np.float32) / 255
     out = np.empty((w, w, 4), np.float32)
     out[..., :3] = linear_free('#d8dcec')
@@ -761,17 +783,19 @@ def quad():
         lay_on(im, colour, soft, tone, strength)
     mott = .8 + .4 * noise(W_, H_, 26, 115, 4)
     # far roofs on the right, then the long sandstone wing on the left with its roof line running down to the right
-    poly([at(1000, 222), at(1022, 210), at(1060, 203), at(1100, 200), at(1330, 194), at(1330, 330), at(960, 330), at(960, 226)], '#2a2a34', 3, mott)
+    poly([at(1000, 222), at(1022, 210), at(1060, 203), at(1100, 200), at(1330, 194), at(1500, 176), at(1640, 178), at(1642, 150), at(1900, 146), at(1902, 182), at(2440, 170), at(2440, 330), at(960, 330), at(960, 226)], '#2a2a34', 3, mott)
     left = [at(*p) for p in ((520, 60), (690, 98), (752, 86), (772, 92), (800, 108), (804, 100), (816, 100), (818, 112), (850, 122), (852, 94), (856, 94), (858, 118), (886, 128), (889, 140), (916, 138), (918, 122), (932, 122), (934, 137), (960, 142), (985, 160), (999, 200), (999, 320))]
     poly([(0, left[0][1] - 40)] + left + [(0, left[-1][1])], '#20202a', 1.8, mott)
-    poly([at(520, 110), at(690, 118), at(752, 106), at(886, 146), at(886, 156), at(752, 124), at(690, 136), at(520, 130)], '#30313c', 2.5, mott, .8)
+    poly([at(520, 110), at(690, 118), at(752, 106), at(886, 146), at(886, 156), at(752, 124), at(690, 136), at(520, 130)], '#3a3c48', 1.8, mott, .85)
+    for k_, c_ in ((26, '#393a46'), (58, '#30313b'), (92, '#33343e'), (126, '#2d2e37')):                # its ledges, one under each row of windows
+        poly([at(520, 122 + k_), at(690, 130 + k_), at(752, 120 + k_), at(960, 156 + k_), at(960, 161 + k_), at(752, 126 + k_), at(690, 137 + k_), at(520, 129 + k_)], c_, 1.3, mott, .6)
     im = Image.new('L', (W_, H_))
     d = ImageDraw.Draw(im)
     for px in range(560, 950, 23):                                     # dim rows of windows
         for row in range(4):
             x, yy = at(px, 150 + row * 30 + (px - 690) * .10)
             d.rectangle([x, yy, x + 9, yy + 15], fill=r.randint(40, 150))
-    lay_on(im, '#34333e', 2)
+    lay_on(im, '#464450', 1.4)
 
     leaf, fine = [noise(W_, H_, 26, 131 + i, 5, (1, 2)) for i in range(2)], noise(W_, H_, 150, 135, 3, (1, 2))
 
@@ -787,11 +811,11 @@ def quad():
         tree(*t, '#191920', int(t[0]))
     for t in ((1095, 190, 32, 40), (1090, 260, 42, 55), (1130, 235, 50, 90)):
         tree(*t, '#20202a', int(t[0]), .85)
-    for t in ((1165, 130, 55, 70), (1190, 215, 60, 100), (1255, 90, 60, 70), (1260, 210, 55, 110), (1210, 160, 60, 70), (1370, 160, 80, 150), (1520, 190, 90, 130)):
+    for t in ((1165, 130, 55, 70), (1190, 215, 60, 100), (1255, 90, 60, 70), (1260, 210, 55, 110), (1210, 160, 60, 70), (1370, 160, 80, 150), (1520, 190, 90, 130), (1650, 150, 110, 150), (1790, 210, 100, 110), (1900, 140, 120, 170), (2040, 200, 110, 120), (2160, 150, 130, 160), (2300, 200, 120, 130), (2410, 150, 120, 170)):
         tree(*t, '#1c1c23', int(t[0] / 5), .92)
     im = Image.new('L', (W_, H_))
     d = ImageDraw.Draw(im)
-    for px, w in ((1108, 3), (1150, 5), (1178, 4), (1235, 6), (1262, 4), (1300, 6), (800, 3), (905, 3)):                    # trunks
+    for px, w in ((1108, 3), (1150, 5), (1178, 4), (1235, 6), (1262, 4), (1300, 6), (800, 3), (905, 3), (1655, 8), (1905, 9), (2165, 9), (2400, 9)):                    # trunks
         (x, y0), (x1, y1) = at(px, 215), at(px + 2, 328)
         d.polygon([(x - w * .6, y0), (x + w * .6, y0), (x1 + w, y1), (x1 - w, y1)], fill=235)
     lay_on(im, '#131318', 1.5)
@@ -814,7 +838,7 @@ def quad():
     dim = lambda c, f: tuple(int(int(c[i:i + 2], 16) * f) for i in (1, 3, 5))
     lamps = [(796, 276, 4.5, warm, 1), (729, 253, 4, warm, 0), (867, 264, 3.2, '#e8a880', 0), (876, 294, 4, warm, 0), (1005, 214, 3.6, '#ffc890', 0), (990, 271, 3, pink, 0), (1044, 286, 6.5, warm, 0), (1133, 262, 4.5, '#ffb8a0', 1),
              (1117, 302, 4, warm, 0), (1148, 286, 2.6, cold, 0), (1187, 286, 3.4, warm, 0), (998, 305, 3, warm, 0), (1229, 303, 3, warm, 0), (1240, 262, 4, '#a87468', 0), (1268, 267, 4, '#a87468', 0), (1211, 311, 2.4, cold, 0), (1066, 307, 2.4, warm, 0),
-             (1086, 304, 2.2, warm, 0), (1185, 310, 2.4, cold, 0), (916, 288, 2.2, pink, 0), (1048, 266, 3, '#9a5f5a', 0), (690, 270, 4, warm, 0), (640, 290, 4.5, warm, 1), (560, 262, 4, warm, 0), (1330, 270, 4.5, warm, 1), (1400, 300, 4, warm, 0), (1500, 280, 4.5, warm, 1)]
+             (1086, 304, 2.2, warm, 0), (1185, 310, 2.4, cold, 0), (916, 288, 2.2, pink, 0), (1048, 266, 3, '#9a5f5a', 0), (690, 270, 4, warm, 0), (640, 290, 4.5, warm, 1), (560, 262, 4, warm, 0), (1330, 270, 4.5, warm, 1), (1400, 300, 4, warm, 0), (1500, 280, 4.5, warm, 1), (1600, 300, 3.4, warm, 0), (1700, 268, 5, warm, 1), (1815, 292, 4, '#e8a880', 0), (1930, 274, 5, warm, 1), (2050, 298, 4, pink, 0), (2200, 270, 5.5, warm, 1), (2330, 290, 4.5, warm, 0)]
     for px, py, s, c, pole in lamps:
         x, yy = at(px, py)
         g1.ellipse([x - s, yy - s, x + s, yy + s], fill=c)
@@ -839,14 +863,25 @@ def quad():
     g1.polygon([(x - 13 * q, yy - 15 * q), (x + 13 * q, yy - 15 * q), (x + 8 * q, yy + 14 * q), (x - 8 * q, yy + 14 * q)], fill='#ffe2ba')
     g2.ellipse([x - 40, yy - 40, x + 40, yy + 40], fill='#e8b07c')
     g3.rectangle([x - 10 * q, yy + 12 * q, x + 10 * q, yy + 16 * q], fill=255)
-    g3.polygon([(x - 3.6, yy + 16 * q), (x + 3.6, yy + 16 * q), (x + 6, yb), (x - 6, yb)], fill=255)
+    g3.polygon([(x - 4.6, yy + 16 * q), (x + 4.6, yy + 16 * q), (x + 7, yb), (x - 7, yb)], fill=255)
     g3.polygon([(x - 6, yb - 60), (x + 6, yb - 60), (x + 11, yb), (x - 11, yb)], fill=255)
     g3.line([(x - 15 * q, yy - 17 * q), (x, yy - 25 * q), (x + 15 * q, yy - 17 * q)], fill=255, width=3)
+    lit = Image.new('RGB', (W_, H_))                                       # each post has its own lamp's light down one side, and a pool at its foot
+    g5 = ImageDraw.Draw(lit)
+    for i in range(60):
+        v = i / 59
+        z = yy + 20 * q + (yb - yy - 24 * q) * v
+        g5.line([(x - 4.4 - 2 * v, z), (x - 4.4 - 2 * v, z + (yb - yy) / 58)], fill=dim('#d8a078', .42 * (1 - .75 * v)), width=2)
+    g5.ellipse([x - 40, yb - 4, x + 40, yb + 7], fill=dim('#d8a078', .10))
+    for px, py, s, c, pole in lamps:
+        if pole:
+            (x_, y_), y2 = at(px, py), at(px, 334)[1]
+            g5.line([(x_ - 2.2, y_ + s + 1), (x_ - 2.2, y2)], fill=dim(c, .26), width=1)
     f = lambda i, s: np.asarray(i.filter(ImageFilter.GaussianBlur(s)), np.float32) / 255
     m = f(post, 1.1)[..., None]
     a = a * (1 - m) + col('#0d0d12') * m
-    a = np.asarray(Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.6)), np.float32) / 255      # out of focus: the drops on the glass are what is sharp
-    a = np.clip(a + f(halo, 15) * .30 + f(glow, 2.2) * 1.15 + f(glow, 8) * .7 + f(wet, 3.4) * .5, 0, 1)
+    a = np.asarray(Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2)), np.float32) / 255      # out of focus: the drops on the glass are what is sharp
+    a = np.clip(a + f(lit, 1.4) + f(halo, 15) * .30 + f(glow, 2.2) * 1.15 + f(glow, 8) * .7 + f(wet, 3.4) * .5, 0, 1)
     mat('quad', tex=a, rough=1, glow=1.0)
     put('quad-north', [(X0, FAR, Z0), (X1, FAR, Z0), (X1, FAR, Z1), (X0, FAR, Z1)], [(0, 1, 2, 3)], mat('quad'), uv=lambda p, n: ((p.x - X0) / (X1 - X0), (p.z - Z0) / (Z1 - Z0)))
     # east, seen through the door: the same evening, mirrored so that it meets the first at the corner
@@ -1233,6 +1268,12 @@ def cups(z):
     for px, x, r0, r1, h in ((126, .69, .033, .026, .104), (162, .70, .026, .022, .080), (207, .5, .020, .022, .084)):
         o.append(glassy('c', m('glass-smoke' if px != 207 else 'china-dark'), [(0, 0), (r0, 0), (r0 * .99, .004), (r1, h - .01), (r1 * .92, h), (r1 * .8, h), (0, h * .9)], 24, (x, on(px, x), z)))
         o.append(lathe('c', m('steel-dark'), [(0, h * .16), (r0 * 1.004, h * .16 - .001), (r0 * .99, h * .3), (0, h * .3)], 24, (x, on(px, x), z)))
+    for px, x, r0, hh in ((8, .60, .021, .070), (80, .66, .023, .074), (126, .69, .024, .070), (162, .70, .019, .055)):          # what is in them
+        o.append(lathe('c', m('beans' if px < 100 else 'gloss'), [(0, .011), (r0, .011), (r0, hh), (0, hh + .002)], 20, (x, on(px, x), z)))
+    y = on(50, .50)
+    o.append(lathe('c', m('beans'), [(.048, top * .625), (.064, top * .64), (.0745, top * .80), (.05, top * .84), (0, top * .86)], 32, (.50, y, z)))
+    for px, x, r, h, a in ((186, .56, .029, .078, 30), (224, .67, .026, .046, 200), (247, .70, .025, .038, 160), (309, .56, .031, .092, 20), (331, .63, .026, .058, 240), (146, .55, .028, .082, 100), (276, .40, .030, .115, 0)):
+        o.append(mug((x, on(px, x), z), r, h, 'china', turn=a, handle=a % 40 == 0))
     y = on(168, .42)
     o.append(box('c', m('china-dark'), (.36, y - .035, z), (.46, y + .05, z + .118), .008, 3))
     b = on(204, .70)
@@ -1317,7 +1358,7 @@ def pastry_case():
     Z1, Z2 = 1.400, 1.222
     for z in (Z1, Z2):                                               # glass shelves with a metal nose
         f = fx(z) - .008
-        o += [box('p', m('glass-shelf'), (x0 + .012, y0 + .012, z - .008), (f - .004, y1 - .012, z)), box('p', c, (f - .010, y0 + .01, z - .0125), (f - .002, y1 - .01, z - .0045), .0015), box('p', e, (f - .0046, y0 + .012, z - .0036), (f - .0028, y1 - .012, z - .0006)),
+        o += [box('p', m('glass-shelf'), (x0 + .012, y0 + .012, z - .008), (f - .004, y1 - .012, z)), box('p', c, (f - .010, y0 + .01, z - .024), (f - .002, y1 - .01, z - .0036), .0015), box('p', e, (f - .0046, y0 + .012, z - .0036), (f - .0028, y1 - .012, z - .0006)),
               box('p', c, (x0 + .01, y0 + .006, z - .0125), (f, y0 + .014, z - .001), .0015), box('p', e, (x0 + .01, y0 + .0052, z - .0022), (f, y0 + .0062, z - .0008)), box('p', c, (x0 + .01, y1 - .014, z - .0125), (f, y1 - .006, z - .001), .0015)]
     for x, a, b in ((.36, y0 + .04, y0 + .95), (xt - .035, y0 + .035, y1 - .05)):              # the two light strips
         o += [box('p', m('steel-dark'), (x - .010, a, zt - .034), (x + .010, b, zt - .025)), box('p', m('strip'), (x - .005, a + .004, zt - .038), (x + .005, b - .004, zt - .0335))]
@@ -1337,27 +1378,27 @@ def pastry_case():
     Y = lambda px, x: VIEW.on(px, 330, 'x', x).y
     s = []
     z = Z1
-    s.append(dish((.45, Y(468, .45), z), .22, .235, .014))
+    s.append(dish((.485, Y(470, .485), z), .29, .25, .020))
     for px, x, a, ln, f, zz in ((447, .52, 60, .13, .034, .006), (478, .44, 80, .15, .040, .010), (488, .53, 100, .12, .03, .006)):
         s.append(croissant((x, Y(px, x), z + zz), a - 38, ln * 1.1, f * 1.22, 80, px))
     s.append(croissant((.50, Y(521, .50), z + .004), 24, 0.204, 0.060, 60, 7))
     s.append(croissant((.56, Y(537, .56), z), 57, 0.143, 0.032, 50, 8))
-    s.append(dish((.50, Y(570, .50), z), .16, .13, .016))
+    s.append(dish((.52, Y(574, .52), z), .22, .15, .020))
     s.append(croissant((.50, Y(562, .50), z + .006), 28, 0.165, 0.052, 70, 9))
     s.append(croissant((.40, Y(597, .40), z + .002), 42, 0.154, 0.054, 80, 10))
     s.append(cupcake((.53, Y(626, .53), z), 0.0440, 0.0560, 0.0360, 0.0442, m('pie'), m('liner'), 1, rough=.10, turn=40))
     s.append(cupcake((.47, Y(664, .47), z), 0.0407, 0.0482, 0.0460, 0.0468, m('choc'), m('liner-dark'), 2, rough=.09, turn=70))
     z = Z2
-    s.append(dish((.45, Y(503, .45), z), .24, .33, .018))
+    s.append(dish((.485, Y(503, .485), z), .28, .34, .022))
     for px, x, a, ln, f, zz, bd in ((455, .50, 40, .12, .032, .008, 80), (478, .49, 95, .14, .040, .008, 60), (522, .40, 30, .16, .046, .010, 70), (508, .55, 110, .13, .034, .006, 70), (541, .52, 70, .13, .036, .008, 70), (560, .47, 100, .09, .028, .008, 50)):
         s.append(croissant((x, Y(px, x), z + zz), a - 38, ln * 1.1, f * 1.22, bd, px))
-    s.append(dish((.49, Y(610, .49), z), .16, .17, .018))
+    s.append(dish((.50, Y(611, .50), z), .19, .18, .022))
     s.append(loaf((.49, Y(611, .49), z + .008), (.125, .15, .056), m('choc'), 80, 4, .12))
     s.append(cupcake((.38, Y(642, .38), z), 0.0462, 0.0504, 0.0340, 0.0598, m('bun'), m('liner'), 5, rough=.10, turn=10))
     s.append(cupcake((.50, Y(660, .50), z), 0.0396, 0.0493, 0.0340, 0.0520, m('bun'), m('liner'), 6, rough=.14, turn=130))
     z = CT + .037
-    s.append(box('tr', m('tray'), (.24, y0 + .33, z - .001), (.61, y1 - .06, z + .004), .002))
-    s.append(dish((.47, Y(502, .47), z), .25, .25, .014))
+    s.append(box('tr', m('tray'), (.24, y0 + .33, z - .001), (.625, y1 - .05, z + .006), .002))
+    s.append(dish((.50, Y(500, .50), z), .27, .25, .018))
     s.append(croissant((.46, Y(475, .46), z + .006), 12, 0.176, 0.049, 60, 21))
     s.append(croissant((.54, Y(490, .54), z + .006), 37, 0.165, 0.044, 60, 22))
     s.append(cupcake((.555, Y(524, .555), z + .006), 0.0484, 0.0560, 0.0340, 0.0520, m('pie'), m('liner'), 7, 26, .08, .05, 60))
@@ -1463,7 +1504,7 @@ def table(name, x, y, w, d, turn=0, leg='post', top='table'):
 def chair(name, x, y, turn, k=1.0, wide=1.0):
     """Bent plywood on black steel tube. turn: the compass way the sitter looks."""
     m = mat
-    ply, ir = m('ply'), m('iron')
+    ply, ir = m('ply'), m('chair-steel')
 
     def seat(u, v):
         a, b = u * 2 - 1, v * 2 - 1                                       # b = 1 is the front
@@ -1484,6 +1525,9 @@ def chair(name, x, y, turn, k=1.0, wide=1.0):
         o.append(tube('ch', ir, spline([(s * .195, .205, 0), (s * .178, .165, .30), (s * .165, .13, .425), (s * .15, .06, .436), (s * .15, -.12, .436), (s * .165, -.18, .42)], .05), .0105, 9))
         for z in (.70, .775):
             o.append(ball('ch', m('steel-dark'), .005, (s * .156, -.217 + .02, z), (1, .5, 1), 8))
+    for s in (-1, 1):                                                         # light along the tubes, on both sides
+        for d in (-.0095, .0095):
+            o.append(tube('ch', m('steel-rim'), spline([(s * .19 + d, -.239, .01), (s * .172 + d, -.189, .30), (s * .165 + d, -.189, .44), (s * .16 + d, -.226, .62), (s * .155 + d, -.251, .80)], .08), .0017, 5))
     o += [tube('ch', ir, [(-.17, .145, .40), (.17, .145, .40)], .008, 8), tube('ch', ir, [(-.17, -.18, .40), (.17, -.18, .40)], .008, 8)]
     c = join(name, o)
     c.location, c.rotation_euler, c.scale = (x, y, 0), (0, 0, -math.radians(turn)), (k * wide, k, k)
@@ -1505,7 +1549,7 @@ def thick(name, m, fn, nu, nv, t):
 def tables():
     m = mat
     table('table-near', 1.474, 2.28, 1.03, 1.70, 0, 'frame')
-    table('table-corner', -.745, 7.70, .87, 1.02, 0, top='table-far')
+    table('table-corner', -.745, 7.70, .87, 1.02, 0, top='table-left')
     table('table-window', .765, 7.02, 1.45, 1.0, 12, 'frame', 'table-far')
     chair('chair-near', 1.385, 3.06, 104, .97, 1.32)
     chair('chair-window', 1.29, 5.86, 14, 1.06)
@@ -1520,8 +1564,8 @@ def tables():
     cup_to_go('cup', (x, y, z), 1.0)
     x, y, z = spot_on(1189, 612, .74)
     drink('bottle', (x, y, z))
-    notebook('notebook', (1.862, 3.42, .74), .255, .44, .036, 10, 'page')
-    pen('black', VIEW.on(1072, 604, 'z', .784), VIEW.on(1088, 573, 'z', .784))
+    notebook('notebook', (1.862, 3.42, .74), .255, .44, .024, 10, 'page')
+    pen('black', VIEW.on(1072, 604, 'z', .7725), VIEW.on(1088, 573, 'z', .7725))
     notebook('notebook-spiral', (2.19, 2.985, .74), .335, .47, .026, 2, 'page-ruled', True)
     # on the table by the window
     x, y, z = spot_on(1121, 432, .74)
@@ -1541,8 +1585,9 @@ def cup_to_go(name, at, k):
     m = mat
     r0, r1, h = .044, .058, .148
     q = lambda t: r0 + (r1 - r0) * t
-    o = [lathe('c', m('card'), [(0, .003), (r0 * .94, .003), (r0 * .96, 0), (r0, .001), (r1, h), (0, h)], 36), lathe('c', m('sleeve'), [(q(.24) + .0002, h * .24), (q(.24) + .0016, h * .24), (q(.79) + .0016, h * .79), (q(.79) + .0002, h * .79)], 36),
-         lathe('c', m('black'), [(r1 - .001, h - .006), (r1 + .003, h - .006), (r1 + .005, h - .002), (r1 + .005, h + .004), (r1 + .001, h + .008), (r1 - .002, h + .010), (r1 - .004, h + .028), (r1 - .007, h + .032), (r1 - .011, h + .030), (r1 - .014, h + .022), (0, h + .021)], 40),
+    o = [lathe('c', m('card'), [(0, .003), (r0 * .94, .003), (r0 * .96, 0), (r0, .001), (r1, h), (0, h)], 72), lathe('c', m('sleeve'), [(q(.24) + .0002, h * .24), (q(.24) + .0016, h * .24), (q(.79) + .0016, h * .79), (q(.79) + .0002, h * .79)], 72),
+         lathe('c', m('black'), [(r1 - .001, h - .006), (r1 + .003, h - .006), (r1 + .005, h - .002), (r1 + .005, h + .004), (r1 + .001, h + .008), (r1 - .002, h + .010), (r1 - .004, h + .028), (r1 - .007, h + .032), (r1 - .011, h + .030), (r1 - .014, h + .022), (0, h + .021)], 72),
+         lathe('c', m('cup-edge'), [(r1 + .0046, h + .0015), (r1 + .0056, h + .003), (r1 + .0046, h + .0045)], 72), lathe('c', m('cup-edge'), [(r1 - .0075, h + .0312), (r1 - .0070, h + .0326), (r1 - .0085, h + .0326)], 72),
          box('c', m('black'), (-.007, r1 * .5, h + .0215), (.007, r1 * .5 + .004, h + .0225))]
     move(o, at, scale=k)
     return mark(join(name, o), use='drink', part=name)
@@ -1559,7 +1604,7 @@ def drink(name, at):
 
 def notebook(name, at, w, d, h, turn, top, spiral=False):
     m = mat
-    o = [box('n', m('black'), (-w / 2, -d / 2, 0), (w / 2, d / 2, .003), .001), box('n', m('card'), (-w / 2 + .004, -d / 2 + .003, .003), (w / 2 - .004, d / 2 - .004, h - .0006), .0015)]
+    o = [box('n', m('black'), (-w / 2 - .003, -d / 2 - .003, 0), (w / 2 + .003, d / 2 + .003, .0045), .001), box('n', m('leaves'), (-w / 2 + .004, -d / 2 + .003, .003), (w / 2 - .004, d / 2 - .004, h - .0006), .0015)]
     o.append(cloth('n', m(top), lambda u, v: (-w / 2 + .004 + (w - .008) * u, -d / 2 + .003 + (d - .007) * v, h + .0005 + .0012 * (1 + math.sin(u * 5 + 1)) * v + (.012 * max(0, v - .8) * u if spiral else 0)), 10, 10, uv=lambda p, n: ((p.x + w / 2) / w, (p.y + d / 2) / d)))
     if spiral:
         k = int(w / .0115)
@@ -1708,10 +1753,13 @@ def lights():
     area((2.4, .6, LOW - .16), (2.0, 1.6, 0), (3.2, 4.6), 66, '#c4b4a8', 'fill')
     area((.8, 7.3, TOP - .12), (.8, 7.2, 0), (5.5, 3.8), 112, '#a8a9b4', 'fill-north')
     area((2.6, -1.0, LOW - .16), (2.6, -1.0, 0), (2.4, 2.0), 46, '#c0b2a8', 'fill-south')
-    area((.7, NORTH - .25, 2.75), (.7, 7.6, .7), (5.4, .7), 56, '#9295ba', 'window-low')                 # the evening on what stands by the window
+    area((.7, NORTH - .25, 2.75), (.7, 7.6, .7), (5.4, .7), 76, '#9295ba', 'window-low')                 # the evening on what stands by the window
     area((.8, 8.1, 2.45), (.8, 9.5, 3.38), (5.5, .5), 20, '#9a9cae', 'head')                              # and a little on the wall over it
     area((.62, 1.95, 2.22), (0, 1.95, 1.86), (.7, .3), 3.2, '#d9c8ba', 'shelf-light')
     area((.75, -.3, 2.22), (0, -.3, 1.86), (2.8, .3), 7, '#d9c8ba', 'shelf-light-south')
+    area((1.12, 1.5, .60), (.8, 1.5, .50), (6.0, .7), 4.2, '#d9bfa4', 'counter-fill')
+    area((1.0, 3.55, .56), (.8, 3.55, .5), (1.5, .6), 1.6, '#d9bfa4', 'counter-fill-2')                       # so that the counter's wood is never a black hole
+    area((1.25, 1.95, 2.05), (.55, 1.95, 1.5), (.8, .25), 6, '#ffe4c8', 'cup-light')
     area((3.3, -.9, 1.7), (3.3, -.9, 2.4), (1.6, 2.0), 7, '#8f8c98', 'ceiling-south')
     sky('#3b3c52', .2)
 

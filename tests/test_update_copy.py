@@ -4,6 +4,7 @@ import importlib.util
 from pathlib import Path
 
 import pytest
+import yaml
 
 spec = importlib.util.spec_from_file_location("update_copy", Path(__file__).parents[1] / "tools" / "update_copy.py")
 up = importlib.util.module_from_spec(spec)
@@ -64,3 +65,27 @@ def test_dry_run_and_wrong_folders_write_nothing(copies, tmp_path):
     (src / "ui/dist/index.html").unlink()
     assert up.main([str(dst)], source=src) == 2
     assert snapshot(dst) == before
+
+
+def test_models_come_when_asked_and_the_players_figure_goes_to_their_own_character(copies):
+    src, dst = copies
+    put(src, {"worlds/shannon/scene3d/scene.yaml": "people:\n  ann: people/ann.glb\n  player: people/player.glb\n",
+              "worlds/shannon/scene3d/people/player.glb": "figure", "worlds/shannon/scene3d/hall.glb": "new"})
+    put(dst, {"worlds/shannon/characters/sam/character.yaml": "mine", "worlds/shannon/scene3d/hall.glb": "old",
+              "worlds/shannon/scene3d/shed.glb": "mine"})
+    before = snapshot(dst)
+    assert up.main([str(dst), "--models", "shannon"], source=src) == 2       # nobody there is called `player`
+    assert up.main([str(dst), "--models", "nowhere", "--player", "sam"], source=src) == 2
+    assert snapshot(dst) == before
+    assert up.main([str(dst), "--models", "shannon", "--player", "sam"], source=src) == 0
+    after = snapshot(dst)
+    scene = "worlds/shannon/scene3d/"
+    assert yaml.safe_load(after[scene + "scene.yaml"])["people"] == {"ann": "people/ann.glb", "sam": "people/player.glb"}
+    assert after[scene + "hall.glb"] == b"new" and after[scene + "people/player.glb"] == b"figure"
+    for f in before:
+        if not f.startswith(("kworld/", scene + "hall")):
+            assert after[f] == before[f], f
+    (backup,) = (dst / "var").glob("sync-backup-*")
+    assert (backup / scene / "hall.glb").read_bytes() == b"old"
+    assert up.main([str(dst), "--models", "shannon", "--player", "sam"], source=src) == 0
+    assert len(list((dst / "var").glob("sync-backup-*"))) == 1               # the second run had nothing to do

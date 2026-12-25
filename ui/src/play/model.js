@@ -3,7 +3,7 @@ import { disposePlace, loadPlace } from '../world3d/place.js'
 import { activity } from './acting.js'
 import { clipNear } from './doors.js'
 import { HOUSE } from './house.js'
-import { daylight, isOutside, roomKind } from './kinds.js'
+import { isOutside, roomKind } from './kinds.js'
 import { homely } from './marks.js'
 import { buildGrid, isOpen } from './nav.js'
 import { makePlace, triangles } from './place.js'
@@ -107,7 +107,7 @@ function lampsFrom(info, root, out) {
   })
 }
 
-export async function modelPlace({ id, name, kind = 'room', url, info, exits = [], now = '', sky = null }) {
+export async function modelPlace({ id, name, kind = 'room', url, info, exits = [], sky = null }) {
   const about = HOUSE[id] || {}, what = roomKind({ id, name, kind }), outside = about.out ?? (isOutside(what) || !!info.plan?.open), time = { value: 0 }
   const model = await loadPlace(url, info, { time }), root = new THREE.Group(), U = model.uniforms, [W, D] = info.size || [6, 6]
   root.add(model.group); root.updateMatrixWorld(true)
@@ -208,11 +208,6 @@ export async function modelPlace({ id, name, kind = 'room', url, info, exits = [
     air: outside ? { lamp: 0.004, fog: 0.004, fall: 0.25, rain: info.rain ? 0 : 1, start: 8, color: new THREE.Color(0x15131c) } : { lamp: 0.001 }, look: { fill: 1 }, wetness: 0,
   })
   if (sky) root.add(skyDome(sky))
-  if (outside) {
-    place.daylight = new THREE.Vector3()
-    place.clock = (iso) => { const { day, gold } = daylight(iso), C = (n, d, g) => new THREE.Color(n).lerp(new THREE.Color(d), day).lerp(new THREE.Color(g), gold * 0.7); place.air.color.copy(C(0x15131c, 0x7d818c, 0x5a3d42)); const c = new THREE.Color(0xdfe4ee).lerp(new THREE.Color(0xe0a78c), gold * 0.6).multiplyScalar(3 * day); place.daylight.set(c.r, c.g, c.b); return day }
-    place.clock(now)
-  }
   if (model.wet.length) { const b = new THREE.Box3().setFromObject(model.wet[0]); model.level = info.waterLevel ?? b.max.y }
   return place
 }

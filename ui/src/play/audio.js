@@ -64,6 +64,14 @@ const LOOPS = {
     a.start(); b.start(0, 1.3)
     return [a, b, d, drops]
   },
+  // Wind round corners: two bands that swell and fall out of step.
+  wind(ctx, out) {
+    const a = noiseNode(ctx), b = noiseNode(ctx), fa = filter(ctx, 'bandpass', 300, 1.1), fb = filter(ctx, 'bandpass', 720, 5), ga = gain(ctx, 0.2), gb = gain(ctx, 0.05)
+    chain(a, fa, ga, out); chain(b, fb, gb, out)
+    const moves = [drift(ctx, fa.frequency, 130, 0.11), drift(ctx, ga.gain, 0.11, 0.17), drift(ctx, fb.frequency, 230, 0.13), drift(ctx, gb.gain, 0.045, 0.23)]
+    a.start(); b.start(0, 1.7)
+    return [a, b, ...moves]
+  },
   // The low sound of a house with its lights on.
   room(ctx, out) {
     const a = noiseNode(ctx)
@@ -255,6 +263,7 @@ const STEP = {
   deck: { f: 125, noise: 700, level: 0.36, hiss: 0.07 },
   grass: { f: 60, noise: 2600, level: 0.08, hiss: 0.12 },
   water: { f: 180, noise: 900, level: 0.1, hiss: 0.3 },
+  snow: { f: 62, noise: 1900, level: 0.12, hiss: 0.2 },
 }
 
 const SHOTS = {
@@ -264,6 +273,11 @@ const SHOTS = {
     burst(ctx, out, t, { f: s.noise * v, len: surface === 'grass' ? 0.12 : 0.04, level: s.hiss })
     burst(ctx, out, t + 0.07, { f: s.noise * 1.2, len: 0.05, level: s.hiss * 0.5 })
     if (wet) burst(ctx, out, t + 0.02, { type: 'highpass', f: 3000, len: 0.09, level: 0.07 })
+  },
+  // Near thunder cracks first; far thunder only rolls.
+  thunder(ctx, out, t, { far = 0.5 } = {}) {
+    if (far < 0.4) for (let i = 0; i < 4; i++) burst(ctx, out, t + i * 0.05 + Math.random() * 0.03, { f: 1500 - i * 260, q: 0.5, len: 0.16, level: 0.5 * (1 - far) })
+    for (let i = 0, at = t; i < 6; i++) { burst(ctx, out, at, { type: 'lowpass', f: 210 - far * 90, to: 45, q: 0.5, len: 1.1 + Math.random() * 1.2, level: (1.5 - far * 0.8) * (1 - i * 0.13), attack: 0.05 + far * 0.25 }); at += 0.25 + Math.random() * 0.55 }
   },
   hinge(ctx, out, t, { closing = false } = {}) {
     if (!closing) { burst(ctx, out, t, { f: 2400, q: 3, len: 0.03, level: 0.3 }); thump(ctx, out, t + 0.03, { f: 210, to: 120, len: 0.05, level: 0.25 }) }

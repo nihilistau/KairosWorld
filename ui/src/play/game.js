@@ -1,10 +1,12 @@
 import * as THREE from 'three'
-import { activity, gestureFor, spoken, takeSentences } from './acting.js'
+import { activity, cue, gestureFor, spoken, takeSentences } from './acting.js'
 import { Sound, voiceFor } from './audio.js'
 import { Controls } from './controls.js'
 import { clipNear, through } from './doors.js'
+import { Library, postureOf } from './library.js'
 import { heightAt, nearest } from './nav.js'
 import { Person, standNear } from './people.js'
+import { heard } from './weather.js'
 
 // The playable world: the place you are in, the people there, the doors between places, what
 // can be used, and the loop that runs it. The engine on the server still decides who is where;
@@ -21,6 +23,7 @@ export class Game {
     this.where = new Map()              // id -> place id: what is shown right now
     this.truth = new Map()              // id -> {place, doing, mood, outfit}: what the engine says
     this.here = null; this.me = null
+    this.moves = new Library()          // the world's own movements; see setMoves
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.025, 400)
     this.virtual = new THREE.PerspectiveCamera(); this.virtual.matrixAutoUpdate = false
     this.sound = new Sound()
@@ -32,6 +35,9 @@ export class Game {
       seat: (s) => this.on.seat?.(s), drag: (v) => { this.dragging = v },
     })
     this.follow = new Set(); this.talkUntil = 0; this.buffers = new Map()
+    source.strike = (after) => this.sound.shot('thunder', null, { delay: after, far: Math.min(1, after / 3), level: this.here?.walls ? 0.5 : 0.9 })
+    // Nothing asked for may shut you in where you stand.
+    source.from = (p) => (p === this.here && !this.controls.seat && !this.controls.free ? [this.controls.x, this.controls.z] : null)
     this.renderer = source.renderer(canvas)
     this.rts = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }))
     this.tmp = { m: new THREE.Matrix4(), v: V(), w: V(), q: new THREE.Quaternion() }
@@ -84,18 +90,36 @@ export class Game {
     this.here = p
     if (old) this.stopLoops(old)
     this.startLoops(p)
-    this.sound.place(p.bed)
+    this.airing = null; this.airs()
     this.source.enter?.(p, old)
     this.controls.y = heightAt(p.grid, this.controls.x, this.controls.z)
     // Have the rooms beyond each door ready, and let go of far ones.
     const keep = new Set([p.id, ...p.exits.map((e) => e.to)])
     for (const e of p.exits) if (this.source.has(e.to) && e.travel < 5) this.place(e.to).catch(() => {})
     for (const [id, q] of this.ready) if (!keep.has(id) && this.ready.size > 7) { this.drop(id, q); if (this.ready.size <= 7) break }
+    if (old) for (const w of this.at(p.id)) if (!this.follow.has(w.id)) this.moment(w, 'you-arrive', 0.7)
     this.on.place?.(p, old)
     this.settleIn = this.clock
   }
+  /** The sounds of the place in the weather there is now. */
+  airs() {
+    const p = this.here, { air, outside, asked } = this.source.weather?.(p) || {}
+    if (!air) { if (!this.airing) this.sound.place(p.bed); this.airing = '-'; return }
+    const loops = heard(p.bed.loops, air, outside, asked), key = Object.entries(loops).map(([k, v]) => k + v.toFixed(2)).join()
+    if (key !== this.airing) { this.airing = key; this.sound.place({ ...p.bed, loops }) }
+  }
+  /** After things asked for have come or gone: let go of what isn't there any more. */
+  changed() {
+    for (const p of this.ready.values()) {
+      for (const t of p.gone || []) if (t.loop) this.sound.thing(t.id, t.loop, t.at, false)
+      p.gone = []
+      for (const w of this.at(p.id)) if (w.spot && !p.spots.includes(w.spot)) { this.freeSpot(w); if (w.seat) w.rise(p.grid); this.busy(w, true) }
+    }
+    const c = this.controls
+    if (c.seat?.brought && !this.here?.spots.includes(c.seat)) c.stand(this.here.grid)
+  }
   drop(id, p) {
-    for (const [who, at] of this.where) if (at === id) { this.people.get(who)?.dispose(); this.people.delete(who); this.where.delete(who) }
+    for (const [who, at] of this.where) if (at === id) { this.source.parted?.(this.people.get(who)?.model); this.people.get(who)?.dispose(); this.people.delete(who); this.where.delete(who) }
     this.places.delete(id); this.ready.delete(id)
     this.source.free?.(p)
   }
@@ -166,7 +190,7 @@ export class Game {
       const was = this.truth.get(p.id)
       this.truth.set(p.id, p)
       const who = this.people.get(p.id)
-      if (who) { who.mood = p.mood || who.mood; who.name = p.name }
+      if (who) { this.feel(who, p.mood); who.name = p.name }
       if (p.you) continue
       const shown = this.where.get(p.id)
       if (shown && shown !== p.place) this.leave(p.id, p.place)
@@ -187,7 +211,7 @@ export class Game {
       const model = await this.source.person(id, t)
       if (this.people.has(id)) return
       who = new Person(id, model, { name: t.name, build: t.build })
-      who.mood = t.mood || 'calm'; who.voice = voiceFor(id, t.build)
+      who.lib = this.moves; who.mood = t.mood || 'calm'; who.voice = voiceFor(id, t.build)
       this.people.set(id, who)
     }
     const place = this.ready.get(this.truth.get(id).place)
@@ -200,7 +224,7 @@ export class Game {
       this.openDoor(door, 1.6)
       const s = this.greetSpot(who, place)
       who.goTo(place.grid, ...s, { then: () => this.busy(who) })
-      if (place === this.here) who.gesture('wave', 0.9)
+      if (place === this.here && !this.moment(who, 'arrive', 0.9)) who.gesture('wave', 0.9)
     } else this.busy(who, false, true)
     who.sync()
   }
@@ -213,7 +237,8 @@ export class Game {
     const model = await this.source.person(t.id, t).catch(() => null)
     if (!model || !old || this.people.get(t.id) !== old) return
     const who = new Person(t.id, model, { name: t.name, build: t.build })
-    Object.assign(who, { x: old.x, z: old.z, y: old.y, yaw: old.yaw, posture: old.posture, seat: old.seat, slideTo: old.slideTo, mood: old.mood, voice: old.voice, cur: old.cur })
+    who.lib = this.moves
+    this.source.parted?.(old.model); Object.assign(who, { x: old.x, z: old.z, y: old.y, yaw: old.yaw, posture: old.posture, seat: old.seat, slideTo: old.slideTo, mood: old.mood, voice: old.voice, cur: old.cur })
     if (old.doing) who.setDoing(old.doing)
     old.root.parent?.add(who.root); old.dispose()
     this.people.set(t.id, who)
@@ -235,6 +260,7 @@ export class Game {
     const last = who.leavingTo; who.leavingTo = to
     if (last === to) return null
     this.freeSpot(who)
+    this.moment(who, 'leave')
     who.goTo(place.grid, ...door.inside, { yaw: door.at.yaw + Math.PI, then: () => { this.openDoor(door, 1.9); setTimeout(() => this.pass(id, place, this.ready.get(door.to), door), 700) } })
     return null
   }
@@ -293,8 +319,9 @@ export class Game {
       if (who.spot !== spot) return
       if (spot.kind !== 'stand') who.settle(spot, Math.floor(Math.random() * 3))
       else who.turnTo = spot.yaw
-      const d = spot.does?.includes(want) ? want : spot.does?.[Math.floor(Math.random() * spot.does.length)]
-      who.setDoing(d || null)
+      const can = spot.does?.filter((x) => who.clip(x)) || [], own = this.moves.doing(who.id, this.truth.get(who.id)?.doing, this.about(who))
+      const d = own || (can.includes(want) ? want : can[Math.floor(Math.random() * can.length)])
+      who.setDoing(d || null); who.doingUntil = 0
       if (spot.starts) this.useQuietly(who, spot, true)
       who.idleUntil = this.clock + 45 + Math.random() * 90
     }
@@ -308,6 +335,72 @@ export class Game {
     } else who.goTo(place.grid, x, z, { yaw: spot.yaw, then: (ok) => ok !== false && settle() })
     who.idleUntil = this.clock + 60 + Math.random() * 80
   }
+  // -- the world's own movements ---------------------------------------------------------------------
+
+  /** The movements made in the editor (as the server lists them) and what each place is in. */
+  setMoves(saved, inside) {
+    this.moves = new Library(saved, inside)
+    for (const w of [...this.people.values(), this.self]) if (w) { w.lib = this.moves; if (w.doing) w.setDoing(w.doing) }
+  }
+  about(who) { return { place: this.where.get(who.id), mood: who.mood } }
+  /** Something they do of their own accord in a situation. */
+  moment(who, what, delay = 0) { const m = this.moves.when(who.id, what, this.about(who)); return !!m && this.doMove(who, m, { delay }) }
+  feel(who, mood) {
+    if (!mood || mood === who.mood) return
+    who.mood = mood
+    this.moment(who, 'mood', 0.2)
+  }
+  /** Begin a movement. Asked for it, they get up for it if it needs that; else they do what they can from where they are. */
+  doMove(who, name, { delay = 0, asked = false } = {}) {
+    const clip = who.clip(name)
+    if (!clip) return false
+    const place = this.ready.get(this.where.get(who.id)), posture = postureOf(who.posture.name)
+    const need = clip.saved ? (clip.lower ? clip.posture : posture) : clip.stand ? 'stand' : posture
+    if (need !== posture && asked && place) {
+      if (need === 'stand') { this.freeSpot(who); who.rise(place.grid) } else {
+        const spot = place.spots.filter((s) => !s.by && postureOf(s.kind) === need && s !== this.controls.seat).sort((a, b) => Math.hypot(a.x - who.x, a.z - who.z) - Math.hypot(b.x - who.x, b.z - who.z))[0]
+        if (!spot) return false
+        this.freeSpot(who); this.take(who, spot, ''); who.next = { name, by: this.clock + 20 }
+        return true
+      }
+    } else if (need !== posture && !clip.saved) return false
+    if (asked && who.path) who.stop()
+    if (asked && place === this.here && !who.seated && !this.controls.free) {      // it is for you: they turn to you first
+      const to = Math.atan2(this.controls.x - who.x, this.controls.z - who.z), off = Math.abs(Math.atan2(Math.sin(to - who.yaw), Math.cos(to - who.yaw)))
+      if (off > 0.4) { who.turnTo = to; delay += off / 3.2 }
+    }
+    who.idleUntil = Math.max(who.idleUntil || 0, this.clock + 6)
+    if (clip.loop || !clip.len) {      // goes on for a while: longer when you asked for it
+      if (who.spot && who.spot.kind === 'stand') this.freeSpot(who)
+      who.setDoing(name)
+      const long = asked ? 45 : clip.saved ? Math.max(4, clip.len) : 12
+      who.doingUntil = this.clock + long; who.idleUntil = Math.max(who.idleUntil, this.clock + long + 2)
+      return true
+    }
+    who.idleUntil = Math.max(who.idleUntil, this.clock + delay + clip.len + 2)
+    return who.gesture(name, delay)
+  }
+  /** Have someone here do a movement now (a built-in name or a saved one's id); null stops what they are doing. */
+  perform(id, name, delay = 0) {
+    const who = this.people.get(id)
+    if (!who || this.where.get(id) !== this.here?.id) return false
+    who.next = null
+    if (!name) { who.gestures = []; who.doingUntil = 0; who.setDoing(null); return true }
+    who.attention = this.clock + 12
+    return this.doMove(who, name, { asked: true, delay })
+  }
+  /** Several asked for at once, [{who, move}]: each person's come one after the other. Returns the names of those who couldn't. */
+  performAll(list) {
+    const busy = {}, no = []
+    list.forEach(({ who, move }, i) => {
+      const name = this.truth.get(who)?.name || 'They', clip = this.people.get(who)?.clip(move)
+      if (!this.perform(who, move, busy[who] || 0)) { if (!no.includes(name)) no.push(name); return }
+      if (!i) this.controls.lookTo(this.people.get(who).headAt(), 1.5)
+      busy[who] = (busy[who] || 0) + (clip?.loop ? 0 : (clip?.len || 0) * 0.95)
+    })
+    return no
+  }
+
   /** Someone turns a thing on or off themselves; heard only where you are. */
   useQuietly(who, spot, on) {
     const place = this.ready.get(this.where.get(who.id)), t = place?.things.find((x) => x.id === spot.starts)
@@ -326,7 +419,7 @@ export class Game {
     const fresh = text.slice(b.used); b.used = text.length
     const { ready, rest } = takeSentences(b.rest + fresh, final)
     b.rest = rest
-    if (who && mood) who.mood = mood
+    if (who && mood) this.feel(who, mood)
     for (const s of ready) this.line(who, s)
     if (final) this.buffers.delete(id)
     this.talkUntil = this.clock + 25
@@ -335,7 +428,8 @@ export class Game {
     if (!who) return
     const words = spoken(s)
     const w = this.sound.talking.get(who.id), wait = w ? Math.max(0, w.until - performance.now() / 1000) : 0
-    who.gesture(gestureFor(s), wait)
+    const own = this.moves.said(who.id, s, this.about(who)) || (!cue(s) && this.moves.when(who.id, 'talking', this.about(who)))
+    if (!own || !this.doMove(who, own, { delay: wait })) who.gesture(gestureFor(s), wait)
     if (words) this.sound.say(who.id, words, who.voice, who.mood, who.headAt())
   }
   /** Turn to you, and come over if you are across the room. */
@@ -362,7 +456,12 @@ export class Game {
     this.controls.tell('talk')
     this.talkUntil = this.clock + 25
     for (const w of this.at(this.here?.id)) { w.attention = this.clock + 20; if (!w.seated && !w.path && !w.doing) w.face(this.controls.x, this.controls.z) }
-    void text
+    // Words that bring up a movement: for whoever is named, or everyone here when nobody is.
+    const here = this.at(this.here?.id), low = (text || '').toLowerCase(), named = here.filter((w) => w.name && low.includes(w.name.toLowerCase()))
+    for (const w of named.length ? named : here) {
+      const m = this.moves.heard(w.id, text, this.about(w))
+      if (m) this.doMove(w, m, { asked: true, delay: 0.3 }); else this.moment(w, 'listening', 0.4)
+    }
   }
 
   /** Something between you and someone: wave, hug, sit together, come along. */
@@ -524,7 +623,7 @@ export class Game {
       const t = this.truth.get(id) || { id, build: 'male' }
       const model = await this.source.person(id, t).catch(() => null)
       if (!model) return
-      this.self = new Person(id, model, { name: t.name, build: t.build })
+      this.self = new Person(id, model, { name: t.name, build: t.build }); this.self.lib = this.moves
     }
     if (!this.controls.free) return
     this.here.root.add(this.self.root)
@@ -532,7 +631,7 @@ export class Game {
     this.self.put(this.controls.x, this.controls.z, this.controls.yaw + Math.PI)
     if (s) { this.self.settle(s); Object.assign(this.self, { x: s.x, z: s.z, y: s.y || 0, yaw: s.yaw }) } else { this.self.posture = { name: 'stand', h: 0, v: 0 }; this.self.slideTo = null; this.self.seat = null; this.self.y = 0 }
   }
-  footstep() { if (this.here) this.sound.shot('step', null, { surface: this.here.surface, wet: this.here.wet, level: 0.55 }) }
+  footstep() { if (this.here) this.sound.shot('step', null, { ...this.source.underfoot?.(this.here) || { surface: this.here.surface, wet: this.here.wet }, level: 0.55 }) }
 
   // -- the loop ------------------------------------------------------------------------------------------
 
@@ -565,6 +664,7 @@ export class Game {
     for (const t of p.things) t.tick?.(dt, this.clock)
     for (const e of p.exits) if (e.open > 0) for (const t of this.ready.get(e.to)?.things || []) t.tick?.(dt, this.clock)
     this.source.tick?.(dt, this.clock, p)
+    if ((this.aired = (this.aired || 0) + dt) > 0.4) { this.aired = 0; this.airs() }
     this.on.frame?.(this)
   }
 
@@ -602,6 +702,9 @@ export class Game {
       if (!seen && Math.random() > 0.1) { w.tick(dt); continue }
       w.talking = this.sound.isTalking(id); w.mouth = this.sound.mouth(id); w.round = this.sound.round(id)
       if (w.talking) this.sound.moveVoice(id, w.headAt(this.tmp.v))
+      w.at = place.id
+      if (w.doingUntil && this.clock > w.doingUntil) { w.doingUntil = 0; w.setDoing(null) }
+      if (w.next && !w.path && w.seat && !w.gestures.length) { const n = w.next; w.next = null; if (this.clock < n.by) this.doMove(w, n.name) }
       const near = place === here ? Math.hypot(w.x - c.x, w.z - c.z) : 99
       const heed = place === here && !c.free && (w.attention > this.clock || w.talking || near < 1.5)
       if (heed) w.look = (w.lookV ||= V()).copy(eye)

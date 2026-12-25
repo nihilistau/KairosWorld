@@ -36,9 +36,12 @@ from kworld.world import packs
 from kworld.memory import store as mstore
 from kworld.memory import worker as mworker
 from kworld.config import ROOT
+from kworld.world import look as wlook
 from kworld.world import media as wmedia
 from kworld.world import presence
 from kworld.world import scene3d as wscene3d
+from kworld.world import things as wthings
+from kworld.world import wardrobe as wwardrobe
 from kworld.world import state as wstate
 
 from kworld import __version__
@@ -47,6 +50,7 @@ from kworld.config import (ConfigError, Settings, UserProfile, load_model_profil
 from kworld.llm import ModelClient, ModelError
 from kworld.world import clock as wclock
 from kworld.world import index as windex
+from kworld.world import moves as wmoves
 from kworld.world import store
 from kworld.world.loader import WorldBundle, load_world, location_path
 from kworld.world.schema import KINDS, check_id
@@ -479,7 +483,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """The places and people that have a 3D model; {"places": {}} in a world without any."""
         path = world_dir(world_id)
         try:
-            return wscene3d.manifest(path, world_id)
+            return wscene3d.manifest(path, world_id, wwardrobe.files(path))
         except wscene3d.Scene3DError as err:
             raise HTTPException(422, str(err)) from None
 
@@ -551,7 +555,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "clock": b.world.clock.model_dump(mode="json", exclude_none=True),
                 "here": s.location, "site": presence.site(b, s.location), "you": s.user.id,
                 "with_you": [p for p in s.present if p != s.user.id],
-                "skip_from": presence.SKIP_FROM_MINUTES, "places": places}
+                "skip_from": presence.SKIP_FROM_MINUTES, "places": places,
+                "look": wlook.read(path).model_dump(mode="json"),
+                "items": [{"id": i.id, "name": i.name, "at": i.at, "look": i.look.model_dump(mode="json")}
+                          for i in b.entities["item"].values() if i.at and i.look]}
+
+    @app.get("/v1/worlds/{world_id}/wish/list")
+    def wish_list(world_id: str) -> dict[str, Any]:
+        """What there is to ask for: the things, shelf by shelf, and who has which outfits."""
+        path = world_dir(world_id)
+        return {"things": wthings.catalogue(), "fabrics": list(wwardrobe.FABRICS),
+                "outfits": {who: [{"id": k, "name": wwardrobe.OUTFITS[k].name, "ask": wwardrobe.a(k), "picture": wscene3d.file_url(path, world_id, rel[:-4] + ".webp")}
+                                  for k, rel in found.items()] for who, found in wwardrobe.files(path).items()}}
+
+    @app.post("/v1/worlds/{world_id}/wish")
+    def wish(world_id: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+        """{"user", "text", "around"}: change the world by asking. The answer says what changed and
+        what couldn't, and lists the switches ({id, on}) for the app to flip. With "maybe", words
+        that aren't plainly a change to the hour or the weather are left alone: {"wish": false}."""
+        path = world_dir(world_id)
+        if body.get("maybe") and not chat.wish.is_wish(str(body.get("text", ""))):
+            return {"wish": False}
+        u = user_profile(body.get("user"))
+        try:
+            return chat.ask(path, u, str(body.get("text", "")), body.get("around"),
+                            lambda: ModelClient(load_model_profile(settings, body.get("model") or u.model)))
+        except chat.TurnError as err:
+            raise HTTPException(422, str(err)) from None
 
     @app.post("/v1/worlds/{world_id}/move")
     def move(world_id: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
@@ -1014,6 +1044,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             data["role"] = "user" if c.role in ("cast", "npc") else c.role
             store.save_entity(b.path, "character", data, by=f"profile:{name}")
         return vars(u)
+
+    # -- movements --------------------------------------------------------------------------------
+
+    @app.get("/v1/worlds/{world_id}/moves")
+    def list_moves(world_id: str) -> dict[str, Any]:
+        """The movements the app comes with, and this world's own (saved as the `move` kind)."""
+        b = loaded(world_id)
+        return {"builtin": list(wmoves.BUILTINS.values()),
+                "saved": [m.model_dump(mode="json") for m in wmoves.all_moves(b)]}
 
     # -- entities ---------------------------------------------------------------------------------
 

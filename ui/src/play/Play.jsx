@@ -1,5 +1,7 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
+import { around } from './ask.js'
+import { Browse } from './Browse.jsx'
 import { Game } from './game.js'
 import { makeSource } from './source.js'
 import './play.css'
@@ -20,6 +22,7 @@ export default function Play({ world, user, room, live, busy, error, onSend, onD
   const [place, setPlace] = useState(null)
   const [free, setFree] = useState(false)
   const [locked, setLocked] = useState(false)
+  const [tip, setTip] = useState(false)             // how to get the pointer back, each time you capture it yourself
   const [seat, setSeat] = useState(null)
   const [phone, setPhone] = useState(false)
   const [prompt, setPrompt] = useState(null)
@@ -35,6 +38,10 @@ export default function Play({ world, user, room, live, busy, error, onSend, onD
   const [prefs, setPrefsRaw] = useState(() => ({ ...START, ...loadPrefs() }))
   const setPrefs = (p) => setPrefsRaw((o) => { const n = { ...o, ...p }; localStorage.setItem(PREFS, JSON.stringify(n)); return n })
   const [map, setMap] = useState(null)
+  const [mode, setMode] = useState('say')           // what the box at the bottom does: say, or change
+  const [asking, setAsking] = useState(false)
+  const [browse, setBrowse] = useState(false)       // the list of everything there is to ask for
+  const [told, setTold] = useState(null)            // what came of the last change: {text, ok, id}
   const say = useRef(null)
   const R = useRef({}); R.current = { room, busy, map, prefs, follow, user, world, playing, app, phone, mapOpen, menu, trip }
 
@@ -97,6 +104,20 @@ export default function Play({ world, user, room, live, busy, error, onSend, onD
     } catch (e) { onError(e.message) } finally { setFade(false) }
   }, [world, user, refresh, onReload, onError])
 
+  // The movements made in the Movements app, and what each place is inside of ("in the house").
+  const moves = useCallback(async (g) => {
+    const [r, places] = await Promise.all([api.moves(world), api.list(world, 'location')]), up = Object.fromEntries(places.map((p) => [p.id, p.parent]))
+    g?.setMoves(r.saved, (id) => { const out = []; for (let p = id; p && !out.includes(p); p = up[p]) out.push(p); return out })
+  }, [world])
+  useEffect(() => {
+    const changed = () => moves(game.current).catch((e) => onError(e.message))
+    const perform = (e) => { const { who, move } = e.detail; changed().then(() => { const g = game.current; if (g?.perform(who, move)) g.controls.lookTo(g.people.get(who).headAt(), 1.5); else onError(`${g?.truth.get(who)?.name || 'They'} can't do that here right now.`) }) }
+    window.addEventListener('kw-moves', changed); window.addEventListener('kw-perform', perform)
+    return () => { window.removeEventListener('kw-moves', changed); window.removeEventListener('kw-perform', perform) }
+  }, [moves, onError])
+  // The editor has a studio of its own to draw; the room behind it can hold still.
+  useEffect(() => { const g = game.current; if (state === 'ready' && g) { if (app === 'moves') g.stop(); else g.start() } }, [app, state])
+
   // -- start -----------------------------------------------------------------------------------------
 
   useEffect(() => {
@@ -110,7 +131,7 @@ export default function Play({ world, user, room, live, busy, error, onSend, onD
         const source = await makeSource({ world, map: m, models, characters: people_.filter(Boolean).map((c) => c.data || c.character || c) })
         if (gone) return
         g = new Game(canvas.current, source, {
-          place: (p) => arrived(p), free: setFree, lock: setLocked, seat: setSeat, follow: setFollow,
+          place: (p) => arrived(p), free: setFree, lock: (v) => { setLocked(v); if (!v) setTip(false) }, seat: setSeat, follow: setFollow,
           person: (w) => setMenu({ id: w.id, name: w.name }),
           travel: (e) => setTrip({ to: e.to, label: e.label, minutes: e.travel }),
           used: (t, on) => { const s = on ? t.said : t.saidOff; if (s) setDone((d) => [...d.filter((x) => x.id !== t.id), { id: t.id, text: s }].slice(-3)) },
@@ -119,6 +140,7 @@ export default function Play({ world, user, room, live, busy, error, onSend, onD
         game.current = g; if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) window.kwGame = g
         g.sound.vol = { all: R.current.prefs.all, world: R.current.prefs.world, voices: R.current.prefs.voices }
         g.setPicture(R.current.prefs)
+        await moves(g).catch((e) => console.warn(`movements: ${e.message}`))
         await refresh()
         await g.enter(m.here)
         if (gone) return
@@ -142,7 +164,10 @@ export default function Play({ world, user, room, live, busy, error, onSend, onD
 
   useEffect(() => { const s = game.current?.sound; if (s) for (const k of ['all', 'world', 'voices']) s.set(k, prefs[k]) }, [prefs.all, prefs.world, prefs.voices])
   useEffect(() => { game.current?.setPicture(prefs) }, [prefs.picture, prefs.blur, prefs.calm])
-  useEffect(() => { const c = game.current?.controls; if (c) { c.enabled = !anyPanel; if (anyPanel) { c.keys.clear(); c.lock(false) } } }, [anyPanel, state])
+  useEffect(() => { const c = game.current?.controls; if (c) { c.enabled = !anyPanel; if (anyPanel) c.keys.clear(); else if (document.activeElement?.closest('.pl-phone')) document.activeElement.blur(); c.lend('panel', anyPanel) } }, [anyPanel, state])
+  // A captured mouse is let go for the buttons round a person, and captured again after.
+  useEffect(() => { game.current?.controls.lend('menu', !!menu) }, [menu])
+  useEffect(() => { game.current?.controls.lend('browse', browse && !anyPanel) }, [browse, anyPanel])
 
   useEffect(() => { if (phone) game.current?.controls.tell('menu') }, [phone])
 
@@ -178,8 +203,28 @@ export default function Play({ world, user, room, live, busy, error, onSend, onD
     return () => clearInterval(t)
   }, [])
 
+  // Change the world by asking. The engine makes the change; the room then shows it.
+  const change = async (text, maybe = false) => {
+    if (asking) return false
+    const g = game.current
+    setAsking(true); setTold(null)
+    try {
+      await commit()
+      const r = await api.wish(world, user, text, g?.here && around(g), maybe)
+      if (r.wish === false) return false
+      for (const s of r.switch || []) { const t = g?.here?.things.find((x) => x.id === s.id); if (t && t.on !== s.on) g.use(t, s.on, true) }
+      setTold({ text: r.said, ok: r.changed, undo: r.undo, id: Date.now() })
+      await refresh(); g?.changed(); onReload()
+      if (g) for (const name of g.performAll(r.perform || [])) onError(`${name} can't do that here right now.`)
+    } catch (e) { setTold({ text: e.message, ok: false, id: Date.now() }) } finally { setAsking(false) }
+    return true
+  }
+  useEffect(() => { if (!told) return; const t = setTimeout(() => setTold(null), told.ok ? 9000 : 14000); return () => clearTimeout(t) }, [told?.id])
+
   const speak = async (text) => {
     if (R.current.busy) return
+    // "Make it night" is for the world, whoever else is in the room.
+    if (/^\s*(please )?make it /i.test(text) && await change(text, true)) return
     const g = game.current
     const acts = done.map((d) => d.text)
     const whole = [acts.length ? `*${acts.join(', ')}*` : '', text.trim()].filter(Boolean).join(' ')
@@ -197,16 +242,19 @@ export default function Play({ world, user, room, live, busy, error, onSend, onD
     if (words) setTimeout(() => { if (!R.current.busy) { setMine({ text: words, until: Date.now() + 4000 }); commit().then(() => onSend(words)) } }, kind === 'wave' ? 100 : 1500)
     if (kind === 'sit') setDone((d) => [...d, { id: 'sit', text: `sits down with ${name}` }])
     if (kind === 'talk') { game.current.controls.lookTo(game.current.people.get(id).headAt(), 1); say.current?.focus() }
-    if (kind === 'memory') { game.current.controls.lock(false); onApp('memory') }
+    if (kind === 'memory') onApp('memory')
   }
 
   // -- keys ----------------------------------------------------------------------------------------------
 
+  const capture = (v) => { setTip(v); game.current?.controls.capture(v) }
   const keys = (e) => {
-    if (e.code === 'Enter' || e.code === 'KeyT') { e.preventDefault(); game.current.controls.lock(false); say.current?.focus() }
+    if (e.code === 'Enter' || e.code === 'KeyT') { e.preventDefault(); setMode('say'); say.current?.focus() }
+    else if (e.code === 'KeyC') { e.preventDefault(); setMode('change'); say.current?.focus() }
+    else if (e.code === 'KeyB') { e.preventDefault(); setMode('change'); setBrowse((v) => !v) }
     else if (e.code === 'KeyM') setMapOpen(true)
     else if (e.code === 'KeyP' || e.code === 'Tab') { e.preventDefault(); setPhone((v) => !v) }
-    else if (e.code === 'KeyL') game.current.controls.lock(!game.current.controls.locked)
+    else if (e.code === 'Backquote' || e.key === '`' || e.code === 'KeyL') { e.preventDefault(); setMenu(null); capture(!game.current.controls.locked) }
     else if (e.code === 'KeyX') setPrefs({ exits: !R.current.prefs.exits })
     else if (e.code === 'KeyH') setBare((v) => !v)
     else if (e.code === 'Escape') setMenu(null)
@@ -280,6 +328,12 @@ export default function Play({ world, user, room, live, busy, error, onSend, onD
   useEffect(refocus, [place?.id, seat])
 
   const here = useMemo(() => map?.places.find((p) => p.id === place?.id)?.people.filter((p) => !p.you) || [], [map, place?.id])
+  // A few things to ask for that would show here and now.
+  const ideas = useMemo(() => {
+    const hour = +(map?.now || '').slice(11, 13), look = map?.look || {}, dyes = game.current?.here ? around(game.current).dyes : [], who = here[0]?.name
+    const mine = look.places?.[place?.id]?.dyes || {}, part = ['sofa', 'curtains', 'bed', 'walls', 'cupboards', 'umbrella', 'chair'].find((d) => dyes.includes(d) && !mine[d])
+    return [hour >= 18 || hour < 6 ? "Make it a sunny morning" : "Make it night, and it's raining", look.weather === 'snow' ? 'Stop the snow' : 'Make it snow', part && `Make the ${part} ${part === 'walls' ? 'sage' : 'dark red'}`, who ? (look.outfits?.[here[0].id] ? `Put ${who} back in their own clothes` : `Put ${who} in pyjamas`) : 'Dim the lights', who && `${who}, dance`, map?.items?.some((i) => i.at === place?.id && i.look?.model === 'christmas-tree') ? 'Add a present' : 'Add a Christmas tree'].filter(Boolean).slice(0, 6)
+  }, [map, place?.id, here, mode])
   const exits = game.current?.here?.exits || []
   const names = useMemo(() => Object.fromEntries([...(room?.people || []), ...(room?.away || [])].map((p) => [p.id, p.name])), [room])
   const me = map?.you
@@ -309,6 +363,7 @@ export default function Play({ world, user, room, live, busy, error, onSend, onD
               <button onClick={() => act('wave')}>Wave</button>
               <button onClick={() => act('hug')}>Hug</button>
               <button onClick={() => act('kiss')}>Kiss</button>
+              {game.current?.moves.menu(menu.id).map((m) => <button key={m.id} onClick={() => { game.current.perform(menu.id, m.id); setDone((d) => [...d, { id: `move:${m.id}`, text: `asks ${menu.name} to do this: ${m.name.toLowerCase()}` }].slice(-3)); setMenu(null) }}>{m.name}</button>)}
               <button onClick={() => act('sit')}>Sit together</button>
               <button onClick={() => act('follow')}>{follow.includes(menu.id) ? 'Stay here' : 'Come with me'}</button>
               <button onClick={() => act('memory')}>Memories</button>
@@ -318,6 +373,7 @@ export default function Play({ world, user, room, live, busy, error, onSend, onD
         )}
       </div>
       {locked && <div className="pl-cross" />}
+      {locked && tip && <div className="pl-free" role="status">Press <kbd>`</kbd> or <kbd>Esc</kbd> to get the pointer back</div>}
 
       <header className="pl-where">
         <h1 key={place?.id}>{place?.name}</h1>
@@ -325,6 +381,7 @@ export default function Play({ world, user, room, live, busy, error, onSend, onD
       </header>
       <nav className="pl-tools">
         <button className={free ? 'on' : ''} onClick={() => { refocus(); game.current?.setFree(!free) }} title="Switch between your own eyes and a free camera (F)">{free ? 'Back to first person' : 'Free camera'}</button>
+        <button className="pl-mouse" onClick={() => capture(true)} title="Move the mouse to look around, like in a game (`). Press ` or Esc to get the pointer back.">Mouse look</button>
         <button onClick={() => setMapOpen(true)} title="Open the map (M)">Map</button>
         <button onClick={() => setPhone(!phone)} title="Your phone: everything else (P)">Phone</button>
       </nav>
@@ -338,12 +395,20 @@ export default function Play({ world, user, room, live, busy, error, onSend, onD
             <button onClick={() => onAuto(!auto)}>{auto ? 'Pause' : 'Carry on'}</button><button onClick={onStop}>Stop</button></div>
         )}
         {done.length > 0 && <div className="pl-done">{done.map((d) => <button key={d.id} title="Leave this out" onClick={() => setDone(done.filter((x) => x !== d))}>{d.text} ×</button>)}</div>}
-        <form onSubmit={(e) => { e.preventDefault(); const v = say.current.value; say.current.value = ''; speak(v); if (!v) say.current.blur() }}>
-          <input ref={say} aria-label="Say something" placeholder={busy ? 'Listening…' : here.length ? `Say something to ${here.map((p) => p.name).join(' and ')}` : 'Nobody else is here'}
+        {told && <div className={`pl-told ${told.ok ? '' : 'no'}`} role="status">{told.text}{told.ok && told.undo !== false && <button onClick={() => change('undo')}>Undo</button>}</div>}
+        {mode === 'change' && !told && !asking && <div className="pl-ideas">{ideas.map((t) => <button key={t} onClick={() => change(t)}>{t}</button>)}</div>}
+        <form className={mode} onSubmit={(e) => { e.preventDefault(); const v = say.current.value; if (mode === 'change' && asking) return; say.current.value = ''; if (!v) { say.current.blur(); if (mode === 'say') speak(v) } else if (mode === 'change') change(v); else speak(v) }}>
+          <div className="pl-mode">
+            <button type="button" className={mode === 'say' ? 'on' : ''} aria-pressed={mode === 'say'} title="Talk to whoever is here (T)" onClick={() => { setMode('say'); say.current?.focus() }}>Say</button>
+            <button type="button" className={mode === 'change' ? 'on' : ''} aria-pressed={mode === 'change'} title="Ask for something to change: the hour, the weather, lights, colours, clothes, new things (C)" onClick={() => { setMode('change'); say.current?.focus() }}>Change</button>
+          </div>
+          <input ref={say} aria-label={mode === 'change' ? 'Ask for a change' : 'Say something'} placeholder={mode === 'change' ? (asking ? 'Changing it…' : `Make it night, and it's raining`) : busy ? 'Listening…' : here.length ? `Say something to ${here.map((p) => p.name).join(' and ')}` : 'Nobody else is here'}
                  onKeyDown={(e) => { if (e.key === 'Escape') e.target.blur() }} />
-          <button disabled={busy} type="submit">Say</button>
+          {mode === 'change' && <button type="button" aria-expanded={browse} title="Everything there is to add, and what people can change into (B)" onClick={() => setBrowse(!browse)}>Browse</button>}
+          <button disabled={mode === 'change' ? asking : busy} type="submit">{mode === 'change' ? 'Change it' : 'Say'}</button>
         </form>
       </footer>
+      {browse && !anyPanel && <Browse world={world} asking={asking} here={[...here, ...(map?.places.find((p) => p.id === place?.id)?.people.filter((p) => p.you) || [])]} look={map?.look} onAsk={change} onClose={() => setBrowse(false)} />}
 
       {prefs.log && !anyPanel && <Log rows={room?.rows} me={me} names={names} />}
 

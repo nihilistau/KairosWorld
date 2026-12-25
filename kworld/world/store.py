@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from kworld.world import files
+from kworld.world.look import FILE as LOOK, Look
 from kworld.world.scene3d import FOLDER as SCENE3D, Scene3D
 from kworld.world.schema import KINDS, World
 
@@ -105,6 +106,23 @@ def save_scene3d(world_dir: Path, data: dict[str, Any], *, by: str = "user") -> 
     return stored
 
 
+def save_look(world_dir: Path, look: Look, *, by: str = "user") -> None:
+    """Write how the world looks right now (look.py). An untouched look has no file at all."""
+    data = look.model_dump(mode="json", exclude_defaults=True)
+    path = world_dir / LOOK
+    with _LOCK:
+        before = _read(path)
+        after = files.dump_yaml(data) if data else None
+        if before == after:
+            return
+        if after is None:
+            path.unlink()
+        else:
+            files.write_text_atomic(path, after)
+        _append_log(world_dir, {"at": _now(), "by": by, "op": "save", "kind": "look", "id": "look",
+                                "file": LOOK, "before": before, "after": after})
+
+
 def delete_entity(world_dir: Path, kind: str, entity_id: str, *, by: str = "user") -> None:
     """Remove an entity's file. Its text stays in the change log, so undo brings it back.
     A character's persona and memory folder are left in place (memory is never deleted)."""
@@ -143,3 +161,32 @@ def undo_last(world_dir: Path, *, by: str = "user") -> Optional[dict[str, Any]]:
         _append_log(world_dir, {"at": _now(), "by": by, "op": "undo", "kind": last["kind"], "id": last["id"],
                                 "file": last["file"], "before": current, "after": last["before"], "undoes": last["at"]})
         return last
+
+
+def undo_group(world_dir: Path, prefix: str) -> list[dict[str, Any]]:
+    """Take back the latest changes that were made together: rows whose `by` is the same and starts
+    with `prefix`. Files changed again since are left alone, and so is the clock, which never runs
+    back. Returns the rows undone; a group is only ever undone once."""
+    with _LOCK:
+        rows = history(world_dir, limit=2000)
+        gone = {r["undoes_by"] for r in rows if r.get("undoes_by")}
+        by = next((r["by"] for r in rows if str(r.get("by", "")).startswith(prefix) and r["by"] not in gone
+                   and r["kind"] != "world"), None)
+        done = []
+        for r in rows if by else []:
+            path = world_dir / r["file"]
+            if r.get("by") != by or r["kind"] == "world" or _read(path) != r["after"]:
+                continue
+            if r["before"] is None:
+                path.unlink()
+            else:
+                files.write_text_atomic(path, r["before"])
+            _append_log(world_dir, {"at": _now(), "by": "undo", "op": "undo", "kind": r["kind"], "id": r["id"],
+                                    "file": r["file"], "before": r["after"], "after": r["before"],
+                                    "undoes": r["at"], "undoes_by": by})
+            done.append(r)
+        if by and not done:       # everything in it was changed again since: don't offer it twice
+            _append_log(world_dir, {"at": _now(), "by": "undo", "op": "undo", "kind": "look", "id": "look",
+                                    "file": LOOK, "before": _read(world_dir / LOOK), "after": _read(world_dir / LOOK),
+                                    "undoes_by": by})
+        return done

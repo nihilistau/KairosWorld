@@ -116,6 +116,9 @@ export const api = {
   // The 3D models of the world's places and people, with the urls to load them from.
   scene3d: (world) => json(`/v1/worlds/${world}/scene3d`),
 
+  // How people move: {builtin, saved}. One is saved, read and deleted as the kind `move`.
+  moves: (world) => json(`/v1/worlds/${world}/moves`),
+
   // Pictures and videos.
   mediaList: (world, link, beat) => {
     const q = new URLSearchParams()
@@ -125,6 +128,9 @@ export const api = {
   },
   setCharState: (world, id, body) => json(`/v1/worlds/${world}/character/${id}/state`,
     { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+  // Change the world by asking. `maybe`: only if the words are plainly about the hour or the weather.
+  wishList: (world) => json(`/v1/worlds/${world}/wish/list`),
+  wish: (world, user, text, around, maybe = false) => post(`/v1/worlds/${world}/wish`, { user, text, around, maybe }),
   mediaUrl: (world, id) => `/v1/worlds/${world}/media-file/${id}`,
   mediaUpload: (world, file, opts = {}) => {
     const q = new URLSearchParams({ filename: file.name })

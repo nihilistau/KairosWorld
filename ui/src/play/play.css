@@ -39,6 +39,11 @@
 
 .pl-cross { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 4px #000; opacity: .8; pointer-events: none; }
 
+.pl-free { position: absolute; left: 50%; top: calc(50% + 54px); transform: translateX(-50%); white-space: nowrap; padding: 6px 14px; border-radius: 99px; background: var(--glass); border: 1px solid var(--edge); font-size: 13px; pointer-events: none; animation: pl-away 4s ease forwards; }
+.pl-free kbd { display: inline-block; min-width: 20px; box-sizing: border-box; padding: 1px 6px; text-align: center; border: 1px solid var(--edge); border-radius: 6px; font: 600 13px var(--font); color: var(--warm); }
+@keyframes pl-away { 0%, 100% { opacity: 0; } 8%, 80% { opacity: 1; } }
+@media (hover: none) { .pl-mouse { display: none; } }
+
 .pl-where { position: absolute; left: 24px; top: 18px; pointer-events: none; text-shadow: 0 1px 10px rgba(0, 0, 0, .75); }
 .pl-where h1 { margin: 0; font: 600 25px/1.15 var(--font-display, var(--font)); animation: pl-in .7s ease; }
 .pl-where p { margin: 3px 0 0; color: #e4dcea; font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -55,7 +60,39 @@
 .pl-talk input { flex: 1; min-width: 0; background: none; border: 0; color: #fff; font: 15px var(--font); padding: 9px 13px; outline: none !important; user-select: text; }
 .pl-talk input::placeholder { color: #bdb4c8; }
 .pl-talk form button { border: 0; border-radius: 10px; padding: 0 18px; background: rgba(255, 207, 148, .16); color: var(--warm); }
+.pl-talk form > button + button { margin-left: 5px; }
 .pl-talk form button:disabled { opacity: .45; }
+.pl-mode { display: flex; gap: 2px; padding-right: 4px; border-right: 1px solid var(--edge); }
+.pl-talk form .pl-mode button { padding: 0 11px; background: none; color: var(--ink2); font-size: 13px; }
+.pl-talk form .pl-mode button.on { background: rgba(255, 255, 255, .1); color: #fff; }
+.pl-told { background: var(--glass); border: 1px solid var(--edge); border-radius: 12px; padding: 8px 14px; display: flex; gap: 12px; align-items: center; color: var(--warm); }
+.pl-told.no { color: #fff; }
+.pl-told button { flex: none; border: 1px solid var(--edge); background: none; border-radius: 99px; padding: 2px 11px; font-size: 13px; color: var(--ink2); }
+.pl-ideas { display: none; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.pl-talk:focus-within .pl-ideas, .pl-talk:hover .pl-ideas { display: flex; }
+/* Everything there is to add, beside the view so that you see it appear. */
+.pl-browse { position: absolute; left: 16px; top: 84px; bottom: 96px; width: min(430px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: rgba(16, 15, 23, .86); border: 1px solid var(--edge); z-index: 3; }
+.pl-browse header { display: flex; gap: 8px; }
+.pl-browse header input { flex: 1; min-width: 0; font: inherit; color: inherit; background: rgba(255, 255, 255, .07); border: 1px solid var(--edge); border-radius: 99px; padding: 6px 13px; user-select: text; }
+.pl-browse .x { width: 32px; border: 0; background: none; font-size: 20px; }
+.pl-browse nav, .pl-browse .fabrics { display: flex; flex-wrap: wrap; gap: 5px; }
+.pl-browse nav button, .pl-browse .fabrics button { border: 1px solid var(--edge); background: none; border-radius: 99px; padding: 3px 10px; font-size: 13px; color: var(--ink2); }
+.pl-browse nav .on, .pl-browse .fabrics [aria-pressed=true] { background: var(--warm); color: #2a1a08; border-color: transparent; }
+.pl-browse .swatches { display: flex; flex-wrap: wrap; gap: 5px; }
+.pl-browse .swatches button { width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .3); }
+.pl-browse .swatches .own { background: conic-gradient(#b3201f, #e3bf2e, #2f7d3b, #2450a8, #6a2f95, #b3201f); }
+.pl-browse .swatches [aria-pressed=true] { box-shadow: 0 0 0 2px #14131b, 0 0 0 4px var(--warm); }
+.pl-browse .grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; align-content: start; grid-auto-rows: max-content; }
+.pl-browse .grid.busy { opacity: .6; }
+.pl-browse .grid button { border: 1px solid transparent; background: rgba(255, 255, 255, .06); border-radius: 11px; padding: 0 0 6px; overflow: hidden; display: flex; flex-direction: column; align-items: stretch; }
+.pl-browse .grid button:hover { background: rgba(255, 255, 255, .13); }
+.pl-browse .grid button.on { border-color: var(--warm); }
+.pl-browse .grid img, .pl-browse .grid .back { width: 100%; aspect-ratio: 1; flex: none; object-fit: contain; display: grid; place-items: center; font-size: 30px; color: var(--ink2); }
+.pl-browse .wear img, .pl-browse .wear .back { aspect-ratio: 3 / 4; }
+.pl-browse .grid small { font-size: 12px; line-height: 1.25; padding: 0 4px; text-align: center; }
+.pl-browse .none { color: var(--ink2); grid-column: 1 / -1; margin: 6px 4px; }
+.dim .pl-browse, .bare .pl-browse { display: none; }
+.pl-ideas button { background: var(--glass); border: 1px solid var(--edge); border-radius: 99px; padding: 4px 12px; color: var(--ink2); font-size: 13px; }
 .pl-mine { max-width: 100%; text-align: center; font: 17px/1.4 var(--font-voice, inherit); color: var(--warm); text-shadow: 0 1px 6px #000, 0 0 3px #000; }
 .pl-prompt { background: var(--glass); border: 1px solid var(--edge); border-radius: 99px; padding: 6px 15px 6px 8px; display: flex; gap: 9px; align-items: center; }
 .pl-prompt kbd { background: var(--warm); color: #2a1a08; border-radius: 99px; width: 22px; height: 22px; display: grid; place-items: center; font: 600 12px var(--font); }

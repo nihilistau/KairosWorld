@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { Exit } from './doors.js'
 import { Kit, ROOMS, reseed } from './furnish.js'
-import { daylight, isOutside, roomKind } from './kinds.js'
+import { isOutside, roomKind } from './kinds.js'
 import { skyDome } from './render/sky.js'
 import { made } from './render/surfaces.js'
 import { buildGrid, isOpen, keepReachable, nearest } from './nav.js'
@@ -88,7 +88,7 @@ function opening(place) {
 
 /** A simple furnished room (or open ground) with a door for each way out, for places without a
  *  model. What is in it comes from what the place is for (kinds.js, furnish.js). */
-export function plainPlace({ id, name, kind = 'room', exits = [], now = '', sky = null }) {
+export function plainPlace({ id, name, kind = 'room', exits = [], sky = null }) {
   const root = new THREE.Group(), what = roomKind({ id, name, kind }), R = ROOMS[what], outside = isOutside(what)
   reseed(id)
   // A hall may have doors on its side walls too; any other room is as wide as its doors need.
@@ -96,15 +96,17 @@ export function plainPlace({ id, name, kind = 'room', exits = [], now = '', sky 
   const kit = new Kit(root, W, D, sky)
   const slab = (w, h, d, m, x, y, z) => { const b = kit.box(w, h, d, m, x, y, z, { r: 0 }); b.castShadow = false; return b }
   const floor = made(R.floor, { planks: 0.42, deck: 0.5, tile: 0.4 }[R.of] ?? 0.8, 0, R.of, { wet: outside }), hole = R.hole
+  floor.name = !outside ? 'floor' : R.of === 'grass' ? 'lawn' : R.of === 'deck' ? 'deck' : 'paving'
   if (hole) {
     const l = hole.x - hole.w / 2, r = hole.x + hole.w / 2, n = hole.z - hole.d / 2, f = hole.z + hole.d / 2
     slab(W, 0.1, n + D / 2, floor, 0, -0.1, (n - D / 2) / 2); slab(W, 0.1, D / 2 - f, floor, 0, -0.1, (f + D / 2) / 2)
     slab(l + W / 2, 0.1, hole.d, floor, (l - W / 2) / 2, -0.1, hole.z); slab(W / 2 - r, 0.1, hole.d, floor, (r + W / 2) / 2, -0.1, hole.z)
   } else slab(W, 0.1, D, floor, 0, -0.1, 0)
   if (!outside) {
-    const wall = made(R.wall, 0.88, 0, R.wallOf || 'plaster'), trim = made(0x1f1c20, 0.6, 0, 'wood')
+    const wall = made(R.wall, 0.88, 0, R.wallOf || 'plaster'), trim = made(0x1f1c20, 0.6, 0, 'wood'), over = made(0x5a565e, 0.92, 0, 'plaster')
+    wall.name = 'wall'; over.name = 'ceiling'
     slab(W + 0.2, H, 0.1, wall, 0, 0, -D / 2 - 0.05); slab(W + 0.2, H, 0.1, wall, 0, 0, D / 2 + 0.05)
-    slab(0.1, H, D, wall, -W / 2 - 0.05, 0, 0); slab(0.1, H, D, wall, W / 2 + 0.05, 0, 0); slab(W, 0.1, D, made(0x5a565e, 0.92, 0, 'plaster'), 0, H, 0)
+    slab(0.1, H, D, wall, -W / 2 - 0.05, 0, 0); slab(0.1, H, D, wall, W / 2 + 0.05, 0, 0); slab(W, 0.1, D, over, 0, H, 0)
     slab(W, 0.09, 0.02, trim, 0, 0, -D / 2 + 0.01); for (const s of [-1, 1]) slab(0.02, 0.09, D, trim, s * (W / 2 - 0.01), 0, 0)
   }
   R.make(kit)
@@ -118,7 +120,7 @@ export function plainPlace({ id, name, kind = 'room', exits = [], now = '', sky 
   const list = exits.slice(0, slots.length).map((e, i) => ({ ...e, kind: outside ? 'path' : e.kind || 'hinge', at: slots[i] }))
   if (outside) {
     // A board fence with planting in front of it, lit from below, and a hedge along the way in.
-    const leaf = made(0x141d10, 1, 0, 'leaf'), board = made(0x2f231e, 0.75, 0, 'deck'), post = made(0x1b1513, 0.7, 0, 'wood')
+    const leaf = made(0x141d10, 1, 0, 'leaf'), board = Object.assign(made(0x2f231e, 0.75, 0, 'deck'), { name: 'fence' }), post = made(0x1b1513, 0.7, 0, 'wood')
     const hedge = (w, d, x, z) => { kit.box(w, 0.95, d, leaf, x, 0, z, { r: 0.12 }); kit.leaves(Math.round(Math.max(w, d) * 150), x, 0.52, z, w / 2, 0.5, d / 2 + 0.02, { size: 0.055, box: true }) }
     const fence = (len, x, z, yaw) => { kit.box(len, 1.75, 0.04, board, x, 0, z, { yaw, r: 0 }); for (let i = 0; i <= len / 2; i++) { const o = i * 2 - len / 2; kit.box(0.09, 1.86, 0.09, post, x + Math.cos(yaw) * o, 0, z - Math.sin(yaw) * o) } }
     fence(W, 0, -D / 2 - 0.12, 0); fence(D, -W / 2 - 0.12, 0, Math.PI / 2); fence(D, W / 2 + 0.12, 0, Math.PI / 2)
@@ -141,6 +143,8 @@ export function plainPlace({ id, name, kind = 'room', exits = [], now = '', sky 
     spots: kit.spots, things: kit.things, blocks: kit.blocks, bounds: outside ? { minX: -W / 2, maxX: W / 2, minZ: -D / 2, maxZ: D / 2 + 0.6 } : undefined,
   })
   Object.assign(place, {
+    // Nothing here is painted in: lamps, windows and the sky are lights of their own.
+    baked: false, sunny: outside ? 0 : 1, windows: outside ? null : kit.panes,
     lamps: kit.lamps, ticks: kit.ticks, probe: [0, outside ? 1.7 : 1.5, outside ? 1 : D * 0.16], walls: outside ? null : { min: [-W / 2, 0, -D / 2], max: [W / 2, H, D / 2] },
     air: outside ? { lamp: 0.012, fog: 0.012, fall: 0.25, rain: 1, start: 3, color: new THREE.Color(0x1c1a26) } : { lamp: 0.0035 }, look: { fill: outside ? 1.4 : 1.5 }, wetness: outside ? 1 : 0,
   })
@@ -149,19 +153,19 @@ export function plainPlace({ id, name, kind = 'room', exits = [], now = '', sky 
   if (panes.length) {
     // Windows let in what the sky has: a little violet at night, most of the light by day.
     for (const l of panes) l.userData.night = l.intensity
-    place.clock = (iso) => { const { day, gold } = daylight(iso); for (const l of panes) { l.intensity = l.userData.night * (1 + day * 7); l.color.copy(C(0x9a94c4, 0xe6e6e8, 0xffc392, day, gold)) } return day }
-    place.clock(now)
+    place.clock = ({ day, gold, flash }) => { for (const l of panes) { l.intensity = l.userData.night * (1 + day * 7 + flash * 9); l.color.copy(C(0x9a94c4, 0xe6e6e8, 0xffc392, day, gold)) } }
   }
   if (outside) {
     // The sky, and the light it gives, follow the world's clock (sky.js paints it).
     if (sky) root.add(skyDome(sky))
-    place.clock = (iso) => {
-      const { day, gold } = daylight(iso)
-      far.material.color.copy(C(0x0c0c10, 0x3c4038, 0x2c2428, day, gold)); main.intensity = 0.3 + day * 0.9; main.color.copy(C(0x8f8ac0, 0xdfe4f0, 0xffb07a, day, gold)); place.air.color.copy(C(0x15131c, 0x7d818c, 0x5a3d42, day, gold))
+    let known = false
+    place.clock = ({ day, gold, clear, snow, flash, sun }) => {
+      far.material.color.copy(C(0x0c0c10, 0x3c4038, 0x2c2428, day, gold)); far.material.color.lerp(new THREE.Color(0xc8ccd6).multiplyScalar(0.12 + day * 0.7), snow * 0.9)
+      main.intensity = 0.3 + day * (0.9 + 5 * clear) + flash * 4; main.color.copy(C(0x8f8ac0, 0xdfe4f0, 0xffb07a, day, gold)).lerp(C(0x8f8ac0, 0xfff1dc, 0xff9a4e, day, gold), clear)
+      if (clear > 0 && day > 0) main.position.set(Math.cos(sun.round) * Math.cos(sun.high), Math.sin(sun.high), Math.sin(sun.round) * Math.cos(sun.high)).multiplyScalar(14); else main.position.set(6, 12, 5)
       const l = place.bed.loops; if ('crickets' in l) l.crickets = day > 0.6 ? 0 : 0.8
-      return day
+      if (!known) { known = true; if (day > 0.6) for (const t of place.things) if (t.on && t.use === 'lamp') t.on = false }
     }
-    if (place.clock(now) > 0.6) for (const t of place.things) if (t.on && t.use === 'lamp') t.on = false
   }
   return place
 }

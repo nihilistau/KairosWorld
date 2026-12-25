@@ -161,23 +161,25 @@ def surfaces():
     mat('steel', '#4a4858', .35, metal=.3)
     mat('trim', '#8d88ab', .3, metal=.2, glow=.05)
     mat('joint', '#0c0b0e', .7)
+    mat('edge', '#8f8088', .3, glow=.10)
+    mat('poster', tex=posters(), rough=.4, size=1, glow=.35)
     t, h = tiles()
-    mat('floor', tex=t, height=h, depth=3, rough=.12, size=(4.0, 4.0))
+    mat('floor', tex=t, height=h, depth=3, rough=.12, size=(8.0, 8.0))
     MATS['floor'].node_tree.nodes['Principled BSDF'].inputs['IOR'].default_value = 2.75
     gloss('floor', sheen_of_tiles())
-    mat('strip', '#dc99a5', glow=1.1)
-    mat('strip-v', '#b08cd2', glow=1.1)
-    mat('core', '#f2b9c0', glow=1.35)
-    mat('core-v', '#c9a4ea', glow=1.15)
-    mat('halo', tex=halo('#a97fcc', .6), rough=1, glow=.55, size=1)
-    mat('halo-top', tex=halo('#c79298', .45), rough=1, glow=.45, size=1)
-    mat('lamp', '#ffe3c4', glow=9)
+    mat('strip', '#d8a6b6', glow=1.1)
+    mat('strip-v', '#b290cc', glow=.93)
+    mat('core', '#eab4be', glow=1.9)
+    mat('core-v', '#cfb0e2', glow=.95)
+    mat('halo', tex=halo('#a97fcc', .8), rough=1, glow=.55, size=1)
+    mat('halo-top', tex=halo('#c08c9c', .55), rough=1, glow=.45, size=1)
+    mat('lamp', '#ffd9b4', glow=7)
     mat('glass', '#8d8796', .03, alpha=.10)
     mat('glass-dark', '#232433', .08, alpha=.3)
     # inside the shops
     wall = .5 + (noise(256, 256, 4, 7, 3) - .5) * .12
-    mat('shop-wall', '#bda798', .85, tex=wall, size=3)
-    mat('shop-ceiling', '#aca09b', .9, tex=wall, size=3)
+    mat('shop-wall', '#b99e8b', .85, tex=wall, size=3)
+    mat('shop-ceiling', '#a08c80', .9, tex=wall, size=3)
     p, h = planks('#8c7b6d', '#b19d8d', 8, 512, 512, seed=8, gap=.03)
     mat('shop-floor', tex=p, rough=.4, size=(2.4, 1.6))
     p, h = wood('#7a5c46', '#a5836a', 512, 256, seed=9, rings=5)
@@ -190,14 +192,14 @@ def surfaces():
     mat('mirror', '#c9c6cc', .04, metal=1)
     # outside and above
     mat('drops', tex=drops(), rough=.3, size=(4.4, 4.4), glow=1.3)
-    mat('rain', tex=rain(), rough=.4, size=(1.6, 1.6), glow=.3)
+    mat('rain', tex=rain(), rough=.95, size=(1.6, 1.6), glow=.3)
     mat('falling', '#e4e8fa', glow=1.5)
-    mat('streaks', '#9b9fba', glow=.75)
+    mat('streaks', tex=tones_of_glass(), glow=1.15, size=1)
     mat('sky', tex=clouds(), rough=1, glow=.42, size=1)
     mat('tower', tex=tower(), rough=.9, size=(24, 48), glow=.75)
-    mat('gallery', tex=gallery(), rough=.9, size=1, glow=2.3)
+    mat('gallery', tex=gallery(), rough=.9, size=1, glow=1.9)
     mat('street', tex=street(), rough=1, size=1, glow=.9)
-    mat('bulb', '#fff0dc', glow=6)
+    mat('bulb', '#ffcfa6', glow=3)
     # green things and the rest
     mat('leaf', tex=leaf(), rough=.45, size=1)
     mat('pot', '#57505a', .6, tex=wall, size=1)
@@ -207,20 +209,33 @@ def surfaces():
 
 
 def tiles():
-    """Large polished slate tiles, 1 x .5 m, even in themselves, each row its own tone, with straight fine joints."""
-    n, r = 1024, np.random.default_rng(3)
+    """Large polished stone tiles, 1 x .5 m, brushed along their length: runs of two to five share a tone, so that broad
+    planks of light and dark lie across the walk; the joints are hair-thin."""
+    n, r = 2048, np.random.default_rng(3)
     X, Y = np.meshgrid(np.arange(n), np.arange(n))
-    nx, ny = 4, 8
+    nx, ny = 8, 16
     gx, gy = X * nx / n, Y * ny / n
     i, j = gx.astype(int), gy.astype(int)
-    tone = r.uniform(.94, 1.06, (ny, nx)) * r.choice([.9, 1, 1.07], (ny, 1))
+    tone = r.uniform(.96, 1.04, (ny, nx))
+    for q in range(ny):
+        at, s0 = 0, int(r.integers(nx))
+        while at < nx:
+            k = int(r.integers(2, 6))
+            tone[q, [(s0 + c) % nx for c in range(at, min(nx, at + k))]] *= r.choice([.78, .88, .95, 1.02, 1.08, 1.15])
+            at += k
     ex, ey = np.minimum(gx % 1, 1 - gx % 1) * n / nx, np.minimum(gy % 1, 1 - gy % 1) * n / ny
-    line = np.clip(np.minimum(ex, ey) / 1.5, 0, 1)
-    c = mix('#3e3b4e', '#4f4a57', noise(n, n, 3, 31, 3))
-    # each lies a hair out of level, so that a reflection steps a little from tile to tile
+    line = np.clip(np.minimum(ex, ey) / 1.6, 0, 1)
+    c = mix('#5e5669', '#786a76', noise(n, n, 3, 31, 3))
+    brush = noise(n, n, 90, 32, 3, (14, 1)) * .6 + noise(n, n, 20, 33, 3, (7, 1)) * .4
+    c = c * (tone[j, i] * (.72 + .56 * brush) * (.70 + .30 * line))[..., None]
+    # each lies a hair out of level, and the brushing breaks what it mirrors into short level glints
+    n //= 2
+    X, Y = np.meshgrid(np.arange(n), np.arange(n))
+    gx, gy = X * nx / n, Y * ny / n
+    i, j = gx.astype(int), gy.astype(int)
     a, b = r.uniform(-1, 1, (ny, nx)), r.uniform(-1, 1, (ny, nx))
-    h = .5 + (a[j, i] * (gx % 1 - .5) * 2 + b[j, i] * (gy % 1 - .5)) * .42
-    return np.clip(c * (tone[j, i] * (.55 + .45 * line))[..., None], 0, 1), h * (.8 + .2 * line)
+    h = .5 + (a[j, i] * (gx % 1 - .5) * 1.2 + b[j, i] * (gy % 1 - .5)) * .42
+    return np.clip(c, 0, 1), h + (noise(n, n, 24, 34, 4, (14, 1)) - .5) * .8
 
 
 def halo(tone, much):
@@ -233,12 +248,11 @@ def halo(tone, much):
 
 
 def sheen_of_tiles():
-    """How rough the tiles are: one even polish, a hair duller in some rows, matt in the joints."""
+    """How rough the tiles are: a soft polish, duller in some runs, with streaks of the brush in it."""
     n, r = 1024, np.random.default_rng(13)
-    t = np.repeat(r.choice([.10, .115, .13], (8, 1)), 4, 1)
     X, Y = np.meshgrid(np.arange(n), np.arange(n))
-    ex, ey = np.minimum(X % 256, 255 - X % 256), np.minimum(Y % 128, 127 - Y % 128)
-    return np.where(np.minimum(ex, ey) < 1.5, .4, t[Y * 8 // n, X * 4 // n])
+    t = np.repeat(r.choice([.13, .16, .19, .23], (16, 4)), 2, 1)[Y * 16 // n, X * 8 // n]
+    return np.clip(t + np.clip(noise(n, n, 56, 14, 3, (12, 1)) - .46, -.1, 1) * 1.1, .08, .55)
 
 
 def gloss(name, a):
@@ -296,9 +310,9 @@ def drops():
     n, r = 1024, random.Random(9)
     im = Image.new('L', (n * 2, n * 2))
     d = ImageDraw.Draw(im)
-    for _ in range(620):
-        x, y, s = r.uniform(0, n * 2), r.uniform(0, n * 2), r.choice([1.2, 1.5, 1.8, 2.1, 2.6, 3.2, 4])
-        d.ellipse([x - s, y - s * 1.6, x + s, y + s * 1.6], fill=r.choice([60, 90, 120, 160, 235]))
+    for _ in range(1900):
+        x, y, s = r.uniform(0, n * 2), r.uniform(0, n * 2), r.choice([.7, .8, 1, 1.2, 1.5, 2])
+        d.ellipse([x - s, y - s * 1.6, x + s, y + s * 1.6], fill=r.choice([50, 70, 90, 130, 180, 235]))
     a = np.asarray(im.filter(ImageFilter.GaussianBlur(.7)).resize((n, n), Image.BOX), np.float32) / 255
     out = np.empty((n, n, 4), np.float32)
     out[..., :3] = linear_free('#c3c8e6')
@@ -306,20 +320,32 @@ def drops():
     return out
 
 
+def tones_of_glass():
+    """Flat tones side by side for what stands sharp on the roof: three brightnesses of water, then a bar's foot, side and edge."""
+    a = np.empty((8, 256, 3), np.float32)
+    for k, c in enumerate(('#dfe3fb', '#a3a7c2', '#6d7088', '#1b1a26', '#2b2a3a', '#73738e', '#3b3a4b', '#000000')):
+        a[:, k * 32:(k + 1) * 32] = linear_free(c)
+    return a
+
+
+GLASS = lambda k, n=4: [((k + .5) / 8, .5)] * n
+
+
 def clouds():
     """The rainy night all round: x is the compass, y the height."""
     w, h = 2048, 1024
     n = noise(w, h, 9, 21, 7, (1.6, .8)) * .6 + noise(w, h, 4, 22, 4) * .4
-    t = np.clip((n - .43) * 6, 0, 1) ** 1.4
-    a = mix('#1f2134', '#696f92', t)
+    n = n + (noise(w, h, 26, 24, 5, (1.8, .7)) - .5) * .22            # torn edges
+    t = np.clip((n - .40) * 3.4, 0, 1) ** 1.5 * (.55 + .9 * noise(w, h, 14, 25, 5, (2, .6)))
+    a = mix('#191b2a', '#7d83aa', t)
     x = (np.arange(w) / w - .79 + .5) % 1 - .5                       # heavier cloud over the painter's left
-    a = a * .72 * (1 - .06 * np.exp(-(x / .07) ** 2))[None, :, None]
+    a = a * .72 * (1 + .55 * np.exp(-((x - .10) / .03) ** 2) - .18 * np.exp(-((x - .20) / .04) ** 2))[None, :, None]
     X, Y = np.meshgrid(np.arange(w), np.arange(h))
-    for px0, px1, py, dark in ((470, 521, 78, .74), (482, 508, 60, .74), (617, 697, 122, .84), (640, 672, 104, .84), (700, 735, 160, .8)):      # towers lost in it, where the painter sees them
+    for px0, px1, py, dark in ((470, 521, 78, .5), (482, 508, 60, .5), (617, 697, 122, .62), (640, 672, 104, .62), (700, 735, 160, .6)):      # towers lost in it, where the painter sees them
         q = [VIEW.ray(p, py) for p in (px0, px1)]
         x0, x1 = (math.atan2(v.x, v.y) / math.tau * 2 % 1 * w for v in q)
         top_ = (1 - math.asin(q[0].z) / 1.6) * h
-        soft_ = lambda d: np.clip(d / 9 + .5, 0, 1)
+        soft_ = lambda d: np.clip(d / 4 + .5, 0, 1)
         a = a * (1 - (1 - dark) * soft_(X - x0) * soft_(x1 - X) * soft_(Y - top_))[..., None]
     return np.clip(a, 0, 1)
 
@@ -417,6 +443,63 @@ def street():
     q = np.asarray(road.filter(ImageFilter.BoxBlur((3, 16))).filter(ImageFilter.GaussianBlur(5)), np.float32) / 255
     a = np.clip(np.asarray(im, np.float32) / 255 * (.85 + .3 * noise(w, h, 5, 44, 4))[..., None] + g + q * .9, 0, 1)
     return np.asarray(Image.fromarray((a * 255).astype(np.uint8)).resize((1024, 512), 3), np.float32) / 255
+
+
+def posters():
+    """Four posters side by side: a coat, a city at night, a cup, a branch in flower."""
+    from PIL import Image, ImageDraw, ImageFilter, ImageFont
+    c, h, r = 256, 384, random.Random(37)
+    im = Image.new('RGB', (c * 4, h))
+    d = ImageDraw.Draw(im)
+    f, g = ImageFont.truetype(BOLD, 30), ImageFont.truetype(BOLD, 13)
+    for k, (up, low, word, line) in enumerate((('#c9ab92', '#8a6652', 'NOVEMBER', 'coats for wet days'), ('#2a2745', '#7d5a86', 'LATE', 'open until midnight'), ('#5b4038', '#a87a55', 'WARM UP', 'ground floor, by the stairs'), ('#c3b7cf', '#8878a6', 'BLOOM', 'new this week'))):
+        x, a, b = k * c, np.array(linear_free(up)), np.array(linear_free(low))
+        for y in range(h):
+            d.line([x, y, x + c, y], fill=tuple(int(q * 255) for q in a + (b - a) * y / h))
+        m = x + c // 2
+        if k == 0:
+            d.ellipse([m - 80, 70, m + 80, 230], fill='#dcc3a8')
+            d.polygon([(m - 20, 86), (m + 20, 86), (m + 58, 110), (m + 74, 220), (m + 54, 224), (m + 44, 160), (m + 58, 300), (m - 58, 300), (m - 44, 160), (m - 54, 224), (m - 74, 220), (m - 58, 110)], fill='#2f3143')
+            d.polygon([(m - 12, 86), (m + 12, 86), (m, 150)], fill='#d9c9b8')
+            d.line([m, 150, m + 2, 298], fill='#1b1c28', width=3)
+            d.line([m - 48, 190, m + 48, 190], fill='#1b1c28', width=8)
+        elif k == 1:
+            for q in range(9):
+                u, t = x + q * 30 - 6, r.randint(70, 190)
+                d.rectangle([u, 300 - t, u + 27, 300], fill=r.choice(['#17152a', '#211d38', '#2c2547']))
+                for v in range(300 - t + 8, 292, 13):
+                    for w in (5, 14):
+                        if r.random() < .45:
+                            d.rectangle([u + w, v, u + w + 5, v + 6], fill=r.choice(['#f0c890', '#e6a860', '#9fb4e0']))
+            d.ellipse([m + 40, 40, m + 78, 78], fill='#e8dcd0')
+        elif k == 2:
+            d.ellipse([m - 78, 236, m + 78, 268], fill='#d9c0a4')
+            d.polygon([(m - 58, 150), (m + 58, 150), (m + 40, 248), (m - 40, 248)], fill='#efe2d0')
+            d.arc([m + 36, 160, m + 88, 222], -100, 110, fill='#efe2d0', width=11)
+            d.ellipse([m - 58, 138, m + 58, 164], fill='#4a2c1e', outline='#efe2d0', width=5)
+            for q in (-24, 4, 30):
+                d.line([(m + q + 8 * math.sin(t * .5), 126 - t * 6) for t in range(12)], fill='#c9a98c', width=4)
+        else:
+            L = [(x + 20, 300), (m - 30, 220), (m + 20, 150), (m + 84, 70)]
+            d.line(L, fill='#3a2c3a', width=7)
+            for _ in range(70):
+                t = r.uniform(0, 2.99)
+                p, q = L[int(t)], L[int(t) + 1]
+                u, v, s = p[0] + (q[0] - p[0]) * (t % 1) + r.gauss(0, 24), p[1] + (q[1] - p[1]) * (t % 1) + r.gauss(0, 22), r.randint(5, 12)
+                d.ellipse([max(x + 4, u - s), v - s, min(x + c - 4, u + s), v + s * .7], fill=r.choice(['#7a5fa6', '#9b83c4', '#5f4a88', '#b7a2d6']))
+        dark = k in (0, 3)
+        d.text((m, 326), word, font=f, fill='#2a2430' if dark else '#f2e4d4', anchor='mm')
+        d.text((m, 354), line, font=g, fill='#3a3340' if dark else '#d9c8bc', anchor='mm')
+    return np.asarray(im.filter(ImageFilter.GaussianBlur(.6)), np.float32) / 255
+
+
+def poster(H, W, u0, u1, w, z0, z1, k):
+    """One of the four, on a wall."""
+    L = [(u0, w, z0), (u1, w, z0), (u1, w, z1), (u0, w, z1)]
+    T = [(k / 4 + .004, 0), ((k + 1) / 4 - .004, 0), ((k + 1) / 4 - .004, 1), (k / 4 + .004, 1)]
+    if W.side < 0:                                                    # there u runs to the left
+        T = [T[1], T[0], T[3], T[2]]
+    H.add('poster', [W(*p) for p in L], [(0, 1, 2, 3)], T, flip=W.side < 0)
 
 
 def court():
@@ -677,9 +760,13 @@ def shell():
     for z in (2.6, 5.12):
         H.box('joint', (1.5, 23.6, z), (5.2, 23.604, z + .012))
     H.box('frame', (2.5, 23.6, .75), (4.2, 23.66, 2.35), skip=(2,))
-    H.box('cream', (2.56, 23.655, .81), (4.14, 23.665, 2.29), skip=(2,))
-    for a, b, z0, z1, m in ((2.75, 3.3, 1.0, 2.0, 'timber'), (3.42, 3.95, 1.32, 2.0, 'strip-v'), (3.42, 3.95, 1.0, 1.22, 'band')):
-        H.box(m, (a, 23.66, z0), (b, 23.67, z1), skip=(2,))
+    for k, a in ((1, 2.56), (0, 3.38)):                               # two posters, seen from the second hall
+        H.quad('poster', [(a + .76, 23.664, .81), (a, 23.664, .81), (a, 23.664, 2.29), (a + .76, 23.664, 2.29)], [((k + x) / 4, z) for x, z in ((.01, 0), (.99, 0), (.99, 1), (.01, 1))])
+    for a, b, z0, z1 in ((1.5, 5.2, 3.86, 3.872), (3.35, 3.362, .1, .75), (3.35, 3.362, 2.35, 7.3)):
+        H.box('joint', (a, 23.6, z0), (b, 23.604, z1))
+    H.box('timber', (1.7, 23.6, 5.3), (5.0, 23.63, 6.9), skip=(2,))
+    for q in range(12):                                               # slats over them
+        H.box('panel', (1.78 + q * .27, 23.63, 5.36), (1.9 + q * .27, 23.66, 6.84), skip=(2,))
     H.box('strip-v', (1.52, 23.6, .1), (1.60, 23.64, 5.0), skip=(2,))
     H.box('panel', (1.5, BY1, soffit(BY1)), (2.72, 22.6, 7.4), skip=(1,))
     H.quad('soffit', [(1.5, BY1, soffit(BY1) + .001), (1.5, 22.62, soffit(BY1)), (2.72, 22.62, soffit(BY1)), (2.72, BY1, soffit(BY1) + .001)])
@@ -693,7 +780,7 @@ def shell():
             S.box('strip-v', (b, -.035, .02), (b + .07, .01, lambda y: soffit(y) - .02), W)
             S.box('core', (a + .02, -.062, lambda y: soffit(y) - .092), (b - .01, -.04, lambda y: soffit(y) - .043), W)
             S.box('core-v', (b + .019, -.056, .03), (b + .051, -.035, lambda y: soffit(y) - .04), W)
-            for k, (p, q, z0, z1, up) in enumerate(((a, b, 0, 0, 0), (b + .07, b + .55, .02, 0, 1), (b, b - .45, .15, 0, 1))):
+            for k, (p, q, z0, z1, up) in enumerate(((a, b, 0, 0, 0), (b + .07, b + .85, .02, 0, 1), (b, b - .45, .15, 0, 1))):
                 g = -.016 if k < 2 else 0
                 if up:
                     V = [W(p, g, z0), W(q, g, z0), W(q, g, soffit(q) - .02), W(p, g, soffit(p) - .02)]
@@ -721,6 +808,13 @@ def glazing(H, W, u0, u1, w, z0, z1, posts=(), door=None, thick=.09, plinth=.17,
             H.box('glass', (p, w - .006, plinth), (q, w + .006, z1), W, skip=(0, 1, 3, 5))
     for p in posts:
         H.box('frame', (p - thick / 2, w - thick * .55, 0), (p + thick / 2, w + thick * .45, z1), W, skip=(0, 1))
+    for p in posts:                                                   # where the frame's edges catch the light
+        H.box('edge', (p - thick / 2 - .001, w - thick * .56, plinth), (p - thick / 2 + .007, w - thick * .55, z1), W, skip=(0, 1, 3, 4, 5))
+        H.box('edge', (p + thick / 2 - .005, w - thick * .56, plinth), (p + thick / 2, w - thick * .55, z1), W, skip=(0, 1, 3, 4, 5))
+    for a, b in spans:
+        if b - a > .05:
+            H.box('edge', (a, w - .062, plinth - .008), (b, w - .055, plinth + .002), W, skip=(0, 3, 4, 5))
+            H.box('edge', (a, w - .062, plinth * .42), (b, w - .06, plinth * .42 + .006), W, skip=(0, 1, 3, 4, 5))
     top_ = lambda u: (z1(u) if callable(z1) else z1)
     H.box('frame', (u0, w - .06, lambda u: top_(u) - .09), (u1, w + .05, lambda u: top_(u) + .05), W)
     for a, b in ((u0, u0 + .07), (u1 - .07, u1)):
@@ -963,7 +1057,7 @@ def shop_l1():
                                                       (122, (3, 1), 'jacket', .45), (131, (3, 4), 'jacket', .3), (139, (0, 1), 'shirt', .4))]
     rail('rail-l1-b', W, hit(38)[0], hit(146)[0], w, z, r, c, plan=plan, legs=.9)
     a, zz = W.hit(177, 380, 2.7)
-    rail('rail-l1-c', W, W.hit(158, 380, 2.7)[0], W.hit(183, 380, 2.7)[0] + .1, 2.7, zz, r, c, plan=[(a, (0, 1), 'jacket', .95)], legs=1)
+    rail('rail-l1-c', W, W.hit(158, 380, 2.7)[0], W.hit(183, 380, 2.7)[0] + .1, 2.7, zz, r, c, plan=[(a - .16, (0, 4), 'coat', .75), (a, (0, 1), 'coat', .95)], legs=0)
 
 
 def shop_l2():
@@ -1014,7 +1108,9 @@ def shop_r1():
     zb = W.hit(1213, 460, w)[1]
     P = Place(W(u, w, zt), f - .25)
     hanger(H, P, 'brass')
-    top(H, P, (7, 3), zt - zb, .15, .07, .60, 14, r, (0, 4), (1, 5))
+    top(H, P, (1, 2), (zt - zb) * .62, .15, .02, .60, 14, r, (0, 4), (3, 1))
+    skirt = cell(1, 5)                                                # and a pleated skirt under it, fuller at one side
+    H.loft('cloth', [[P((q * .12 + .02 * (1 - q)) * math.cos(t) * (1 + .22 * k * (j % 2)) + .03 * k * (math.cos(t) > 0), .09 * math.sin(t) * (1 + .22 * k * (j % 2)), -(zt - zb) * (.56 + .46 * k) - .02 * k * math.sin(t * 2)) for j, t in ((j, math.tau * j / 28) for j in range(28))] for k, q in ((0, 1.05), (.5, 1.35), (1, 1.75))], skirt, (False, True))
     H.rod('metal', W(u, w, .05), W(u, w, zt + .04), .014, 6)
     for s in (-.15, .15):                                             # its foot, on small wheels
         H.box('metal', (u - .26, w + s - .02, .07), (u + .26, w + s + .02, .11), W)
@@ -1139,10 +1235,7 @@ def second_hall():
     for u, w, m, q in ((k0 + .22, -.3, 'timber', 'cream'), (e1 + .35, 0, 'cream', 'strip-v'), (e1 + 1.7, 0, 'band', 'cream')):
         if u + 1.0 < (k1 - .1 if w else SLEN):
             H.box('frame', (u, w - .03, 1.0), (u + 1.0, w, 2.55), W)
-            H.box(m, (u + .05, w - .036, 1.05), (u + .95, w - .03, 2.5), W)
-            H.box(q, (u + .18, w - .041, 1.7), (u + .62, w - .036, 2.32), W)
-            H.box('shop-wall', (u + .18, w - .041, 1.25), (u + .8, w - .036, 1.33), W)
-            H.box('shop-wall', (u + .18, w - .041, 1.42), (u + .6, w - .036, 1.5), W)
+            poster(H, W, u + .04, u + .96, w - .034, 1.05, 2.5, {'timber': 0, 'cream': 1}.get(m, 2))
     # the bulkhead over them
     H.box('panel', (-.4, -.3, s_low), (SLEN + .1, .3, s_top), W, skip=(3, 5))
     for u in range(2, 19, 3):
@@ -1206,9 +1299,7 @@ def second_hall():
         H.box('joint', (y, -.004, .1), (y + .012, 0, 3.8), EAST)
     for y, m, q in ((35.2, 'cream', 'strip-v'), (37.6, 'timber', 'cream')):  # two posters over the bench
         H.box('frame', (y, -.03, 1.15), (y + 1.0, 0, 2.55), EAST)
-        H.box(m, (y + .05, -.036, 1.2), (y + .95, -.03, 2.5), EAST)
-        H.box(q, (y + .2, -.041, 1.75), (y + .6, -.036, 2.3), EAST)
-        H.box('band', (y + .2, -.041, 1.35), (y + .8, -.036, 1.5), EAST)
+        poster(H, EAST, y + .05, y + .95, -.034, 1.2, 2.5, 3 if m == 'cream' else 2)
     H.box('frame', (32.75, -.015, 0), (NORTH, .02, .12), EAST)
     H.flush('second-hall')
     sliding('door-r3', EAST, 30.1, 31.7, .22, way_=-1)
@@ -1289,7 +1380,7 @@ def roof():
     y1, y2 = yb - 5.2, SOUTH
     N.update(P=Vector((-5.6, y1 + .6, 7.7)), Q=Vector((-1.4, y1 - .4, 7.7)), Ql=left(y1 + 2.2), Qr=rgt(y1 + 1.2), S0=Vector((FACE_L(y2), y2, 6.76)), S1=Vector((-5.9, y2, 6.76)), S2=Vector((-1.9, y2, 6.76)), S3=Vector((FACE_R, y2, 7.1)), M=left(y1 - 2.4), Mr=rgt(y1 - 3.4))
     panes = ['L0 C D F', 'C A B D', 'A U B', 'F E H G', 'D B J H E', 'G H I R0', 'H J Jr I', 'A Ql U', 'U Ql P', 'U P B', 'B P Q J', 'J Q Qr Jr', 'Ql M P', 'M S0 S1 P', 'P S1 S2 Q', 'Q S2 Mr Qr', 'S2 S3 Mr']
-    seen, tris = set(), []
+    seen, tris, edges = set(), [], []
     for q in panes:
         K = q.split()
         pts = [N[k] for k in K]
@@ -1303,8 +1394,8 @@ def roof():
                 continue
             seen.add(e)
             rim = {a, b} <= {'L0', 'C', 'A', 'Ql', 'M', 'S0'} or {a, b} <= {'L0', 'F', 'G', 'R0'} or {a, b} <= {'R0', 'I', 'Jr', 'Qr', 'Mr', 'S3'} or {a, b} <= {'S0', 'S1', 'S2', 'S3'}
-            H.beam('steel', N[a], N[b], .13 if rim else .10, .15 if rim else .13, drop=-.02)
-            H.beam('trim' if rim else 'panel', N[a], N[b], .03 if rim else .05, .03, drop=.12)
+            wide, deep = (.10, .10) if rim else (.075, .07)
+            edges.append((N[a], N[b], wide, deep))
     H.beam('steel', at(N['F'], N['B'], 625), on(777, 0, 7.7), .05, .07)
     # the upstand between bulkhead and roof on the left: posts and glass
     ys = [N['C'].y, N['A'].y, N['Ql'].y, N['M'].y, 16.6, 12.3]
@@ -1355,16 +1446,32 @@ def roof():
     def fleck(m, x, y, z, w, ln):
         d = Vector((y, -x, 0)).normalized() * w
         c = Vector((x, y, z))
-        F.add(m, [c - d * .7, c + d * .7, c + d + Vector((0, 0, ln * .4)), c + Vector((0, 0, ln)), c - d + Vector((0, 0, ln * .4))], [(0, 1, 2, 3, 4)], [(0, 0)] * 5)
-    for k in range(5200):
-        x, y = r.uniform(-8.7, 3.2), r.uniform(-6, 37) if k < 3400 else r.uniform(7, 18.3)
+        F.add(m, [c, c + d + Vector((0, 0, ln * .4)), c + Vector((0, 0, ln)), c - d + Vector((0, 0, ln * .4))], [(0, 1, 2, 3)], GLASS(r.choice((0, 0, 1, 1, 2))))
+    for p, q, wide, deep in edges:                                    # the bars, with wet light along them, broken here and there
+        d = q - p
+        o, z = Vector((d.y, -d.x, 0)).normalized() * wide / 2, Vector((0, 0, 1))
+        F.quad('streaks', [p - o - z * deep, p + o - z * deep, q + o - z * deep, q - o - z * deep][::-1], GLASS(3))
+        for s in (-1, 1):
+            F.quad('streaks', [p + o * s - z * deep, q + o * s - z * deep, q + o * s + z * .04, p + o * s + z * .04][::s], GLASS(4))
+            F.quad('streaks', [p + o * s * 1.02 - z * (deep + .001), q + o * s * 1.02 - z * (deep + .001), q + o * s * .84 - z * (deep + .001), p + o * s * .84 - z * (deep + .001)][::-s], GLASS(6))
+        o, n = o.normalized(), max(2, round(d.length / .9))
+        for k in range(n):
+            if r.random() < .3:
+                continue
+            a = r.uniform(0, .5)
+            a, b = p + d * ((k + a) / n), p + d * ((k + a + r.uniform(.2, .9)) / n)
+            for s in (-1, 1):
+                c, w = o * s * (wide / 2 + .001), r.uniform(.001, .0028)
+                F.add('streaks', [a + c + Vector((0, 0, w - deep)), b + c + Vector((0, 0, w - deep)), b + c - Vector((0, 0, deep + w)), a + c - Vector((0, 0, deep + w))], [(0, 1, 2, 3)], GLASS(5))
+    for k in range(14000):
+        x, y = r.uniform(-8.7, 3.2), r.uniform(-6, 37) if k < 7000 else r.uniform(7, 18.3)
         z = glass(x, y)
         if z is None or BY0 < y < BY1:
             continue
-        far, bright = max(.5, math.hypot(x, y) / 12), r.random()
-        w = r.choice([.004, .005, .006, .008, .011]) * far
-        fleck('falling' if bright < .38 else 'streaks', x, y, z + .02, w, min(.15, max(w * 2.4, r.choice([.02, .03, .04, .06, .09]) * far)))
-    def run(m, x, y, ln, w):
+        far = max(.5, math.hypot(x, y) / 12)
+        w = r.choice([.0022, .0026, .003, .0036, .0046, .0065, .009]) * far
+        fleck('streaks', x, y, z + .02, w, min(.15, max(w * 2.4, r.choice([.010, .014, .018, .026, .05]) * far)))
+    def run(x, y, ln, w, k):
         """A thread of water along the glass, towards the painter or away: he sees it upright."""
         d = Vector((x, y, 0)).normalized()
         o = Vector((d.y, -d.x, 0)) * w
@@ -1373,15 +1480,15 @@ def roof():
         for (p, a), (q, b) in zip(zip(L, zs), zip(L[1:], zs[1:])):
             if a is not None and b is not None and not (BY0 < p.y < BY1):
                 p, q = p + Vector((0, 0, a + .015)), q + Vector((0, 0, b + .015))
-                F.add(m, [p - o, p + o, q + o, q - o], [(0, 1, 2, 3)], [(0, 0)] * 4)
-    for _ in range(110):                                              # water that runs: one unbroken thin thread, brighter at its foot
+                F.quad('streaks', [p - o, p + o, q + o, q - o], GLASS(k))
+    for _ in range(270):                                              # water that runs: one unbroken thin thread, brighter at its foot
         x, y = r.uniform(-8.6, 3), r.uniform(-4, 36)
         if glass(x, y) is None:
             continue
         far = max(.5, math.hypot(x, y) / 12)
-        ln, w = r.uniform(.6, 3.2) * (far if y < BY0 else .25 * far), r.uniform(.0045, .007) * far
-        run('streaks', x, y, ln, w)
-        run('falling', x, y, ln * r.uniform(.1, .4), w * 1.25)
+        ln, w = r.choice([.3, .5, .8, 1.2, 2.4]) * r.uniform(.7, 1.3) * (far if y < BY0 else .25 * far), r.uniform(.0022, .0045) * far
+        run(x, y, ln, w, r.choice((1, 2, 2)))
+        run(x, y, ln * r.uniform(.05, .25), w * 1.8, 0)
     F.flush('rain-falling')
     # The clouds hang just over the glass, laid on as the painter sees them: a soft distance then blurs neither them nor the rain.
     C = Heap()
@@ -1536,7 +1643,7 @@ def entrance():
     planter(H, 4.35, 5.0, 37.6, 39.0, r)
     H.flush('entrance')
     bench('bench-1', Wall((-7.45, 0), (0, 1), -1), -3.2, 0, 2.4, 90)
-    bench('bench-2', Wall((1.0, 0), (0, 1), -1), -.2, 0, 2.4, 270)
+    bench('bench-2', Wall((.66, 0), (0, 1), -1), -.2, 0, 2.4, 270)
     bench('bench-3', Wall((4.55, 0), (0, 1), -1), 36.1, 0, 2.2, 270)
     sliding('door-street-w', W, dl, (dl + dr) / 2 - .03, .15, 2.5, way_=-1)
     sliding('door-street-e', W, (dl + dr) / 2 + .03, dr, .15, 2.5, way_=1)
@@ -1558,16 +1665,16 @@ def lights():
             (SPLAY, .15, 6.9, .3, 5.0, 3.4, 4.3), (SPLAY, 8.2, 18.6, .3, 4.6, 3.2, 4.1), (EAST, 23.9, 32.9, .3, 5.0, 3.1, 4.0)]
     for W, u0, u1, w0, w1, z, c in shop:
         p = W((u0 + u1) / 2, (w0 + w1) / 2, z)
-        o = soft(p, p - Vector((0, 0, 1)), (w1 - w0 - 1.2, u1 - u0 - 1), {(LEFT, 1.4): 6.6, (LEFT, 11.35): 8.2, (SPLAY, .15): 7.6, (SPLAY, 8.2): 7.6}.get((W, u0), 9.0) * (u1 - u0) * (w1 - w0), warm, 'shop')
+        o = soft(p, p - Vector((0, 0, 1)), (w1 - w0 - 1.2, u1 - u0 - 1), {(LEFT, 1.4): 4.2, (LEFT, 11.35): 13.0, (RIGHT, 4.2): 13.5, (SPLAY, .15): 7.6, (SPLAY, 8.2): 7.6}.get((W, u0), 9.0) * (u1 - u0) * (w1 - w0), warm, 'shop')
         o.rotation_euler = (0, 0, math.radians(W.turn() - 90))
         p.z = c - .015
-        o = soft(p, p - Vector((0, 0, 1)), (w1 - w0 - .1, u1 - u0 - .1), 3.2 * (u1 - u0) * (w1 - w0), '#efe1d4', 'shop')
+        o = soft(p, p - Vector((0, 0, 1)), (w1 - w0 - .1, u1 - u0 - .1), (1.8 if (W, u0) == (LEFT, 1.4) else 3.0) * (u1 - u0) * (w1 - w0), '#efd9c6', 'shop')
         o.rotation_euler = (0, 0, math.radians(W.turn() - 90))
     for W, u0, u1, w1, z in ((LEFT, -5.4, .7, 6.4, 3.9), (LEFT, 1.8, 10.6, 7.2, 4.1), (LEFT, 11.8, 20.3, 7.4, 4.3), (RIGHT, -5.4, 3.5, 5.6, 3.9), (RIGHT, 4.6, 15, 6.0, 4.2), (RIGHT, 16, 22.6, 5.2, 4.3), (EAST, 24.2, 32.6, 5.0, 3.9)):
         n = round((u1 - u0) / 1.9)                                    # pools of light down the back walls
         for i in range(n):
             u = u0 + (i + .5) * (u1 - u0) / n
-            spot(W(u, w1 - 1.1, z), W(u, w1 - .1, 1.6), 38, warm, 62, .7, .05, 'back')
+            spot(W(u, w1 - 1.1, z), W(u, w1 - .1, 1.6), 58, warm, 54, .8, .05, 'back')
     soft((.4, NORTH + 2.3, 3.5), (.4, NORTH + 2.3, 0), (7, 3), 160, warm, 'food-court')
     # washers on the shops' end walls
     for W, u, w, v in ((LEFT, 10.2, 2.2, 10.95), (LEFT, 10.0, 4.0, 10.95), (LEFT, 20.0, 3.4, 20.7), (RIGHT, 14.6, 1.8, 15.35)):
@@ -1583,7 +1690,7 @@ def lights():
         o.rotation_euler = _facing(W.n + Vector((0, 0, .15)), W.d)
     spot(RIGHT(21.5, 1.3, 4.2), RIGHT(22.9, 1.3, 1.5), 120, warm, 80, .8, .05, 'washer')
     # what the windows throw on the polished floor before them
-    for W, a, b, w, p in ((LEFT, -5.6, .8, -.05, 9), (LEFT, 2.3, 10.4, -.05, 11), (LEFT, 11.9, 20.0, -.05, 11), (RIGHT, -5.6, 3.2, -.05, 8), (RIGHT, 4.7, 14.8, -.05, 11), (RIGHT, 16.2, 22.4, -.05, 11), (SPLAY, .4, 6.6, -.05, 9), (SPLAY, 9, 18, -.05, 9), (EAST, 24.3, 32.5, -.05, 9)):
+    for W, a, b, w, p in ((LEFT, -5.6, .8, -.05, 9), (LEFT, 2.3, 10.4, -.05, 11), (LEFT, 11.9, 20.0, -.05, 11), (RIGHT, -5.6, 3.2, -.05, 8), (RIGHT, 4.7, 14.8, -.05, 11), (RIGHT, 16.2, 22.4, -.05, 11), (SPLAY, .4, 6.6, -.05, 19), (SPLAY, 9, 18, -.05, 19), (EAST, 24.3, 32.5, -.05, 17)):
         q = W((a + b) / 2, w, 1.5)
         o = soft(q, q - W.n, (1.2, b - a), 1.8 * p * (b - a), '#ffc79c', 'window-spill')
         o.rotation_euler = _facing(-W.n + Vector((0, 0, -1.3)), W.d)

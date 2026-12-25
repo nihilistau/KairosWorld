@@ -233,6 +233,16 @@ def _rewrite(kind: str, data: dict[str, Any], ren: dict[str, str], exists: set[s
             d["home"] = ok(d["home"], "location")
             if d["home"] is None:
                 d.pop("home")
+    elif kind == "move":
+        # Its people and places may not be here. Nobody left means nobody, not everybody.
+        who = [x for x in (ok(c, "character") for c in d.get("who") or []) if x]
+        if d.get("who") and not who:
+            d["off"] = True
+        d["who"] = who
+        places = [x for x in (ok(c, "location") for c in d.get("places") or []) if x]
+        if d.get("places") and not places:
+            d["off"] = True
+        d["places"] = places
     elif kind == "media":
         links = []
         for ref in d.get("links") or []:

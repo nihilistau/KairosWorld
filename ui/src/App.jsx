@@ -23,6 +23,9 @@ import { did } from './did.js'
 // 2.0, the interface inside the 3D world, loads only when it is chosen.
 const Play = React.lazy(() => import('./play/Play.jsx'))
 
+// The movement editor brings three.js with it, so it waits until it is opened too.
+const Moves = React.lazy(() => import('./moves/Moves.jsx'))
+
 // Dock app id -> the entity kind its editor edits.
 const EDITORS = { characters: 'character', locations: 'location', objects: 'item', events: 'event' }
 
@@ -344,6 +347,11 @@ export default function App() {
       )}
       {EDITORS[app] && world && (
         <Editor key={app} world={world} kind={EDITORS[app]} onClose={() => setApp('chat')} onChanged={reload} />
+      )}
+      {app === 'moves' && world && (
+        <Suspense fallback={<div className="overlay"><div className="hint">Opening the studio…</div></div>}>
+          <Moves key={world} world={world} inPlay={in3d} onClose={() => setApp('chat')} />
+        </Suspense>
       )}
       {app === 'relationships' && world && <Relationships world={world} onClose={() => setApp('chat')} onChanged={reload} />}
       {app === 'story' && world && <Story world={world} onClose={() => setApp('chat')} onPlay={playArc}

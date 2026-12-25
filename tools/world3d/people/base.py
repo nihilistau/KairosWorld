@@ -50,6 +50,8 @@ def _index():
 @lru_cache(None)
 def target(name):
     """One shape target as (vertex numbers, offsets in metres)."""
+    if name not in _index() and name.endswith(("Left", "Right")) and not any(UNITS.glob("**/*.target")):
+        return np.zeros(0, int), np.zeros((0, 3))        # the face's expressions are a download of their own; nothing below the neck needs them
     p = _index()[name]
     text = gzip.open(p, "rt").read() if p.suffix == ".gz" else p.read_text()
     rows = [l.split() for l in text.splitlines() if l and l[0] not in "#\n"]

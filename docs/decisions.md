@@ -238,3 +238,28 @@ the Map through a light copy, so the two never disagree.
 **2026-12-23 — Avatars start from MakeHuman's CC0 data.** Its base mesh, shape targets and skeleton give a
 sound body and a rig other tools know, and CC0 leaves this repository free of conditions. What makes them
 the people in the paintings (face shape, skin, hair, clothes, manner of moving) is our own.
+
+**2026-12-24 — A movement is a file of the world, made of a few poses.** Each pose holds only the numbers that differ from
+standing still: where the hands and feet are, and how far single joints turn. The same file fits every figure, a person or a
+model can read and change it, and it comes with undo and export for free. Built-in movements stay in code because they answer
+to what is around (a cup, a tap); a file can give one new settings or stand in for it, and deleting the file puts it back.
+When a movement plays is decided by the engine and the 2.0 client from its words and moments; the model only writes the words.
+
+**2026-12-24 — Asking changes the world through a short list of checked changes.** Words become a few known operations
+(time, weather, lights, a colour, clothes, add, remove), by rules first and by the chat model only for the rest. The model
+never writes to the world, so a small or absent model can't break anything, the common requests are instant, and
+every change is logged and can be undone in one go.
+
+**2026-12-24 — Daylight is added on top of the baked evening.** A baked room holds one hour's light. Instead of a second
+bake for each hour and weather, windows are found in the model and lit from the live sky in the shader, and the painted
+view behind them gives way to it. It is less exact than a bake, but works for any hour, any weather and any world's rooms.
+
+**2026-12-24 — An outfit is a model of its own, hung on its wearer's bones.** It holds the garments, the shoes and only
+the skin that shows outside them, and is cut for one person. Putting every outfit into the person's file would have made
+each one ten times as big to load, and one garment stretched over everybody would fit nobody. The first clothes stay in the
+person's own model, so a world without outfits, or a browser that can't fetch one, still shows everyone dressed. Who has
+what is read from the files; what someone has on is in `look.yaml` beside the colours, apart from the `outfit` that picks
+a portrait picture.
+
+**2026-12-24 — Browse asks in words.** A click on a picture sends the same sentence someone could have typed, so there is one
+way in, one check, one undo, and the list teaches what can be said. A test reads every sentence on the list back.

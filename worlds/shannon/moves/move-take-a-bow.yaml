@@ -1,0 +1,118 @@
+id: move-take-a-bow
+name: Take a bow
+length: 2.6
+keys:
+- t: 0.0
+  pose:
+    hRx: -0.24
+    hRy: 0.8
+    hRz: 0.06
+    eR: 0.25
+    hLx: 0.24
+    hLy: 0.8
+    hLz: 0.06
+    eL: 0.25
+    waist.x: 0.0
+    back.x: 0.0
+    head.x: 0.0
+    fRx: -0.1
+    fRz: 0.0
+    smile: 0.0
+    hipZ: 0.0
+    hipY: 0.0
+- t: 0.6
+  pose:
+    hRx: 0.02
+    hRy: 1.08
+    hRz: 0.2
+    eR: 0.7
+    hLx: 0.4
+    hLy: 1.02
+    hLz: -0.05
+    eL: 0.6
+    waist.x: 0.1
+    back.x: 0.0
+    head.x: -0.05
+    fRx: -0.03
+    fRz: -0.14
+    smile: 0.5
+    hipZ: 0.0
+    hipY: 0.0
+- t: 1.15
+  pose:
+    hRx: 0.02
+    hRy: 1.08
+    hRz: 0.2
+    eR: 0.6166
+    hLx: 0.5
+    hLy: 1.15
+    hLz: -0.2
+    eL: 0.5352
+    waist.x: 0.55
+    back.x: 0.25
+    head.x: 0.35
+    fRx: -0.043
+    fRz: -0.1141
+    smile: 0.5
+    hipZ: -0.1
+    hipY: -0.04
+- t: 1.7
+  pose:
+    hRx: -0.0638
+    hRy: 0.9897
+    hRz: 0.1549
+    eR: 0.4597
+    hLx: 0.4162
+    hLy: 1.0371
+    hLz: -0.1162
+    eL: 0.4131
+    waist.x: 0.55
+    back.x: 0.25
+    head.x: 0.3
+    fRx: -0.0674
+    fRz: -0.0653
+    smile: 0.3388
+    hipZ: -0.0678
+    hipY: -0.0271
+- t: 2.2
+  pose:
+    hRx: -0.1833
+    hRy: 1.02
+    hRz: 0.0906
+    eR: 0.3119
+    hLx: 0.32
+    hLy: 0.9
+    hLz: 0.0
+    eL: 0.2981
+    waist.x: 0.0
+    back.x: 0.0
+    head.x: -0.08
+    fRx: -0.0904
+    fRz: -0.0193
+    smile: 0.8
+    hipZ: 0.0
+    hipY: 0.0
+- t: 2.6
+  pose:
+    hRx: -0.24
+    hRy: 0.8
+    hRz: 0.06
+    eR: 0.25
+    hLx: 0.24
+    hLy: 0.8
+    hLz: 0.06
+    eL: 0.25
+    waist.x: 0.0
+    back.x: 0.0
+    head.x: 0.0
+    fRx: -0.1
+    fRz: 0.0
+    smile: 0.0
+    hipZ: 0.0
+    hipY: 0.0
+keywords:
+- takes a bow
+- bows
+heard:
+- take a bow
+menu: true

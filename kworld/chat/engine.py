@@ -10,7 +10,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Iterator, Optional
+from typing import Any, Callable, Iterator, Optional
 
 from kworld.chat import director, prompt, scenes, stance
 from kworld.memory import decay, notes, recall
@@ -19,7 +19,7 @@ from kworld.memory import worker
 from kworld.life import bonds, initiative, needs
 from kworld.config import ModelProfile, UserProfile
 from kworld.llm import ModelClient, ModelError, stream_chat
-from kworld.world import clock, media, presence, state, store
+from kworld.world import clock, media, moves, presence, state, store, wish
 from kworld.world.loader import WorldBundle, load_world
 from kworld.world.schema import Character
 
@@ -164,6 +164,46 @@ def call(world_dir: Path, user: UserProfile, who: str) -> dict[str, Any]:
     name = s.bundle.characters[who].name
     row = scenes.narrate(world_dir, scene, after.now, f"{s.user.name} calls out, and {name} comes in.")
     return {**out, "said": row}
+
+
+def ask(world_dir: Path, user: UserProfile, text: str, around: Any = None,
+        client: Optional[Callable[[], ModelClient]] = None) -> dict[str, Any]:
+    """Change the world by asking ("make it night, and it's raining"); see world/wish.py. `client`
+    makes a model client, and is only called for words the rules can't read."""
+    s = situation(world_dir, user)
+    text = text.strip()[:wish.MAX_TEXT]
+    if not text:
+        raise TurnError("say what to change")
+    near = wish.Around.of(around)
+    others = [s.bundle.characters[c] for c in s.present if c != s.user.id]
+    company = wish.Company(s.user, others, {c.id: moves.for_character(s.bundle, c.id) for c in others})
+    mine = [i for i in s.bundle.entities["item"].values() if i.at == s.location and i.look]
+    ops, unread = wish.read(text, company, near, mine)
+    why = ""
+    if unread and client is not None:
+        worker.busy(True)
+        try:
+            model = client()
+            try:
+                more = wish.ask_model(model, unread, company, near)
+            finally:
+                model.close()
+            ops, unread = ops + more, [] if more else unread
+        except ModelError:
+            why = " The chat model might have understood it, but it isn't running."
+        finally:
+            worker.busy(False)
+    g = wish.grant(world_dir, user, s.location, company, s.now, ops, near)
+    if unread:
+        g.cannot.append(wish.unclear(unread))
+    line = wish.told(g)
+    row = None
+    if line:
+        after = situation(world_dir, user)
+        row = scenes.narrate(world_dir, scenes.open_scene(world_dir, after.location, after.now, after.present), after.now, line)
+        worker.touch()
+    return {"changed": bool(g.done or g.switch), "said": wish.say(g) + why, "switch": g.switch, "perform": g.perform,
+            "undo": len(g.done) > len(g.perform), "row": row}      # a movement is over when it is over: nothing to undo
 
 
 def _skip(world_dir: Path, bundle: WorldBundle, minutes: float) -> None:

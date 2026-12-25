@@ -12,6 +12,7 @@ profiles/models/*.token
 ui/node_modules
 # A world's live data stays on the PC: chats, runtime state, edit log, pictures, memories.
 worlds/*/state.json
+worlds/*/look.yaml
 worlds/*/story/
 worlds/*/log/
 worlds/*/characters/*/portraits/

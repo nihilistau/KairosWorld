@@ -24,23 +24,24 @@ def surfaces():
     mat('ceiling', '#6b6763', .95, tex=.5 + (wall - .5) * .4, size=3)
     p, h = planks('#2c1d17', '#6a4631', 8, seed=5)
     mat('floor', tex=p, height=h, depth=3, rough=.42, size=(2.4, 1.2))
-    p, h = grain('#4a2f20', '#7a5237', 9)
+    p, h = grain('#3d1e0a', '#743a12', 9)
     mat('walnut', tex=p, height=h, depth=.3, rough=.3, size=(1.3, .65), coat=.35)
-    p, h = grain('#4b2f22', '#7d5239', 12)
+    mat('walnut-rim', '#c08d62', .35)
+    p, h = grain('#48291a', '#6c4028', 12)
     mat('leg', tex=p, rough=.42, size=(.8, .3))
-    mat('sofa-leg', '#7d553a', .45)
+    mat('sofa-leg', '#604431', .45)
     nap = .5 + (noise(512, 512, 5, 21, 4, (3, .8)) - .5) * .42
     mat('teal', '#204b4f', .72, tex=nap, height=noise(512, 512, 90, 22, 2), depth=.6, size=.9, sheen=.5)
-    mat('teal-pipe', '#28565a', .6, sheen=.4)
+    mat('teal-pipe', '#3a737d', .6, sheen=.4)
     mat('teal-front', '#1a4044', .74, tex=nap, height=noise(512, 512, 90, 22, 2), depth=.6, size=.9, sheen=.4)
-    mat('mustard-pipe', '#a07028', .65)
-    mat('mustard', '#94651f', .74, tex=nap[::-1], height=noise(512, 512, 90, 23, 2), depth=.6, size=.9, sheen=.4)
+    mat('mustard-pipe', '#c0893a', .65)
+    mat('mustard', '#8c591a', .74, tex=nap[::-1], height=noise(512, 512, 90, 23, 2), depth=.6, size=.9, sheen=.4)
     mat('ochre', '#74471d', .74, tex=nap, height=noise(512, 512, 90, 24, 2), depth=.6, size=.8, sheen=.3)
-    p, h = creased('#6f431b')
-    mat('pillow', tex=p, height=h, depth=3, rough=.74, size=1, sheen=.3)
+    p, h = creased('#6b451d')
+    mat('pillow', tex=p, height=h, depth=1.6, rough=.74, size=1, sheen=.3)
     p, h = creased('#1e484c', 5)
-    mat('pillow-dark', tex=p, height=h, depth=3, rough=.74, size=1, sheen=.4)
-    mat('plum', '#74293a', .74, tex=nap, height=noise(512, 512, 90, 25, 2), depth=.6, size=.8, sheen=.3)
+    mat('pillow-dark', tex=p, height=h, depth=1.6, rough=.74, size=1, sheen=.4)
+    mat('plum', '#602733', .74, tex=nap, height=noise(512, 512, 90, 25, 2), depth=.6, size=.8, sheen=.3)
     mat('black', '#17151a', .32, metal=.3)
     mat('steel', '#8d8a8c', .28, metal=.9)
     mat('chrome', '#d8d2ca', .2, metal=.35)
@@ -48,7 +49,7 @@ def surfaces():
     mat('shade', tex=linen(), glow=4.2, size=1)                                 # over 4, so that it lets its lamp's light out; areas.js dims it
     mat('bulb', '#ffcf8a', glow=9)
     mat('lamp-bulb', '#ffd9a0', glow=14)
-    mat('paper', '#d9cbb3', .85, tex=.46 + .08 * np.repeat(noise(8, 256, 60, 6, 1, (90, .5)), 32, 1), size=.06)
+    mat('paper', '#a8998a', .85, tex=.46 + .08 * np.repeat(noise(8, 256, 60, 6, 1, (90, .5)), 32, 1), size=.06)
     fold = .5 + (noise(256, 512, 3, 31, 3, (.3, 6)) - .5) * .12
     mat('curtain', '#7a6e64', .9, tex=fold, size=1)
     mat('sheer', '#908c9c', .9, tex=fold, size=1, alpha=.5)
@@ -65,6 +66,9 @@ def surfaces():
     p, h = grain('#41200f', '#7a4427', 35)
     mat('mahogany', tex=p, rough=.32, size=(.6, .3), coat=.5)
     mat('rosewood', '#2c1a15', .5)
+    mat('head', '#7a4a30', .4)
+    mat('head-rim', '#c79468', .4)
+    mat('pegs', '#7f7a78', .35)
     mat('ivory', '#e8dcc3', .4)
     mat('string', '#d8ccb0', .35, metal=.2)
     for n, c in YARN.items():
@@ -72,13 +76,14 @@ def surfaces():
     mat('under', '#33282c', .95)
     for i, c in enumerate(('#23364a', '#4d4638', '#8c3524', '#5f5a68')):
         mat(f'book{i}', c, .6, tex=.5 + (w - .5) * .25, size=.3)
-    mat('gilt', '#c9b98d', .5)
+    mat('gilt', '#b5a888', .5)
+    mat('gilt-dim', '#8d7a55', .5)
     mat('door', '#4c4149', .55, tex=.5 + (noise(256, 512, 5, 61, 3, (.6, 4)) - .5) * .16, size=1)
     mat('brass', '#a8813f', .3, metal=.9)
 
 
 YARN = {'rust': '#a5492a', 'cream': '#a8947b', 'plum': '#5f3442', 'sun': '#bd7c31', 'moss': '#4f5c38', 'red': '#a03c2a', 'slate': '#37505f', 'sea': '#2e5a5c'}
-KNIT = {'rust': '#9c4726', 'cream': '#a48f78', 'plum': '#603445', 'sun': '#b5742d', 'moss': '#505e38', 'red': '#9a3521', 'slate': '#374d60', 'sea': '#2e575a'}      # the throws', deeper
+KNIT = {'rust': '#9a4e29', 'cream': '#ad9983', 'plum': '#603a49', 'sun': '#b07636', 'moss': '#555f3c', 'red': '#963a26', 'slate': '#3f5266', 'sea': '#33595e'}      # the throws', deeper
 
 
 def creased(colour, seed=2):
@@ -94,7 +99,7 @@ def creased(colour, seed=2):
             at_, wide, reach = r.uniform(.15, 1.42), r.uniform(.035, .07), r.uniform(.35, .85)
             z += r.uniform(.35, .8) * np.exp(-((turn - at_ + .25 * (far - .3) * r.normal()) / wide * np.maximum(far, .08) * 3.2) ** 2) * np.clip(far * 7, 0, 1) * np.clip(1 - far / reach, 0, 1)
     slope = (np.roll(z, -2, 0) - np.roll(z, 2, 0)) + .6 * (np.roll(z, -2, 1) - np.roll(z, 2, 1))
-    t = 1 + np.clip(slope * 3.2, -.34, .34) + (noise(w, h, 90, seed + 1, 2, (1.5, .8)) - .5) * .12
+    t = 1 + np.clip(slope * 2.6, -.30, .30) + (noise(w, h, 90, seed + 1, 2, (1.5, .8)) - .5) * .12
     return np.clip(np.array(linear_free(colour), np.float32) * t[..., None], 0, 1), z
 
 
@@ -127,74 +132,98 @@ def abstract():
 
 
 def kilim():
-    """A flat-woven rug: three big stepped medallions on red, each full of small patches that mirror themselves, in a double border."""
-    w, h = 1024, 768
-    c = {k: np.array(linear_free(v), np.float32) for k, v in dict(red='#8f301e', brick='#74261b', dark='#3c1a1c', navy='#28344e', rust='#a9482a', cream='#ab9277', blue='#3f566c', sun='#b27a3a', orange='#b75c2c', grey='#7a6c6c').items()}
-    X, Y = np.meshgrid(np.arange(w), np.arange(h))
-    st, sv = 8, 6                                                               # one step of the weave
-    wob = (noise(w, h, 4, 81, 2) - .5) * 30                                     # nobody weaves two alike
-    x, y = ((X + wob) // st) * st + st / 2, ((Y + np.roll(wob, 300, 1) * .6) // sv) * sv + sv / 2
+    """A flat-woven rug: serrated medallions outlined in cream on a red ground, sprinkled with ragged little flowers, in three borders."""
+    w, h = 2048, 1536
+    c = {k: np.array(linear_free(v), np.float32) for k, v in dict(red='#93301c', brick='#762318', dark='#3a1a1a', navy='#29344a', rust='#a8431f', cream='#a98f78', blue='#3c566b', sun='#b0702f', orange='#b8551f', olive='#4c4a36', plum='#4a2530').items()}
+    X, Y = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
+    wob = (noise(w, h, 5, 81, 3) - .5) * 46                                     # nobody weaves two alike
+    wool = (noise(w, h, 340, 86, 2, (1, 1)) - .5) * 9                          # and wool frays every edge a little
+    st, sv = 9, 8                                                               # one step of the weave
+    x = np.floor((X + wob + wool) / st) * st + st / 2
+    y = np.floor((Y + np.roll(wob, 600, 1) * .7 + np.roll(wool, 77, 0)) / sv) * sv + sv / 2
     out = np.empty((h, w, 3), np.float32)
     out[:] = c['red']
     cx, cy = w / 2, h / 2
-    r = np.random.default_rng(7)
 
     def patches(px, py, cells, seed, cut):
         """Ragged little shapes with stepped edges: where a cloud, read stitch by stitch, is high."""
-        n = noise(w, h, cells, seed, 2, (1, .75))
+        n = noise(w, h, cells, seed, 3, (1.25, .8))
         return n[np.clip(py, 0, h - 1).astype(int), np.clip(px, 0, w - 1).astype(int)] > cut
-    fields = [(cx - 268, 'navy', 'rust', 11), (cx, 'rust', 'navy', 21), (cx + 268, 'brick', 'orange', 31)]
-    # the ground between the medallions, sprinkled
+
+    def teeth(t, long, deep):
+        """A saw's edge: how far out it reaches at t."""
+        return np.abs((t / long) % 1 - .5) * 2 * deep
     gx, gy = np.abs(x - cx), np.abs(y - cy)
-    for cells, seed, cut, name in ((15, 5, .66, 'rust'), (19, 6, .69, 'navy'), (22, 8, .72, 'orange'), (24, 9, .80, 'cream')):
-        out[patches(gx, gy, cells, seed, cut)] = c[name]
+    for cells, seed, cut, name in ((26, 5, .61, 'brick'), (34, 6, .645, 'navy'), (38, 8, .66, 'orange'), (46, 12, .70, 'blue'), (44, 9, .725, 'cream'), (50, 14, .71, 'sun')):
+        out[patches(gx + 9 * (seed % 3), y, cells, seed, cut)] = c[name]
+    # flowers in the ground: a stepped star with another in it
+    r = random.Random(17)
+    for _ in range(46):
+        a, b = r.uniform(270, w - 270), r.uniform(270, h - 270)
+        dx, dy, q = np.abs(x - a), np.abs(y - b), r.uniform(26, 46)
+        e = np.minimum(dx + dy * .55, dx * .55 + dy) / q
+        for lim, name in ((1, r.choice(('orange', 'sun', 'navy', 'cream', 'blue'))), (.45, r.choice(('red', 'navy', 'brick', 'sun')))):
+            out[e < lim] = c[name]
+    fields = [(cx - 530, 'navy', 'orange', 11), (cx, 'red', 'blue', 21), (cx + 530, 'olive', 'rust', 31)]
     for mx, one, two, seed in fields:
         dx, dy = np.abs(x - mx), np.abs(y - cy)
-        e = np.maximum(dx / 150 + dy / 330, dy / 262)                        # a tall lozenge with its points cut off
+        e = np.maximum(dx / 300 + dy / 640, dy / 520)                        # a tall lozenge with its points cut off
+        e = e + teeth(y + dx * .2, 46, .055) * (e > .3)
         q = e < 1
-        for lim, name in ((1, 'cream'), (.945, one), (.74, 'dark'), (.69, 'red'), (.50, 'cream'), (.44, two), (.24, 'dark'), (.18, 'sun')):
+        out[q & (e > .93)] = c['cream']
+        for lim, name in ((.955, 'dark'), (.94, one), (.76, 'cream'), (.725, 'red'), (.52, 'cream'), (.485, two), (.29, 'dark'), (.265, 'sun'), (.17, 'cream'), (.14, 'red')):
             out[e < lim] = c[name]
-        rings = ((.945, .74, (('orange', 17, .60), ('red', 21, .66), ('sun', 26, .72))), (.69, .50, (('navy', 17, .62), ('orange', 20, .64), ('cream', 25, .72), ('blue', 23, .70))), (.44, .24, (('sun', 20, .64), ('red', 24, .66), ('grey', 27, .72))))
+        rings = ((.93, .77, (('orange', 34, .62), ('red', 40, .64), ('blue', 46, .67), ('sun', 50, .70))),
+                 (.71, .53, (('orange', 34, .60), ('navy', 38, .64), ('olive', 42, .66), ('cream', 50, .70))),
+                 (.47, .30, (('red', 36, .60), ('sun', 44, .66), ('navy', 42, .66), ('cream', 50, .72))))
         for k, (hi, lo, what) in enumerate(rings):
             for j, (name, cells, cut) in enumerate(what):
-                out[(e < hi - .02) & (e > lo + .02) & patches(dx + 40 * k, dy + 30 * j, cells, seed + k * 5 + j, cut)] = c[name]
+                out[(e < hi) & (e > lo) & patches(dx + 80 * k, y + 60 * j, cells, seed + k * 5 + j, cut)] = c[name]
         for sx in (-1, 1):                                                      # hooks that reach from its sides into the ground
-            for ty in (-150, -50, 50, 150):
-                px = 150 * (1 - abs(ty) / 330) + 14
-                o = np.abs((x - mx) * sx - px) / 26 + np.abs(y - cy - ty) / 22
-                out[(o < 1) & (e > 1)] = c['navy' if ty % 100 else 'sun']
-                out[(o < .5) & (e > 1)] = c['orange']
+            for ty in (-390, -260, -130, 0, 130, 260, 390):
+                px = 300 * (1 - abs(ty) / 640) + 26
+                o = np.abs((x - mx) * sx - px) / 30 + np.abs(y - cy - ty) / 26
+                out[(o < 1) & (e > 1)] = c['cream' if ty % 260 else 'sun']
+                out[(o < .55) & (e > 1)] = c['navy' if ty % 260 else 'red']
     # half lozenges along the long sides, in the gaps
-    for mx, name in ((cx - 134, 'blue'), (cx + 134, 'navy'), (cx - 402, 'orange'), (cx + 402, 'blue')):
-        for my in (0, h):
-            e = np.abs(x - mx) / 128 + np.abs(y - my) / 262
-            for lim, col in ((1, 'cream'), (.93, name), (.62, 'brick'), (.34, 'orange')):
+    for mx, name in ((cx - 265, 'blue'), (cx + 265, 'navy'), (cx - 795, 'navy'), (cx + 795, 'blue')):
+        for my in (232, h - 232):
+            dx, dy = np.abs(x - mx), np.abs(y - my)
+            e = dx / 235 + dy / 330
+            e = e + teeth(x + dy * .2, 40, .06)
+            for lim, col in ((1, 'cream'), (.92, name), (.56, 'brick'), (.50, 'orange'), (.26, 'navy')):
                 out[e < lim] = c[col]
-            out[(e < .93) & (e > .64) & patches(np.abs(x - mx), np.abs(y - my), 20, 41, .64)] = c['rust' if name != 'orange' else 'navy']
-    # borders, from the edge in: red with torn flowers, then a dashed cream band between dark lines
-    ex, ey = np.minimum(X, w - 1 - X), np.minimum(Y, h - 1 - Y)
+            for col, cells, seed, cut in (('red', 40, 41, .63), ('plum', 34, 43, .62), ('orange', 50, 42, .69), ('cream', 54, 44, .74)):
+                out[(e < .90) & (e > .58) & patches(dx, y, cells, seed, cut)] = c[col]
+    # borders, from the edge in
+    ex, ey = np.minimum(X, w - 1 - X) + wool * .35, np.minimum(Y, h - 1 - Y) + np.roll(wool, 50, 0) * .35
     e, along = np.minimum(ex, ey), np.where(ex < ey, Y, X)
-    s, m = (e // 5) * 5, (along // 5) * 5
-    out[e < 116] = c['dark']
-    band = (e >= 98) & (e < 111)
+    s, m = np.floor(e / 7) * 7, np.floor((along + wool) / 7) * 7
+    out[e < 232] = c['brick']
+    wide = (e >= 104) & (e < 222)
+    out[wide] = c['red']
+    k = (along // 104).astype(int)
+    d = np.minimum(np.abs((m % 104) - 52) * .62 + np.abs(s - 163), np.abs((m % 104) - 52) + np.abs(s - 163) * .62)
+    for n, (p, q) in enumerate((('navy', 'sun'), ('orange', 'navy'), ('blue', 'cream'), ('plum', 'orange'))):
+        out[wide & (k % 4 == n) & (d < 40)] = c[p]
+        out[wide & (k % 4 == n) & (d < 17)] = c[q]
+    for col, cells, seed, cut in (('navy', 52, 51, .65), ('orange', 56, 52, .67), ('brick', 44, 54, .62), ('cream', 60, 53, .74)):
+        out[wide & (d > 44) & patches(X, Y, cells, seed, cut)] = c[col]
+    line = lambda a, b, name: out.__setitem__((e >= a) & (e < b), c[name])
+    line(222, 227, 'dark')
+    line(227, 234, 'cream')
+    line(96, 104, 'dark')
+    band = (e >= 62) & (e < 96)
     out[band] = c['cream']
-    out[band & (((along + e) // 13) % 3 == 0)] = c['brick']
-    out[(e >= 88) & (e < 94)] = c['rust']
-    wide = (e >= 26) & (e < 88)
-    out[wide] = c['brick']
-    k = along // 74
-    d = np.abs((m % 74) - 37) * .8 + np.abs(s - 57)
-    for n, (p, q) in enumerate((('navy', 'sun'), ('orange', 'navy'), ('blue', 'cream'), ('red', 'orange'))):
-        out[wide & (k % 4 == n) & (d < 27)] = c[p]
-        out[wide & (k % 4 == n) & (d < 13)] = c[q]
-    out[wide & (d > 30) & patches(X, Y, 34, 51, .66)] = c['orange']
-    out[wide & (d > 30) & patches(X, Y, 34, 52, .70)] = c['navy']
-    out[(e >= 18) & (e < 23)] = c['cream']
+    out[band & (e >= 69) & (e < 89) & ((along + e * .8) % 40 < 27)] = c['red']
+    line(56, 62, 'dark')
+    line(0, 56, 'red')
+    line(0, 9, 'dark')
     # wear, and wool that never took the dye evenly
-    t, n, a = noise(w, h, 7, 82, 4), noise(w, h, 100, 83, 2, (4, .7)), noise(w, h, 40, 84, 2, (30, .4))
-    out *= np.interp(X, (640, 940), (1, .7)).astype(np.float32)[..., None] * (.80 + .36 * t + .30 * (n - .5) + .34 * (a - .5) + .06 * ((Y % 4) < 2))[..., None]
-    fade = np.clip((noise(w, h, 5, 85, 4) - .56) * 4, 0, .4)[..., None]
-    return np.clip(out * (1 - fade) + np.array(linear_free('#8a6a58')) * fade, 0, 1)
+    t, n, a = noise(w, h, 7, 82, 4), noise(w, h, 150, 83, 2, (3, .8)), noise(w, h, 380, 84, 1)
+    out *= np.interp(X, (900, 1750), (1, .74)).astype(np.float32)[..., None] * (.70 + .42 * t + .26 * (n - .5) + .34 * (a - .5) + .10 * (np.sin(Y * 1.05) > 0))[..., None]
+    fade = np.clip((noise(w, h, 6, 85, 4) - .58) * 4, 0, .3)[..., None]
+    return np.clip(out * (1 - fade) + np.array(linear_free('#855d4a')) * fade, 0, 1)
 
 
 # -- the city behind the glass --------------------------------------------------------------------------------------------
@@ -249,7 +278,7 @@ def city(far=9.0):
     hz, foot = at(1000, 300)[1], at(1000, 412)[1]                              # where the street begins; the sill
     Y = np.arange(h)[:, None] * np.ones((1, w))
     n = noise(w, h, 4, 15, 4, (2, 1))
-    a = mix('#20242f', '#3c404e', np.clip((Y / hz) ** 1.8 * .9 + (n - .5) * .5, 0, 1))
+    a = mix('#1d202b', '#363a48', np.clip((Y / hz) ** 1.8 * .9 + (n - .5) * .5, 0, 1))
 
     def lay_on(shape, colour, soft, strength=1):
         nonlocal a
@@ -275,7 +304,7 @@ def city(far=9.0):
     # the wet street: it holds the sky's light and grows paler towards the sill
     rip = noise(w, h, 40, 16, 4, (9, .6))
     t = np.clip((Y - hz) / (foot - hz), 0, 1)
-    street = mix('#2a2b37', '#5a5a6c', np.clip(t * .85 + (rip - .5) * .5 + (n - .5) * .5, 0, 1))
+    street = mix('#22222d', '#464556', np.clip(t * .85 + (rip - .5) * .5 + (n - .5) * .5, 0, 1))
     g = np.clip((Y - hz) / 10, 0, 1)[..., None]
     a = a * (1 - g) + street * g
     glow, wet = Image.new('RGB', (w, h)), Image.new('RGB', (w, h))
@@ -336,17 +365,18 @@ def trails():
     def drop(x, y, s, v, long=1.5):
         for dy in (-w, 0, w):
             d.ellipse([(x - s) * k, (y + dy - s * long) * k, (x + s) * k, (y + dy + s * long) * k], fill=v)
-    for _ in range(95):
-        x, y, n = r.uniform(2, w - 2), r.uniform(0, w), r.uniform(50, 330)
-        v, a, b = r.randint(34, 84), r.uniform(0, 6), r.uniform(.5, 2)
+    for _ in range(52):
+        x, y, n = r.uniform(4, w - 4), r.uniform(0, w), r.uniform(70, 450)
+        v, a, b, c = r.randint(24, 66), r.uniform(0, 6), r.uniform(.6, 3), r.uniform(.4, 2)
+        on = lambda t: x + b * math.sin(t * .02 + a) + c * math.sin(t * .05 + a * 3)
         for dy in (-w, 0):
-            d.line([((x + b * math.sin(t * .03 + a)) * k, (y + t + dy) * k) for t in range(0, int(n), 6)], fill=v, width=1 if r.random() < .5 else 2)
-        drop(x + b * math.sin(n * .03 + a), (y + n) % w, r.uniform(.9, 1.4), r.randint(190, 255), 1.8)
+            d.line([(on(t) * k, (y + t + dy) * k) for t in range(0, int(n), 6)], fill=v, width=1 if r.random() < .5 else 2)
+        drop(on(n), (y + n) % w, r.uniform(.7, 1.0), r.randint(190, 255), 1.8)
         for _ in range(int(n / 38)):                                           # and beads it left behind
             t = r.uniform(0, n)
-            drop(x + b * math.sin(t * .03 + a), (y + t) % w, r.uniform(.5, .9), r.randint(120, 235), 1.8)
-    for _ in range(3000):
-        drop(r.uniform(2, w - 2), r.uniform(0, w), r.choice([.35, .45, .5, .55, .7, .95]), r.randint(95, 255), r.uniform(1.1, 2))
+            drop(on(t), (y + t) % w, r.uniform(.4, .7), r.randint(120, 235), 1.8)
+    for _ in range(2300):
+        drop(r.uniform(2, w - 2), r.uniform(0, w), r.choice([.35, .4, .45, .5, .6, .75]), r.randint(90, 255), r.uniform(1.1, 1.8))
     a = np.asarray(im.resize((w, w), Image.LANCZOS), np.float32) / 255
     out = np.empty((w, w, 4), np.float32)
     out[..., :3], out[..., 3] = linear_free('#d6def6'), np.clip(a * 1.1 + .008, 0, 1)
@@ -382,7 +412,7 @@ def room():
     edges = [n] + [q for p in PANES for q in p] + [s]
     for i in range(0, len(edges), 2):
         box('frame', m('frame'), (-.004, edges[i + 1], SILL - .02), (.09, edges[i], HEAD + .02), .006)
-    m('rain', tex=trails(), rough=.4, size=(1.5, 1.5), glow=.7)
+    m('rain', tex=trails(), rough=.4, size=(1.1, 1.1), glow=.7)
     for y0, y1 in PANES:
         q = put('glass', [(.05, y0, SILL), (.05, y1, SILL), (.05, y1, HEAD), (.05, y0, HEAD)], [(0, 1, 2, 3)], m('rain'), uv=lambda p, n: (-p.y, p.z))
     for y0, y1 in PANES:                                                    # the evening catches the frames' inner edges
@@ -442,15 +472,15 @@ def rounded(w, d, r, n=6):
     return dense
 
 
-def plump(ob, w, d, r, puff=0, folds=0, seed=0, axis=None):
-    """Round a cushion's four corners in plan (r), let its faces swell (puff), and draw creases out of its corners (folds, in metres)."""
+def plump(ob, w, d, r, puff=0, folds=0, seed=0, low=True):
+    """Round a cushion's four corners in plan (r), let its faces swell (puff), and draw creases out of its corners (folds, in metres). low: the two corners at -y are rounded as well."""
     q = random.Random(seed)
     ph = [(q.uniform(0, 6), q.uniform(.7, 1.2)) for _ in range(4)]
     for v in ob.data.vertices:
         x, y, z = v.co
         a, b = abs(x) - (w / 2 - r), abs(y) - (d / 2 - r)
         u, t = min(1, abs(x) / (w / 2)), min(1, abs(y) / (d / 2))
-        if a > 0 and b > 0:                                                     # squeeze the corner's square into a quarter round
+        if a > 0 and b > 0 and (low or y > 0):                                                     # squeeze the corner's square into a quarter round
             k = max(a, b) / math.hypot(a, b)
             v.co.x, v.co.y = math.copysign(w / 2 - r + a * k, x), math.copysign(d / 2 - r + b * k, y)
         v.co.z = z * (1 + puff * (1 - u * u) * (1 - t * t))
@@ -459,6 +489,15 @@ def plump(ob, w, d, r, puff=0, folds=0, seed=0, axis=None):
                 gx, gy = w / 2 - x * sx, d / 2 - y * sy
                 far, turn = math.hypot(gx, gy), math.atan2(gy, gx)
                 v.co.z += math.copysign(folds * ph[k][1] * abs(math.sin(turn * 4.2 + ph[k][0] + far * 2)) ** 2.5 * math.exp(-((far - .16) / .11) ** 2), z)
+    return ob
+
+
+def rimmed(ob, m):
+    """The worn, rounded edges of a box in a lighter surface: a thin line of light all round it."""
+    ob.data.materials.append(m)
+    for p in ob.data.polygons:
+        if max(abs(a) for a in p.normal) < .96 and p.normal.z > -.2:
+            p.material_index = len(ob.data.materials) - 1
     return ob
 
 
@@ -473,9 +512,11 @@ def sofa():
             v.co.x += -s * .012 * max(0, (v.co.z - .2) / .5) ** 1.5
         parts.append(a)
         mid, high = x + s * ARM / 2 - s * .004, .515
-        parts.append(plump(cushion('s', mat('teal-front'), (ARM - .004, high, .075), .55, at=(mid, SF + .018, .168 + high / 2), turn=(90, 0, 0), n=20, sharp=.06, crease=.0015, seed=int(x * 9)), ARM - .004, high, .045, .1))
-        ring = rounded(ARM - .010, high - .006, .044)
-        parts.append(tube('s', pipe, [(mid + px, SF - .003, .168 + high / 2 + py) for px, py in ring], .0032, 6, closed=True))      # piping
+        parts.append(plump(cushion('s', mat('teal-front'), (ARM - .004, high, .075), .55, at=(mid, SF + .018, .168 + high / 2), turn=(90, 0, 0), n=20, sharp=.06, crease=.0015, seed=int(x * 9)), ARM - .004, high, .045, .1, low=False))
+        ring = [q for q in rounded(ARM - .010, high - .006, .044) if q[1] > 0] + [(-ARM / 2 + .005, -high / 2 + .003), (ARM / 2 - .005, -high / 2 + .003)]
+        turn = max(range(len(ring) - 2), key=lambda i: math.dist(ring[i], ring[(i + 1) % (len(ring) - 2)]))      # where the upper round begins and ends
+        ring = ring[turn + 1:-2] + ring[:turn + 1] + ring[-2:]
+        parts.append(tube('s', pipe, [(mid + px, SF - .003, .168 + high / 2 + py) for px, py in ring], .0038, 6, closed=True))      # piping
     split = VIEW.on(580, 455, 'y', SF).x                          # two seats
     for w0, w1 in ((xs, split), (split, xe)):
         c = plump(cushion('s', t, (w1 - w0 - .012, 1.0, .17), .32, at=((w0 + w1) / 2, SF + .505, .385), n=24, sharp=.05, crease=.005, seed=int(w0 * 50)), w1 - w0 - .012, 1.0, .035, .1)
@@ -487,52 +528,77 @@ def sofa():
     seam, end = VIEW.on(442, 340, 'y', SB - .33).x, VIEW.on(648, 340, 'y', SB - .33).x
     for w0, w1, m, k, up in ((xs - .1, xs + .36, t, pipe, .008), (xs + .36, seam, y, mat('mustard-pipe'), 0), (seam, end, y, mat('mustard-pipe'), .004), (end, xe + .02, t, pipe, -.05)):
         wide, at_, turn_ = w1 - w0 - .022, ((w0 + w1) / 2, SB - .27, .645 + up), (78, 0, 0)
-        parts.append(plump(cushion('s', m, (wide, .50, .24), .42, at=at_, turn=turn_, n=30, sharp=.07, crease=.004, seed=int(w0 * 70)), wide, .50, .05, .12, .006, int(w0 * 70)))
-        ring = tube('s', k, [(px, py, .074) for px, py in rounded(wide - .004, .496, .05)], .003, 6, closed=True)                       # piping round its front
+        parts.append(plump(cushion('s', m, (wide, .50, .19), .12, at=at_, turn=turn_, n=30, sharp=.07, crease=.003, seed=int(w0 * 70)), wide, .50, .05, .16, .002, int(w0 * 70)))      # nearly flat to its edge, or its light breaks up there
+        ring = tube('s', k, [(px, py, .0865) for px, py in rounded(wide, .50, .05)], .0050, 6, closed=True)                       # piping round its front
         parts.append(move(ring, at_, turn_))
     s = join('sofa', parts)
     front = VIEW.on(230, 636, 'z', 0)
     legs = [lathe('l', mat('sofa-leg'), [(0, 0), (.015, 0), (.027, .17), (0, .17)], 14, (x, yy, 0)) for x in (max(front.x, SX0 + .07), SX1 - .12) for yy in (SF + .06, SB - .1)]
     join('sofa-legs', legs)
     mark(s, use='sit', part='sofa', seats=[[-2.05, -.95, .46], [-1.35, -.95, .46], [-2.75, -.95, .48]], face=180)
-    a = plump(cushion('pillow-ochre', mat('pillow'), (.62, .46, .17), .9, .1, at=(-2.955, -.88, .655), turn=(52, 12, 14), crease=.009, seed=2, sharp=.3, n=52), .62, .46, .02, .1, .024, 3)
-    b = plump(cushion('pillow-teal', mat('pillow-dark'), (.56, .48, .16), .9, .1, at=(-1.13, -.72, .68), turn=(64, -6, -8), crease=.01, seed=5, sharp=.3, n=36), .56, .48, .02, .1, .010, 6)
+    def seam(m, w, d, pinch, at, turn):                                          # the piping round a loose cushion
+        c, n = [], 26
+        for k, (u, v) in enumerate(((1, 0), (0, 1), (-1, 0), (0, -1))):
+            for i in range(n):
+                q = -1 + 2 * i / n
+                x, y = (u, q) if k == 0 else (-q, v) if k == 1 else (u, -q) if k == 2 else (q, v)
+                c.append((x * w / 2 * (1 - pinch * (1 - y * y) * abs(x) ** 3), y * d / 2 * (1 - pinch * (1 - x * x) * abs(y) ** 3), 0))
+        move(tube('seam', m, c, .0045, 6, closed=True), at, turn)
+    a = plump(cushion('pillow-ochre', mat('pillow'), (.62, .46, .17), .9, .1, at=(-2.955, -.88, .655), turn=(52, 12, 14), crease=.005, seed=2, sharp=.3, n=52), .62, .46, .02, .1, .009, 3)
+    teal, plum = VIEW.on(640, 352, 'y', -1.10), VIEW.on(734, 345, 'y', -1.08)       # clear of the arm, which would hide the second one
+    b = plump(cushion('pillow-teal', mat('pillow-dark'), (.51, .37, .15), .9, .08, at=teal, turn=(62, -7, -8), crease=.005, seed=5, sharp=.3, n=36), .51, .37, .02, .1, .003, 6)
     lay(a, lambda p, n: (p.x / .62 + .5, p.y / .46 + .5))
-    lay(b, lambda p, n: (p.x / .56 + .5, p.y / .48 + .5))
-    cushion('pillow-plum', mat('plum'), (.48, .44, .15), .9, .1, at=(-.85, -.60, .69), turn=(66, 8, -22), crease=.01, seed=8, sharp=.3, n=24)
+    lay(b, lambda p, n: (p.x / .51 + .5, p.y / .37 + .5))
+    cushion('pillow-plum', mat('plum'), (.30, .31, .12), .9, .08, at=plum, turn=(68, 6, -38), crease=.006, seed=8, sharp=.3, n=24)
+    seam(mat('ochre-pipe', '#a56f34', .7), .62, .46, .1, (-2.955, -.88, .655), (52, 12, 14))
+    seam(mat('teal-seam', '#3c7480', .6), .51, .37, .08, teal, (62, -7, -8))
+    seam(mat('plum-seam', '#9a4a5c', .6), .30, .31, .08, plum, (68, 6, -38))
 
 
-CORD = .245                                                                    # a cord's radius, in widths of its plait
+STITCHES, PITCH = 8, .62                                                    # one repeat of the chain, and a stitch's length in widths of it
 
 
-def plait(x, t):
-    """How high a flat three-cord plait stands at x across (-.5 to .5) and t along (a whole turn is one repeat), and which cord is on top."""
-    z = np.zeros(np.broadcast(x, t).shape, np.float32)
-    top, off = np.zeros(z.shape, np.int8) - 1, np.zeros(z.shape, np.float32)
-    for m in range(3):
-        a = t + m * math.tau / 3
-        lean = .27 * math.tau / 1.5 * np.cos(a)
-        d = (x - .27 * np.sin(a)) / np.sqrt(1 + lean * lean) / CORD
-        h = np.where(np.abs(d) < 1, .17 * np.sin(2 * a) + CORD * np.sqrt(np.clip(1 - d * d, 0, 1)) + .17, 0)
-        k = h > z
-        z, top, off = np.where(k, h, z), np.where(k, m, top), np.where(k, d, off)
-    return z, top, off
+def chain():
+    """Eight chain stitches of thick yarn, no two alike: how high they stand, what they look like and where one sees through them.
+    x runs across from -.6 to .6, y along, in widths of the chain."""
+    w, h = 256, 1056
+    r = random.Random(5)
+    long = STITCHES * PITCH
+    X, Y = np.meshgrid(((np.arange(w) + .5) / w - .5) * 1.2, (np.arange(h) + .5) / h * long)
+    Z, tone, D, S = (np.zeros((h, w), np.float32) for _ in range(4))
+    for k in range(STITCHES):
+        wide, lean, thick, much = r.uniform(.25, .36), r.uniform(-.09, .09), r.uniform(.115, .15), r.uniform(.78, 1.18)
+        at, L = k * PITCH + r.uniform(-.05, .05), PITCH * r.uniform(1.5, 1.8)
+        kink = [r.uniform(-.04, .04) for _ in range(6)]
+        loop = spline([(lean * .3, 0, 0), (-wide * .75 + kink[0], L * .22, 0), (-wide + lean + kink[1], L * .5, 0), (-wide * .6 + lean + kink[2], L * .82, 0), (lean, L * .97, 0), (wide * .6 + lean + kink[3], L * .82, 0), (wide + lean + kink[4], L * .5, 0), (wide * .75 + kink[5], L * .22, 0)], .03, True)
+        n = len(loop)
+        for i, p in enumerate(loop):
+            t = p.y / L
+            top = .34 - .30 * t + .07 * math.sin(i / n * math.tau * 2)          # its point lies on the stitch before, its far end dives under the next
+            q = thick * (1 + .12 * math.sin(i * 1.3 + k))
+            for turn in (-long, 0, long):
+                y0 = at + p.y + turn
+                a, b = int((y0 - q) / long * h) - 1, int((y0 + q) / long * h) + 2
+                if b <= 0 or a >= h:
+                    continue
+                a, b = max(a, 0), min(b, h)
+                dx, dy = X[a:b] - p.x, Y[a:b] - y0
+                d2 = (dx * dx + dy * dy) / (q * q)
+                z = np.where(d2 < 1, top + q * np.sqrt(np.clip(1 - d2, 0, 1)), 0)
+                m = z > Z[a:b]
+                Z[a:b][m], tone[a:b][m], D[a:b][m], S[a:b][m] = z[m], much, np.sqrt(d2[m]), i * .9 + math.copysign(1, p.x) * (dx[m] - dy[m]) * 9
+    hit = Z > 0
+    twist, fuzz, old = .5 + .5 * np.sin(S * 2.1), noise(w, h, 60, 61, 2, (1, .25)), noise(w, h, 3, 62, 3, (1, .3))
+    deep = np.clip(Z / .45, 0, 1)
+    side = np.clip((np.roll(Z, 5, 0) - np.roll(Z, -5, 0)) * 2.2 + (np.roll(Z, -4, 1) - np.roll(Z, 4, 1)) * 1.2, -.3, .34)
+    t = tone * (.10 + .66 * deep ** 1.4) * (1 - .72 * D ** 3) * (.80 + .3 * twist) * (.80 + .4 * fuzz) * (.72 + .56 * old) * (1 + side)
+    return Z, np.clip(np.where(hit, t, .05) * 1.0, .02, 1), hit
 
 
-def wool():
-    """One repeat of a plait of thick yarn, its shade and its height: twisted threads on round cords, dark where cords dive under."""
-    w, h = 256, 384
-    X, T = np.meshgrid((np.arange(w) + .5) / w - .5, (np.arange(h) + .5) / h * math.tau)
-    X, T = X * 1.1, -T                                                         # rows run from the top
-    z, top, d = plait(X, T)
-    r = np.where(top >= 0, np.sqrt(np.clip(1 - d * d, 0, 1)), 0)
-    a = T + np.maximum(top, 0) * math.tau / 3
-    twist = .5 + .5 * np.sin(a * 11 + d * 3.2)                                 # the threads wind round each cord
-    fuzz = noise(w, h, 90, 61, 2)
-    deep = np.clip(z / .55, 0, 1)                                              # what lies low is dark
-    side = np.clip(.5 - .32 * d, 0, 1)
-    t = (.07 + .68 * deep ** 2) * (.24 + .76 * r) * (.72 + .5 * side) * (.84 + .28 * twist) * (.86 + .28 * fuzz)
-    return np.clip(np.where(top >= 0, t, .06) * .85, .03, 1), z + .02 * twist
+def stitches():
+    """The chain as a picture with holes, and its height."""
+    z, t, hit = chain()
+    return z, np.dstack([np.repeat(t[..., None], 3, 2), hit]).astype(np.float32), z + .015 * t
 
 
 def throw(name, path, n, colours, seed):
@@ -540,53 +606,54 @@ def throw(name, path, n, colours, seed):
     r = random.Random(seed)
     fn, length = path
     groups = {}
-    cuts = np.cumsum([0] + [r.uniform(.75, 1.25) for _ in range(n)])
+    tall, look, bump = stitches()
+    cuts = np.cumsum([0] + [r.uniform(.72, 1.28) for _ in range(n)])
     cuts = cuts / cuts[-1]
-    step, across = .0075, np.linspace(-.53, .53, 11)
+    step, across = .0072, np.linspace(-.6, .6, 13)
+    column = np.clip(((across / 1.2 + .5) * tall.shape[1]).astype(int), 0, tall.shape[1] - 1)
     for k in range(n):
         u, share = (cuts[k] + cuts[k + 1]) / 2, cuts[k + 1] - cuts[k]
-        L = length(u) + r.uniform(-.03, .025)
+        L = length(u) + r.uniform(-.07, .035)
         i, turn = k, r.uniform(.35, 1.2)                                       # the wool changes along a plait
-        sway, phase, last = r.uniform(0, 6), r.uniform(0, 6), None
+        sway, phase, last, lift, size = r.uniform(0, 6), r.uniform(0, 6), None, r.uniform(0, .008), r.uniform(1.0, 1.3)
         for q in range(int(L / step) + 1):
             s = q * step
             if s > turn:
                 i, turn = i + r.choice((3, 5, 8)), turn + r.uniform(.4, 1.1)
-            x = min(1, max(0, u + share * (.16 * math.sin(s * 11 + sway) + .10 * math.sin(s * 23 + sway * 3))))
+            x = min(1, max(0, u + share * (.30 * math.sin(s * 8 + sway) + .15 * math.sin(s * 21 + sway * 3))))
             p, along = fn(x, s), (fn(x, s + .02) - fn(x, max(0, s - .02))).normalized()
             side = fn(min(1, x + .02), s) - fn(max(0, x - .02), s)
-            wide = max(.036, side.length / (.04 if .02 < x < .98 else .02) * share) * 1.12
+            wide = max(.036, side.length / (.04 if .02 < x < .98 else .02) * share) * 1.16 * size * (1 + .10 * math.sin(s * 15 + sway * 2))
+            wide = min(wide, .078)
             side = (side - along * side.dot(along)).normalized()
             up = along.cross(side).normalized()
             c = colours[i % len(colours)]
             v, f, uv = groups.setdefault(c, ([], [], []))
-            high = plait(across, np.full(11, phase))[0]
-            end = min(1, (L - s) / .02)                                        # the hem is drawn together
-            g, ring = len(v), []
-            for a, h in zip(across, high):
-                body = math.sqrt(max(0, 1 - (a / .53) ** 2))                   # round as a whole, knobbly in detail
-                v.append(p + side * (a * wide * (.55 + .45 * end) * (.90 + .22 * float(h))) + up * (.002 + wide * (.17 * body + .24 * float(h))))
-                uv.append((a / 1.1 + .5, phase / math.tau))
+            high = tall[int(phase / math.tau % 1 * tall.shape[0]) % tall.shape[0], column]
+            end = min(1, (L - s) / .035)                                       # the last loop is drawn together
+            g = len(v)
+            for a, hh in zip(across, high):
+                v.append(p + side * (a * wide * (.45 + .55 * end)) + up * (.003 + lift + wide * .62 * float(hh)))
+                uv.append((a / 1.2 + .5, 1 - phase / math.tau))
             if last and last[0] == c:
                 e = last[1]
-                f += [(e + j, e + j + 1, g + j + 1, g + j) for j in range(10)]
+                f += [(e + j, e + j + 1, g + j + 1, g + j) for j in range(12)]
             elif last:                                                         # the new wool is tied on where the old one ends
                 v0, f0, uv0 = groups[last[0]]
                 g0 = len(v0)
                 v0 += [Vector(p_) for p_ in v[g:]]
                 uv0 += uv[g:]
-                f0 += [(last[1] + j, last[1] + j + 1, g0 + j + 1, g0 + j) for j in range(10)]
+                f0 += [(last[1] + j, last[1] + j + 1, g0 + j + 1, g0 + j) for j in range(12)]
             last = (c, g)
-            phase += step * math.tau / (wide * r.uniform(1.35, 1.65))
-    shade, tall = wool()
+            phase += step * math.tau / (wide * STITCHES * PITCH * (1 + .22 * math.sin(s * 13 + sway * 5)))
     obs = []
     for c, (v, f, uv) in groups.items():
-        o = put(name, v, f, mat('yarn-knit-' + c, KNIT[c], .95, tex=shade, height=tall, depth=5, size=1, sheen=.2), smooth=True)
+        o = put(name, v, f, mat('yarn-knit-' + c, tex=np.dstack([look[..., :3] * 2.15 * np.array(linear_free(KNIT[c]), np.float32), look[..., 3]]), rough=.95, height=bump, depth=9, size=1, sheen=.2), smooth=True)
         layer = o.data.uv_layers['UVMap'].data
         for l in o.data.loops:
             layer[l.index].uv = uv[l.vertex_index]
         obs.append(o)
-    obs.append(cloth(name, mat('under'), lambda u, v: fn(u, v * length(u) * .97), 12, 60))
+    obs.append(cloth(name, mat('under'), lambda u, v: fn(.04 + .92 * u, v * (length(u) - .14)), 12, 60))
     return join(name, obs)
 
 
@@ -656,7 +723,7 @@ def throws():
         p.z += abs(wob(u, s, .006, 2)) + (.014 * math.sin(u * 17 + s * 5) if .95 < s < 1.7 else 0)
         return p
     under = [bpy.data.objects['sofa']]
-    throw('throw', drape((f, lambda u: back(u)[0] - .02 - .27 * u ** 1.4 - .02 * math.sin(u * 13)), under), 14, ['rust', 'cream', 'plum', 'sun', 'moss', 'red', 'sea', 'sun', 'slate', 'plum', 'rust', 'sun', 'sea', 'slate'], 1)
+    throw('throw', drape((f, lambda u: back(u)[0] - .02 - .27 * u ** 1.4 - .02 * math.sin(u * 13)), under), 14, ['red', 'cream', 'plum', 'slate', 'sun', 'moss', 'rust', 'red', 'plum', 'cream', 'sun', 'sea', 'rust', 'slate'], 1)
 
     def arm(u):
         y = -.62 - .66 * u
@@ -704,12 +771,12 @@ def guitar():
             parts.append(lathe('g', m('ivory'), [(0, 0), (.0035, 0)], 10, (0, (y + bridge + scale * 2 ** (-(k - 1) / 12)) / 2, .1073)))
     parts.append(box('g', m('ivory'), (-.0215, nut, .1), (.0215, nut + .005, .1095)))
     head = [(-.0215, 0), (.0215, 0), (.033, .035), (.036, .165), (.02, .178), (0, .172), (-.02, .178), (-.036, .165), (-.033, .035)]
-    hd = [slab('h', m('mahogany'), head, .016, .002, at=(0, 0, -.006))]
+    hd = [rimmed(slab('h', m('head'), head, .016, .0025, at=(0, 0, -.006)), m('head-rim'))]
     for s in (-1, 1):
         for k in range(3):
             y = .05 + k * .042
             hd += [lathe('h', m('steel'), [(0, .024), (.004, .024), (.004, .0), (0, 0)], 10, (s * .021, y, 0)), tube('h', m('steel'), [(s * .03, y, .003), (s * .05, y, .003)], .0032, 6),
-                   ball('h', m('chrome'), .0095, (s * .056, y, .003), (1, .75, .5), 8)]
+                   ball('h', m('pegs'), .0095, (s * .056, y, .003), (1, .75, .5), 8)]
     move(hd, (0, nut + .004, .096), (-12, 0, 0))
     parts += hd
     for k in range(6):
@@ -740,25 +807,32 @@ def guitar():
 def table():
     m = mat('walnut')
     x0, x1, y0, y1 = -2.94, -1.73, -2.955, -2.18
-    ps = [box('t', m, (x0, y0, .388), (x1, y1, .42), .006, 2), box('t', m, (x0 + .07, y0 + .07, .345), (x1 - .07, y1 - .07, .389), .003)]
+    rim = mat('walnut-rim')
+    ps = [rimmed(box('t', m, (x0, y0, .386), (x1, y1, .42), .0045, 2, along='x'), rim), box('t', m, (x0 + .07, y0 + .07, .345), (x1 - .07, y1 - .07, .387), .003)]
     for x, sx in ((x0 + .12, -1), (x1 - .12, 1)):
-        for y, sy in ((y0 + .12, -1), (y1 - .12, 1)):
-            ps.append(tube('t', mat('leg'), [(x, y, .385), (x + sx * .055, y + sy * .045, 0)], [.029, .0155], 14))
+        for y, sy in ((y0 + .12, -1), (y1 - .12, 1)):                          # square legs that taper and lean out
+            o = box('t', mat('leg'), (-1, -1, 0), (1, 1, 1))
+            for v in o.data.vertices:
+                k = .026 if v.co.z > .5 else .0155
+                v.co = (x + v.co.x * k + (0 if v.co.z > .5 else sx * .055), y + v.co.y * k + (0 if v.co.z > .5 else sy * .045), v.co.z * .386)
+            bevel(o, .0035, 2)
+            lay(o, along='z')
+            ps.append(rimmed(o, mat('leg-rim', '#74513a', .45)))
     t = join('table', ps)
     mark(t, use='table', part='table', top=.42)
     f = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
     z, turn = .42, 4
     for i, (w, d, h, text, dx, a) in enumerate(((.345, .235, .043, 'NONLINEAR DYNAMICS', 0, 3), (.325, .225, .044, 'ELECTRICITY & MATERIALS', -.004, 1), (.305, .21, .034, 'THE LONG WAY HOME', .012, 5), (.29, .2, .032, 'FIELD NOTES', .0, 1))):
         c = mat(f'book{i}')
-        o = [box('b', c, (-w / 2, -d / 2, 0), (w / 2, d / 2, .0035), .001), box('b', c, (-w / 2, -d / 2, h - .0035), (w / 2, d / 2, h), .001),
+        o = [box('b', c, (-w / 2, -d / 2, 0), (w / 2, d / 2, .0035), .001), rimmed(box('b', c, (-w / 2, -d / 2, h - .0035), (w / 2, d / 2, h), .0016), mat(f'book{i}-rim', ('#56708a', '#8d8268', '#c8644c', '#9d98b4')[i], .5)),
              tube('b', c, [(-w / 2, -d / 2 + .004, h / 2), (w / 2, -d / 2 + .004, h / 2)], h / 2, 12), box('b', mat('paper'), (-w / 2 + .004, -d / 2 + .006, .0035), (w / 2 - .005, d / 2 - .006, h - .0035)),
              ]
         o[2].scale = (1, .35, 1)
         o[2].location.y = (-d / 2 + .004) * .65
-        t_ = words('b', mat('gilt'), text, min(.024, w / len(text) * 1.15), (-.02, -d / 2 - h * .5 * .35 + .0035, h / 2), (90, 0, 0), .0006, f)
+        t_ = words('b', mat('gilt-dim' if i else 'gilt'), text, min(.024, w / len(text) * 1.15), (-.02, -d / 2 - h * .5 * .35 + .0035, h / 2), (90, 0, 0), .0006, f)
         o.append(t_)
         if i == 3:
-            o.append(words('b', mat('gilt'), text, .022, (0, .02, h + .0002), (0, 0, 0), .0004, f))
+            o.append(words('b', mat('gilt-dim'), text, .022, (0, .02, h + .0002), (0, 0, 0), .0004, f))
         b = join(f'book-{i}', o)
         b.location, b.rotation_euler = (-2.285 + dx, -2.715, z), (0, 0, math.radians(a + turn - 90))
         mark(b, use='read', part=f'book-{i}')
@@ -773,14 +847,16 @@ def rug():
     v, f = [], []
     for s, x in ((-1, x0), (1, x1)):
         y = y0 + .01
+        v += [(x - s * .004, y0, .0125), (x + s * .016, y0, .009), (x + s * .016, y1, .009), (x - s * .004, y1, .0125)]
+        f.append((len(v) - 4, len(v) - 3, len(v) - 2, len(v) - 1))
         while y < y1:
             bend, ln = r.gauss(0, .012), r.uniform(.055, .085)
             k = len(v)
             for t in (0, .5, 1):
                 for w in (-1, 1):
-                    v.append((x + s * ln * t, y + bend * t * t + w * .0045 * (1 - t * .5), .009 - .006 * t))
+                    v.append((x + s * ln * t, y + bend * t * t + w * .0062 * (1 - t * .35), .010 - .006 * t))
             f += [(k, k + 1, k + 3, k + 2), (k + 2, k + 3, k + 5, k + 4)]
-            y += r.uniform(.013, .019)
+            y += r.uniform(.013, .0165)
     put('fringe', v, f, mat('fringe'))
 
 
@@ -788,7 +864,7 @@ def lamp():
     m = mat('black')
     x, y = -3.50, -.50
     top = VIEW.on(20, 122, 'y', y).z
-    ps = [lathe('p', m, [(0, 0), (.15, 0), (.152, .012), (.13, .022), (.03, .028), (.012, .05), (0, .05)], 40, (x, y, 0)),
+    ps = [lathe('p', m, [(0, 0), (.15, 0), (.152, .012), (.13, .022), (.03, .028), (.012, .05), (0, .05)], 64, (x, y, 0)),
           tube('p', m, [(x, y, .03), (x, y, top - .02)] + spline([(x, y, top - .02), (x + .01, y - .005, top + .015), (x + .05, y - .02, top + .025), (x + .11, y - .05, top + .01)], .02)[1:], .011, 12)]
     # the shade, from the painting: neck at (75, 90), mouth centred on (100, 178)
     d = VIEW.at.y - y
@@ -809,11 +885,16 @@ def lamp():
     M = Matrix.Translation(a) @ ax.to_track_quat('Z', 'Y').to_matrix().to_4x4()
     sh.matrix_world = M
     ps.append(sh)
+    lip = lathe('p', mat('lamp-edge', '#8f7a66', .35), [(.1475, ln - .003), (.1505, ln + .001), (.1525, ln - .003)], 64)
+    lip.matrix_world = M
+    ps.append(lip)
+    ps.append(tube('p', mat('lamp-edge'), [(x - .003, y - .0100, .06), (x - .003, y - .0100, top - .03)], .0026, 6))              # the light that runs down its pole
+    ps.append(lathe('p', mat('lamp-edge'), [(.1495, .0135), (.1535, .0115), (.1495, .0095)], 64, (x, y, 0)))
     ps.append(tube('p', m, [(x + .09, y - .04, top + .012), a + ax * .04], .012, 10))
     L = join('floor-lamp', ps)
     mark(L, use='lamp', part='floor-lamp', at=[round(c, 3) for c in (a + ax * ln)])
-    bl = ball('lamp-bulb', mat('lamp-bulb'), .036, a + ax * (ln - .035))
-    point(a + ax * (ln - .055), 36, '#ffbe80', .03, 'floor-lamp')
+    bl = ball('lamp-bulb', mat('lamp-bulb'), .036, a + ax * (ln - .066))
+    point(a + ax * (ln - .075), 36, '#ffbe80', .03, 'floor-lamp')
     pool = VIEW.on(112, 206, 'y', -.17)                                                      # what the shade throws on the wall: an arc that begins under its rim
     spot(pool, pool + Vector((.02, .10, -1)), 30, '#ffb878', 134, .7, .05, 'floor-lamp-wall')
     return a, ax
@@ -912,8 +993,8 @@ def behind():
     mark(join('chair', ch), use='sit', part='chair', seats=[[-1.25, SOUTH + .88, .48]], face=180)
     # a rubber plant in the north-west corner
     px, py = WEST + .5, -.55
-    pl = [lathe('pl', m('yarn-cream'), [(0, 0), (.13, 0), (.17, .3), (.155, .3), (.14, .27), (0, .27)], 28, (px, py, 0))]
-    mat('leaf', '#2c4a35', .35, coat=.4)
+    pl = [lathe('pl', m('yarn-cream'), [(0, 0), (.13, 0), (.17, .3), (.155, .3), (.14, .27), (0, .27)], 56, (px, py, 0))]
+    mat('leaf', '#4b7450', .35, coat=.4)
     for i in range(26):
         z, a = .45 + i * .045, i * 2.4
         b, ln = Vector((px + math.cos(a) * .02, py + math.sin(a) * .02, z)), .26 - i * .003
@@ -993,7 +1074,7 @@ def behind():
     o += [cushion('ba', m('yarn-slate'), (.24, .24, .12), .9, .05, at=(WEST + .62, SOUTH + .24, .23), n=10, seed=3), ball('ba', m('yarn-red'), .055, (WEST + .57, SOUTH + .29, .30), seg=14), ball('ba', m('yarn-cream'), .05, (WEST + .69, SOUTH + .22, .30), seg=14)]
     join('wool-basket', o)
     # a paper lamp on the floor by the plant
-    o = [lathe('pa', m('shade'), [(.05, .03), (.10, .06), (.135, .13), (.14, .19), (.125, .26), (.085, .32), (.045, .345)], 36), lathe('pa', m('leg'), [(0, 0), (.06, 0), (.06, .025), (.05, .034), (0, .034)], 28)]
+    o = [lathe('pa', m('shade'), [(p.x, p.z) for p in spline([(.05, 0, .03), (.10, 0, .06), (.135, 0, .13), (.14, 0, .19), (.125, 0, .26), (.085, 0, .32), (.045, 0, .345)], .018)], 64), lathe('pa', m('leg'), [(0, 0), (.06, 0), (.06, .025), (.05, .034), (0, .034)], 56)]
     lay(o[0], lambda p, n: (.5, (p.z - .03) / .32))
     o = join('paper-lamp', o)
     o.location = (WEST + .46, -1.12, 0)
@@ -1013,6 +1094,9 @@ def lights():
     area((.35, -2.2, 1.0), (-3, -2, .5), (.7, .9), 2.5, '#ff6fc0', 'neon')
     area((-4.2, -4.2, 2.1), (-2, -1.2, .3), (2.6, 1.3), 62, '#b0aba4', 'fill')                 # clear of the ceiling, or it draws a line there
     area((-3.6, -3.6, 2.60), (-3.6, -3.6, 0), (3.6, 3.0), 46, '#b0a89e', 'fill-room')
+    area((-.12, -1.60, 1.75), (-1.0, -.95, .55), (.5, .9), 24, '#8fb4e6', 'evening')            # the window's own light on the arm, the seat's end and the curtain
+    area((-.14, -2.55, 1.25), (-1.95, -2.55, .42), (.7, .5), 5, '#a690dc', 'evening-table')                  # and violet on the table's near end
+    area((-5.0, -4.6, 2.55), (-5.0, -4.6, 0), (1.6, 1.2), 14, '#b0a89e', 'fill-back')
     sky('#3d3d46', .22)
 
 

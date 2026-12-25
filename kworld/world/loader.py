@@ -204,6 +204,15 @@ def check_references(bundle: WorldBundle) -> None:
         for ref in md.links:
             if not any(ref in by_id for by_id in bundle.entities.values()):
                 P.append(Problem("warning", f"media {md.id}", f"links to {ref!r}, which isn't in this world"))
+    settings: dict[str, str] = {}
+    for mv in bundle.entities.get("move", {}).values():
+        where = f"moves/{mv.id}.yaml"
+        for who in mv.who:
+            need(where, who, "character", "who")
+        for at in mv.places:
+            need(where, at, "location", "place")
+        if mv.builtin and settings.setdefault(mv.builtin, mv.id) != mv.id:
+            P.append(Problem("warning", where, f"{settings[mv.builtin]!r} already has the settings for {mv.builtin!r}"))
     for g in bundle.entities["group"].values():
         where = f"group {g.id}"
         need(where, g.home, "location", "home")

@@ -4,6 +4,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { leaves, looking, moved, pair, seats, thingOf } from './marks.js'
 import { BODY, CELL, isOpen, keepReachable, nearest } from './nav.js'
 import { makePlace, triangles } from './place.js'
+import { outlook } from './outlook.js'
+import { skyDome } from './render/sky.js'
 import { makeThing } from './things.js'
 
 // Places modelled at full size (tools/world3d/areas). Their light is baked into a picture, so a room full
@@ -15,18 +17,21 @@ const PI = Math.PI, HERE = `${import.meta.env?.BASE_URL ?? '/'}areas/`
 // shadows, `tone` how strong the colours, `shine` how much lamps glint, `ripple` how rough the wet is, `glint` how far
 // street lamps show in it, `glow` more or less light from what shines by itself, `air` its haze and rain, `probe` where
 // its reflections are caught from. `dark`: how much colour the darks keep, how dark they are, and below what light they
-// count as dark. `mirror`: the surfaces that show the place upside down, how far they smear it, how much bumps bend it.
+// count as dark. `mirror`: the surfaces that show the place upside down, how far they smear it (`reach`), how much
+// bumps bend it (`bend`), how much light the edges of stones gather (`rim`) and how much of the picture
+// rough parts such as joints lose (`cut`).
 // `gloss`: surfaces that catch the windows and lamps, as [times as rough, how much they mirror straight on, how much of that
 // is kept in dark corners, how many times as strong as in truth (paintings are generous)].
+// `hide`: surfaces of the model that are not drawn (the renderer's own rain replaced the modelled streaks).
 const LOOK = {
-  'john-lucia-lounge': { gloss: { walnut: [0.9, 0.07, 1, 2], book3: [0.6, 0.09, 1, 2.5], floor: [0.9, 0.05, 0.6, 2] }, surface: 'wood', exposure: 0.8, deep: 1.1, tone: 0.84, glow: { shade: 0.3, 'white-in': 1.8 } },
-  library: { gloss: { top: [0.75, 0.05, 0.4, 2] }, blur: { from: 4, to: 10, max: 0.003 }, surface: 'wood', mirror: { of: ['floor'], f0: 0.07 }, exposure: 0.62, deep: 1.2, dark: [0.4, 0.85, 0.08], glow: { city: 0.74 }, bed: { echo: 0.24, loops: { room: 1 } } },
-  'campus-cafe': { gloss: { table: [0.8, 0.09, 1, 3], 'table-far': [0.7, 0.14, 1, 4], floor: [0.9, 0.08, 0.9, 2.6] }, surface: 'wood', mirror: { of: ['stone'], f0: 0.33, reach: 0.3, bend: 0 }, exposure: 0.86, deep: 1, glow: { quad: 0.8, paving: 0.55, edge: 2.2, chrome: 2.4, steel: 1.7, head: 1.3 }, bed: { echo: 0.2, loops: { room: 0.8, crowd: 0.8, fridge: 0.3 } } },
-  'food-court': { gloss: { table: [0.9, 0.05, 0.9, 1.4] }, blur: { from: 4, to: 10, max: 0.005 }, surface: 'tile', mirror: { of: ['floor'], f0: 0.07 }, exposure: 0.86, deep: 1.15, dark: [0.4, 0.9, 0.08], bed: { echo: 0.34, loops: { room: 0.6, crowd: 1, fridge: 0.3 } } },
-  'shopping-mall': { gloss: { panel: [0.75, 0.07, 0.5, 1.5], band: [0.75, 0.07, 0.5, 1.5], pilaster: [0.75, 0.07, 0.5, 1.5] }, blur: { from: 10, to: 34, max: 0.005 }, surface: 'tile', mirror: { of: ['floor'], reach: 0.45, bend: 0.6, f0: 0.36 }, exposure: 1, deep: 1.12, glow: { sky: 0.6 }, bed: { echo: 0.4, loops: { room: 0.6, crowd: 1 } } },
-  university: { surface: 'wet', mirror: { of: ['paving'], reach: 0.9, bend: 0.1, f0: 0.38 }, exposure: 0.7, shine: 0.25, dark: [0.75, 0.88, 0.08], glow: { sky: 0.85, tube: 1.6 }, air: { lamp: 0.001, fog: 0.0015, rain: 0.25 } },
-  'shannon-world': { surface: 'wet', blur: { from: 60, to: 320, max: 0.0016 }, mirror: { of: ['road'], f0: 0.38, reach: 0.4, bend: 0.35 }, exposure: 0.98, deep: 0.62, dark: [0.85, 0.92, 0.09], shine: 0.5, ripple: 1.4, glint: 0.045, probe: [0, 4, 4], glow: { lights: 0.7, towers: 0.5, far: 0.24, sky: 0.6, lens: 2.2, panes: 0.8 }, air: { lamp: 0.0001, fog: 0.0002, rain: 0.25 } },
-  'john-lucia-home': { blur: { from: 12, to: 45, max: 0.003 }, surface: 'wet', mirror: { of: ['lane'] }, gloss: { brick: [0.6, 0.05, 1, 2], slate: [0.7, 0.06, 1, 2], vroof: [0.7, 0.06, 1, 2], kerb: [0.8, 0.08, 1, 2], chrome: [1, 0.3, 1, 2] }, exposure: 0.81, deep: 1, dark: [0.7, 0.85, 0.08], shine: 1, glow: { halo: 2.2, sky: 1.5, lantern: 1.6 }, air: { lamp: 0.0004, fog: 0.0012, rain: 0.15 } },
+  'john-lucia-lounge': { gloss: { walnut: [1.7, 0.08, 1, 3.4], book3: [0.6, 0.09, 1, 4], teal: [0.75, 0.05, 1, 3], floor: [0.9, 0.05, 0.6, 2] }, surface: 'wood', exposure: 0.8, deep: 1.1, tone: 0.86, glow: { shade: 0.3, 'white-in': 1.8, bulb: 0.4, city: 0.85 } },
+  library: { gloss: { top: [0.6, 0.08, 0.6, 2.5] }, blur: { from: 4, to: 10, max: 0.0025 }, surface: 'wood', mirror: { of: ['floor'], f0: 0.14 }, exposure: 0.62, deep: 1.2, dark: [0.4, 0.85, 0.08], shine: 1.2, air: { lamp: 0.001 }, glow: { city: 0.74 }, bed: { echo: 0.24, loops: { room: 1 } } },
+  'campus-cafe': { gloss: { table: [0.8, 0.09, 1, 3], 'table-far': [0.7, 0.16, 1, 4], 'table-left': [0.7, 0.14, 1, 3], floor: [0.62, 0.2, 0.9, 4] }, surface: 'wood', mirror: { of: ['stone'], f0: 0.33, reach: 0.3, bend: 0 }, exposure: 0.84, deep: 1, glow: { quad: 0.82, paving: 0.55, edge: 2.2, chrome: 2.4, steel: 1.7, head: 0.85 }, bed: { echo: 0.2, loops: { room: 0.8, crowd: 0.8, fridge: 0.3 } } },
+  'food-court': { gloss: { table: [0.8, 0.08, 0.9, 2], seat: [1, 0.04, 0.4, 1] }, blur: { from: 4, to: 10, max: 0.0035 }, surface: 'tile', mirror: { of: ['floor'], f0: 0.06, reach: 0.9 }, exposure: 0.86, deep: 1.15, dark: [0.4, 0.9, 0.08], air: { lamp: 0.0015 }, bed: { echo: 0.34, loops: { room: 0.6, crowd: 1, fridge: 0.3 } } },
+  'shopping-mall': { gloss: { panel: [0.75, 0.07, 0.5, 1.5], band: [0.75, 0.07, 0.5, 1.5], pilaster: [0.75, 0.07, 0.5, 1.5] }, blur: { from: 7, to: 24, max: 0.005 }, surface: 'tile', mirror: { of: ['floor'], reach: 0.6, bend: 0.13, cut: 0.45, f0: 0.54 }, exposure: 1, deep: 1.12, glow: { sky: 0.6 }, bed: { echo: 0.4, loops: { room: 0.6, crowd: 1 } } },
+  university: { hide: ['streaks'], surface: 'wet', mirror: { of: ['paving'], reach: 0.6, bend: 0.3, rim: 0.2, cut: 0.7, f0: 0.62 }, exposure: 0.7, shine: 0.25, dark: [0.75, 0.88, 0.08], glow: { sky: 0.85, tube: 1.6 }, air: { lamp: 0.001, fog: 0.0015, rain: 0.6 } },
+  'shannon-world': { surface: 'wet', blur: { from: 60, to: 320, max: 0.0016 }, mirror: { of: ['road'], f0: 0.6, reach: 0.4, bend: 0.35, rim: 0.8, cut: 0.35 }, exposure: 0.98, deep: 0.62, tone: 0.93, dark: [0.55, 0.84, 0.1], shine: 0.5, ripple: 1.4, glint: 0.04, probe: [0, 4, 4], gloss: { slabs: [1, 0.05, 0.8, 1.5] }, glow: { lights: 0.6, towers: 0.5, far: 0.38, sky: 0.6, lens: 3.2, panes: 0.8 }, air: { lamp: 0.0001, fog: 0.0002, rain: 0.7 } },
+  'john-lucia-home': { hide: ['streaks'], blur: { from: 12, to: 45, max: 0.003 }, surface: 'wet', mirror: { of: ['lane'], reach: 0.35, bend: 0.1, rim: 1.4, cut: 0.7 }, gloss: { brick: [0.6, 0.05, 1, 1.5], slate: [0.7, 0.06, 1, 1.3], vroof: [0.7, 0.06, 1, 1.4], kerb: [0.8, 0.08, 1, 2], chrome: [1, 0.3, 1, 2] }, exposure: 0.9, deep: 1, dark: [0.7, 0.85, 0.08], shine: 1, glow: { halo: 2.2, sky: 1.5, lantern: 1.6 }, air: { lamp: 0.0004, fog: 0.0012, rain: 0.7 } },
 }
 
 let known = null
@@ -77,11 +82,11 @@ const V = (a) => new THREE.Vector3(...a)
 const picture = (name) => new THREE.TextureLoader().loadAsync(HERE + name).then((t) => { t.flipY = false; t.channel = 1; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; return t })
 
 /** The modelled place `id`, or null when there is none. `exits` are the world's ways out of it. */
-export async function modelPlace({ id, name, exits = [] }) {
+export async function modelPlace({ id, name, exits = [], sky = null }) {
   if (!(await modelled()).has(id)) return null
   const file = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${HERE}${id}.glb`)
   const about = file.scene.userData, [light, lampLight] = await Promise.all([picture(about.light.map), about.light.lamps ? picture(about.light.lamps) : null])
-  return build({ id, name, exits, root: file.scene, about, light, lampLight })
+  return build({ id, name, exits, root: file.scene, about, light, lampLight, sky })
 }
 
 // -- surfaces -------------------------------------------------------------------------------------------
@@ -126,9 +131,12 @@ const MIRROR = `
   { vec4 q = uReflectMatrix*vec4(vKwW,1.); vec2 at = q.xy/q.w, tilt = (normal-(viewMatrix*vec4(0.,1.,0.,0.)).xyz).xy; float r = material.roughness, away = length(vViewPosition);
     at += tilt*kwMirror.y*vec2(.35,1.)/(1.+away*.12);
     float reach = kwMirror.x*r*(.35+.65/(1.+away*.15)), lod = 1.+r*4.; vec3 sum = vec3(0.); float all = 0.;
-    float wob = fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
+    float wob = fract(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))+kwTime*37.7)-.5;
     for(int i=-6;i<=6;i++){ float f = (float(i)+wob)/6., w = exp(-3.*f*f); sum += min(textureLod(uReflect,at+vec2(0.,f*reach),lod).rgb,vec3(60.))*w; all += w; }
-    float edge = smoothstep(-.02,.03,at.x)*smoothstep(1.02,.97,at.x); radiance = mix(radiance,sum/all,edge); }
+    float edge = smoothstep(-.02,.03,at.x)*smoothstep(1.02,.97,at.x); sum /= all;
+    // The worn edge of a stone leans every way, so it gathers light from all round: a thin bright line, far off too.
+    float rim = smoothstep(.04,.3,length(tilt)*(1.+min(away,30.)*.06)); vec3 round_ = textureLod(uReflect,clamp(at+vec2(0.,.12),.1,.9),6.).rgb;
+    sum = sum*(1.-kwMirror.w*smoothstep(.25,.6,r))+round_*kwMirror.z*rim; radiance = mix(radiance,sum,edge); }
   #endif`
 
 /** One material for a surface whose light is in the picture. */
@@ -139,7 +147,7 @@ function bake(m, room) {
     const n = room.uniforms.kwFrom?.value.length, g = (m.userData.f0 ?? 0) > 0.1 ? room.uniforms.kwGlint?.value.length : 0
     if (m.userData.mirror) Object.assign(sh.uniforms, room.mirror)
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <lightmap_pars_fragment>', `#include <lightmap_pars_fragment>\n ${m.userData.mirror ? '#define KW_MIRROR\n uniform sampler2D uReflect; uniform mat4 uReflectMatrix; uniform vec2 kwMirror;' : ''}\n uniform float kwF0, kwKeep, kwGain, kwDeep, kwShine, kwTone; uniform vec3 kwDark;\n${n ? `#define KW_FROM ${n}\n uniform vec4 kwFrom[KW_FROM]; uniform float kwOn[KW_FROM], kwDim; uniform sampler2D kwLampMap;` : ''}${g ? `#define KW_GLINT ${g}\n uniform vec3 kwGlint[KW_GLINT], kwGlow[KW_GLINT];` : ''}`)
+      .replace('#include <lightmap_pars_fragment>', `#include <lightmap_pars_fragment>\n ${m.userData.mirror ? '#define KW_MIRROR\n uniform sampler2D uReflect; uniform mat4 uReflectMatrix; uniform vec4 kwMirror;' : ''}\n uniform float kwF0, kwKeep, kwGain, kwDeep, kwShine, kwTone; uniform vec3 kwDark;\n${n ? `#define KW_FROM ${n}\n uniform vec4 kwFrom[KW_FROM]; uniform float kwOn[KW_FROM], kwDim; uniform sampler2D kwLampMap;` : ''}${g ? `#define KW_GLINT ${g}\n uniform vec3 kwGlint[KW_GLINT], kwGlow[KW_GLINT];` : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb,${LUM})),diffuseColor.rgb,kwTone);`)
       // How much it mirrors when looked at straight on: a wet or polished floor more than most.
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n material.specularColor = vec3(kwF0); material.specularColorBlended = mix(material.specularColor,diffuseColor.rgb,metalnessFactor);`)
@@ -187,7 +195,7 @@ function dressed(root, room) {
 
 // -- the place -------------------------------------------------------------------------------------------
 
-function build({ id, name, exits, root, about, light, lampLight }) {
+function build({ id, name, exits, root, about, light, lampLight, sky }) {
   const look = LOOK[id] || {}, marks = [], parts = {}, glows = {}, lights = []
   root.updateMatrixWorld(true)
   root.traverse((o) => { if (o.userData.kw && !o.isMesh) marks.push([o, o.userData.kw]) })
@@ -200,9 +208,10 @@ function build({ id, name, exits, root, about, light, lampLight }) {
   const mirrors = []
   if (look.mirror) {
     root.traverse((o) => { if (o.isMesh && look.mirror.of.includes(o.material.name)) { o.material.userData.mirror = true; mirrors.push(o); if (look.mirror.f0) o.material.userData.f0 = look.mirror.f0 } })
-    room.mirror = { uReflect: { value: null }, uReflectMatrix: { value: new THREE.Matrix4() }, kwMirror: { value: new THREE.Vector2(look.mirror.reach ?? 0.5, look.mirror.bend ?? 0.25) } }
+    room.mirror = { uReflect: { value: null }, uReflectMatrix: { value: new THREE.Matrix4() }, kwMirror: { value: new THREE.Vector4(look.mirror.reach ?? 0.5, look.mirror.bend ?? 0.25, look.mirror.rim ?? 0, look.mirror.cut ?? 0) } }
   }
   if (look.gloss) root.traverse((o) => { const g = o.isMesh && look.gloss[o.material.name]; if (g && !o.material.userData.keep) { o.material.roughness *= g[0]; o.material.userData.f0 = g[1]; o.material.userData.keep = g[2]; o.material.userData.gain = g[3] } })
+  if (look.hide) root.traverse((o) => { if (o.isMesh && look.hide.includes(o.material.name)) o.visible = false })
   const mats = dressed(root, room)
   for (const m of mats) m.emissiveIntensity *= look.glow?.[m.name] ?? 1
   if (look.ripple) for (const m of mats) if (m.normalMap && m.userData.f0 > 0.1) m.normalScale.multiplyScalar(look.ripple)
@@ -256,7 +265,7 @@ function build({ id, name, exits, root, about, light, lampLight }) {
   // Ways the world knows and the model does not: a plain door against a free bit of wall.
   const lost = list.filter((e) => !e.mark)
   if (lost.length) {
-    const more = lost.reduce((got, { mark, ...e }) => { void mark; const at = freeWall(place, solids, got, about.outside); return at ? [...got, { ...e, kind: about.outside ? 'path' : 'hinge', at }] : got }, [])
+    const more = lost.reduce((got, { mark, ...e }) => { void mark; const at = freeWall(place, got, about.outside); return at ? [...got, { ...e, kind: about.outside ? 'path' : 'hinge', at }] : got }, [])
     for (const e of place.exits) e.group.removeFromParent()
     place = make(more)
   }
@@ -298,10 +307,14 @@ function build({ id, name, exits, root, about, light, lampLight }) {
 
   Object.assign(place, {
     lamps, ticks: [], view, walls: about.walls || null, probe: look.probe || middle(place, about, view), look: { fill: 1, exposure: look.exposure || 1, blur: look.blur || null }, wetness: 0,
-    air: about.outside ? { lamp: 0.012 * Math.min(1, 30 / Math.max(1, ...lamps.map((l) => l.userData.full))), fog: 0.012, fall: 0.25, rain: 1, start: 3, color: new THREE.Color(0x15131c), ...look.air } : { lamp: 0.0035 },
+    air: about.outside ? { lamp: 0.012 * Math.min(1, 30 / Math.max(1, ...lamps.map((l) => l.userData.full))), fog: 0.012, fall: 0.25, rain: 1, start: 3, color: new THREE.Color(0x15131c), ...look.air } : { lamp: 0.0035, ...look.air },
     free() { root.traverse((o) => { o.geometry?.dispose() }); for (const s of solids) s.geometry.dispose(); light.dispose(); lampLight?.dispose(); for (const m of mats) { for (const t of [m.map, m.normalMap, m.roughnessMap, m.emissiveMap]) t?.dispose(); m.dispose() } },
   })
   if (mirrors.length) place.model = { wet: mirrors, level: Math.max(...mirrors.map((o) => new THREE.Box3().setFromObject(o).max.y)), uniforms: room.mirror }
+  // The world's own sky stands behind the painted one, for when that is not the hour or the weather.
+  place.sunlit = 1.5
+  outlook(place, { outside: !!about.outside, sky: true })
+  if (sky) root.add(skyDome(sky))
   return place
 }
 
@@ -374,11 +387,11 @@ function middle(place, about, view) {
 }
 
 /** A flat bit of wall with room in front of it, for a door the model does not have. */
-function freeWall(place, solids, taken, outside) {
-  const g = place.grid, ray = new THREE.Raycaster(), d = new THREE.Vector3(), side = new THREE.Vector3(), o = new THREE.Vector3()
+function freeWall(place, taken, outside) {
+  const g = place.grid, d = new THREE.Vector3(), side = new THREE.Vector3(), o = new THREE.Vector3()
   const others = [...place.exits.map((e) => e.at), ...taken.map((e) => e.at)], sp = place.spawn.at
   let best = null
-  const hit = (x, y, z) => { ray.set(o.set(x, y, z), d); ray.far = 2.2; const h = ray.intersectObjects(solids, false)[0]; return h ? h.distance : null }
+  const hit = (x, y, z) => { const l = place.sight.distance(o.set(x, y, z), d, 0, 2.2); return l < Infinity ? l : null }
   for (let z = 4; z < g.h - 4; z += 5) for (let x = 4; x < g.w - 4; x += 5) {
     if (!g.open[z * g.w + x]) continue
     const X = g.x + (x + 0.5) * CELL, Z = g.z + (z + 0.5) * CELL

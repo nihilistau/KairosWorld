@@ -1,0 +1,162 @@
+id: move-twirl
+name: Twirl
+length: 2.2
+keys:
+- t: 0.0
+  pose:
+    hLx: 0.24
+    hLy: 0.8
+    hLz: 0.06
+    hRx: -0.24
+    hRy: 0.8
+    hRz: 0.06
+    eL: 0.25
+    eR: 0.25
+    chest.y: 0.0
+    hipY: 0.0
+    spin: 0.0
+    fLx: 0.1
+    fRx: -0.1
+    fLz: 0.0
+    fRz: 0.0
+    pL: 0.0
+    pR: 0.0
+    fLy: 0.0
+    fRy: 0.0
+    smile: 0.0
+    head.y: 0.0
+    head.x: 0.0
+    kL: 0.08
+- t: 0.35
+  pose:
+    hLx: 0.42
+    hLy: 1.12
+    hLz: 0.28
+    hRx: -0.42
+    hRy: 1.12
+    hRz: 0.28
+    eL: 0.8
+    eR: 0.8
+    chest.y: 0.45
+    hipY: -0.05
+    spin: 0.35
+    fLx: 0.07
+    fRx: -0.07
+    fLz: 0.04
+    fRz: -0.04
+    pL: 0.0
+    pR: 0.0
+    fLy: 0.0
+    fRy: 0.0
+    smile: 0.5
+    head.y: -0.3
+    head.x: 0.0
+    kL: 0.15
+- t: 0.75
+  pose:
+    hLx: 0.2
+    hLy: 1.3
+    hLz: 0.26
+    hRx: -0.2
+    hRy: 1.3
+    hRz: 0.26
+    eL: 0.8
+    eR: 0.8
+    chest.y: -0.1
+    hipY: 0.05
+    spin: -1.6
+    fLx: 0.0736
+    fRx: -0.0736
+    fLz: 0.0352
+    fRz: -0.18
+    pL: 0.7
+    pR: 0.9
+    fLy: 0.06
+    fRy: 0.3
+    smile: 0.9
+    head.y: 0.35
+    head.x: 0.0
+    kL: 0.1416
+- t: 1.3
+  pose:
+    hLx: 0.16
+    hLy: 1.36
+    hLz: 0.24
+    hRx: -0.16
+    hRy: 1.36
+    hRz: 0.24
+    eL: 0.8
+    eR: 0.8
+    chest.y: -0.1
+    hipY: 0.05
+    spin: -5.2
+    fLx: 0.0845
+    fRx: -0.0845
+    fLz: 0.0207
+    fRz: -0.18
+    pL: 0.7
+    pR: 0.9
+    fLy: 0.06
+    fRy: 0.3
+    smile: 1.0
+    head.y: 0.2
+    head.x: 0.0
+    kL: 0.1161
+- t: 1.65
+  pose:
+    hLx: 0.45
+    hLy: 1.05
+    hLz: 0.16
+    hRx: -0.45
+    hRy: 1.05
+    hRz: 0.16
+    eL: 0.8
+    eR: 0.8
+    chest.y: 0.0
+    hipY: -0.04
+    spin: -6.2832
+    fLx: 0.0921
+    fRx: -0.0921
+    fLz: 0.0105
+    fRz: 0.1
+    pL: 0.0
+    pR: 0.0
+    fLy: 0.0
+    fRy: 0.0
+    smile: 1.0
+    head.y: 0.0
+    head.x: -0.05
+    kL: 0.0983
+- t: 2.2
+  pose:
+    hLx: 0.24
+    hLy: 0.8
+    hLz: 0.06
+    hRx: -0.24
+    hRy: 0.8
+    hRz: 0.06
+    eL: 0.25
+    eR: 0.25
+    chest.y: 0.0
+    hipY: 0.0
+    spin: -6.2832
+    fLx: 0.1
+    fRx: -0.1
+    fLz: 0.0
+    fRz: 0.0
+    pL: 0.0
+    pR: 0.0
+    fLy: 0.0
+    fRy: 0.0
+    smile: 0.0
+    head.y: 0.0
+    head.x: 0.0
+    kL: 0.08
+keywords:
+- twirls
+- does a twirl
+- spins around
+heard:
+- give me a twirl
+- do a twirl
+menu: true

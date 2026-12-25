@@ -5,6 +5,7 @@ export const APPS = [
   { id: 'chat', label: 'Chat', glyph: '💬', live: true },
   { id: 'map', label: 'Map', glyph: '🗺', live: true },
   { id: 'characters', label: 'Characters', glyph: '👤', live: true },
+  { id: 'moves', label: 'Movements', short: 'Moves', glyph: '🤸', live: true },
   { id: 'relationships', label: 'Relationships', short: 'People', glyph: '🔗', live: true },
   { id: 'locations', label: 'Locations', glyph: '🏠', live: true },
   { id: 'objects', label: 'Objects', glyph: '🎁', live: true },

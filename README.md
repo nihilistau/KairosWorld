@@ -1,23 +1,105 @@
 # Kairos-World
 
-A companion world that runs on your own PC. It holds characters, places, objects and events,
-and everything in it can be edited, saved, exported and imported. You are a character too, so
-everyone treats you and each other the same way.
+**A living world that runs on your own PC.** The people in it have a home, a day of their own, opinions, and a
+memory of what happened between you. Talk to them in a room with pictures, or walk in and join them in 3D.
 
-The first world is **Shannon**: Shannon and you at home, with John and Lucia nearby, a shopping
-mall and a university. You start as Alex, a placeholder. Rename yourself and anyone else, and make
-the people, rooms, things, pictures, events and stories your own.
+![The lounge room in 2.0: Shannon and Lucia on the sofa, John at the bookshelf, and the patio outside](docs/images/lounge.webp)
+
+You are a character too, so everyone treats you and each other the same way. The first world is **Shannon**: Shannon
+and you at home, with John and Lucia nearby, a shopping mall and a university. You start as Alex, a placeholder.
+Rename yourself and anyone else, and make the people, rooms, things, pictures, events and stories your own.
+
+[Install](#install) · [Features](#features) · [Making it yours](#making-it-yours) · [For developers](#run-it-by-hand)
+
+## Two ways in
+
+**The original** keeps the room, the people and the chat side by side, with a window for everything you can edit.
+
+![The original interface: the lounge room in 3D, portraits of who is here, and the chat](docs/images/original.webp)
+
+**2.0** puts you inside. Walk about in first person or fly a free camera, open doors, sit down, use what's there, and
+talk to whoever is in the room. Switch between the two whenever you like; it is the same world.
+
+| | |
+| --- | --- |
+| ![The kitchen on a sunny afternoon](docs/images/kitchen.webp) | ![The pool in the backyard](docs/images/pool.webp) |
+| ![Inside the shopping mall](docs/images/mall.webp) | ![The university courtyard in bloom](docs/images/university.webp) |
+
+## Change the world by asking
+
+"Add a Christmas tree." "Put Lucia in a red velvet dress." "Make it snow." Press **C** in 2.0 and say it in plain words,
+or press **B** to pick from pictures. Undo takes it back.
+
+![The same lounge after asking for a Christmas tree, a red velvet dress and snow](docs/images/asking.webp)
+
+![Browse: furniture, clothes and other things to add, in any colour](docs/images/browse.webp)
+
+## The map
+
+The neighbourhood is a model you can turn and zoom, from the street blocks down to the rooms of the house. It shows
+who is where. Pick a place to go there.
+
+![The map: the neighbourhood as street blocks, with everyone at home](docs/images/map.webp)
+
+## Make them move your way
+
+**Movements** shows every gesture and action on the person's own figure. Pose them by pulling a hand or a foot, line the
+poses up in time, and say when it happens: on a word, in a mood, when you come in, or when you ask.
+
+![The Movements editor, with Shannon waving](docs/images/movements.webp)
+
+## Edit everything
+
+People, relationships, places, objects, events, stories, memories and pictures each have an editor. Every change is
+logged and can be undone, and it all lives in plain files you can read.
+
+| | |
+| --- | --- |
+| ![The Characters editor](docs/images/characters.webp) | ![The Relationships editor](docs/images/relationships.webp) |
+
+## Features
+
+**The people**
+- They remember. Each person has their own memory of what happened, which fades, settles and can be read or corrected.
+- They hold their ground. Everyone has wants, opinions and lines they won't cross, and can say no.
+- Relationships run both ways and move with what you do: warmth, trust and familiarity, and what is still sore.
+- They have lives. Schedules, needs, moods, their own thoughts, and conversations when you aren't there.
+- They talk to each other. Up to three answer in a turn, and news travels by gossip.
+
+**The world**
+- A clock that follows yours, pauses or skips ahead, with day, night and weather in 2.0.
+- A house with 16 modelled places, eight more around the neighbourhood, and a furnished room for any place you add.
+- Events, and stories with a beginning, a middle and an end, that play out in the world.
+- More than one world, and more than one player on the same PC. You can play as anyone.
+
+**2.0**
+- First person or free camera, with doors, taps, lamps, seats and beds that work.
+- 125 things to add, and outfits to change into, in any colour, pattern or fabric.
+- Your own gestures and actions, made in the Movements editor.
+- Its own renderer, with picture levels from low to ultra. It runs in a browser with WebGL 2.
+
+**Yours**
+- It runs on your PC with a local model. Nothing you say leaves it, unless you choose a model on a server.
+- Setup looks at your computer, suggests a model that suits it, and fetches it for you.
+- Export and import worlds, people and places, undo your edits, and pick from two skins or make your own.
+- Free and open source under the MIT licence.
+
+Good to know: clothes, movements and weather you ask for show in 2.0, not in the original's 3D views. Voices in 2.0 are
+made-up sounds rather than speech.
 
 ## Install
 
-**Windows.** Download the zip from Releases, unpack it somewhere with room to spare, and double-click
+**Windows.** Download the zip from [Releases](https://github.com/nihilistau/KairosWorld/releases), unpack it somewhere with room to spare, and double-click
 `install.bat`. It offers to install Python if you don't have it, keeps everything else inside the
 folder, and opens Kairos-World in your browser. After that, open it with the desktop shortcut or
 `kworld.bat`. Closing its window closes the world.
 
-**Linux and Mac.** `./install.sh`, then `./kworld.sh`. It needs Python 3.11 or newer.
+**Linux and Mac.** `./install.sh`, then `./kworld.sh`. It needs Python 3.11 or newer. It hasn't been tried on a Mac yet.
 
 **From git.** The same scripts work. They also build the interface once, which needs Node.js.
+
+Asking for changes, Browse, the outfits, Movements and mouse look came with version 0.10.0. If the newest download is
+older than that, install from git to have them.
 
 The first time it opens, it walks you through:
 
@@ -92,7 +174,7 @@ the zip on a draft release (`tools/make_release.py` makes the same zip here).
 | `profiles/models/` | How to reach a model: `local` (LM Studio :1234), `llama-server` (:8080), `runpod` |
 | `profiles/users/` | A person: which world and which character they play |
 | `data/` | Everything of yours, made by setup: worlds, profiles, engine, models, settings. Never committed |
-| `kworld.toml` | Gateway port (8830, beside Shannon 8800, Kairos 8810, RunPod test 8820) |
+| `kworld.toml` | Settings, such as the gateway's port (8830) |
 | `kworld/` | The code: `world/` (schema, files, loader, store, index, clock), `llm.py`, `server.py`, `cli.py` |
 
 ## Characters that hold their ground
@@ -130,6 +212,9 @@ python tools/update_copy.py "path/to/your/copy"
 
 It moves code only. Your worlds, profiles, settings and secrets are never touched, and the files it
 replaces are kept in that copy's `var/sync-backup-<date>-<time>/`.
+
+To bring a world's 3D models as well, add `--models shannon --player <id>`, where the id is your own
+character's in that copy. Only that world's `scene3d/` folder changes.
 
 ## Rules of the world format
 

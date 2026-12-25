@@ -44,9 +44,18 @@ export const REST = {
   fLx: 0.1, fLy: 0, fLz: 0, fRx: -0.1, fRy: 0, fRz: 0, pL: 0, pR: 0,  // feet, and toe pitch
   yL: 0.12, yR: -0.12, kL: 0.08, kR: 0.08,          // toes out, knees out
   roll: 0, pitch: 0, lift: 0,                       // the whole body (lying, swimming)
+  up: 0, spin: 0, goX: 0, goZ: 0,                   // the whole person: off the floor, turned round, stepped aside
   smile: 0, brow: 0, mouth: 0, blink: 0,
 }
 export const pose = (over) => ({ ...REST, ...over })
+
+// Single joints. A pose may also turn any of these by itself with `<joint>.x|y|z`, in radians, on top of
+// where the numbers above put it: x bends it, y twists it along its length, z takes it sideways. A
+// movement of the left side is the same on the right with y and z turned over.
+const FINGERS = ['thumb', 'index', 'middle', 'ring', 'little']
+export const JOINTS = ['waist', 'back', 'chest', 'neck', 'head',
+  ...['L', 'R'].flatMap((s) => ['collar', 'shoulder', 'elbow', 'wrist', 'hip', 'knee', 'ankle', 'toes', ...FINGERS.flatMap((f) => [1, 2, 3].map((n) => f + n))].map((j) => j + s))]
+const LIMB = { collar: 'clavicle', shoulder: 'upperArm', elbow: 'foreArm', wrist: 'hand', hip: 'thigh', knee: 'shin', ankle: 'foot' }
 
 export function mix(out, a, b, w) { for (const k in REST) out[k] = a[k] + (b[k] - a[k]) * w; return out }
 /** Add `b`'s difference from standing at rest to `out`, scaled by w: for gestures over any posture. */
@@ -79,6 +88,20 @@ export class Body {
     this.neck = up.filter((b) => !carries(b, this.L.upperArm))
     this.fingers = { L: [], R: [] }
     for (const s of ['L', 'R']) this[s].hand?.traverse((b) => { if (b !== this[s].hand && b.isBone && !/thumb|finger1/i.test(b.name) && FINGER.test(b.name)) this.fingers[s].push(b) })
+
+    this.joints = {}             // joint name -> bone; a rig without fingers or toes just has fewer
+    if (this.back.length) Object.assign(this.joints, { waist: this.back[0], back: this.back[this.back.length >> 1], chest: this.back[this.back.length - 1] })
+    if (this.neck.length) this.joints.neck = this.neck[0]
+    if (this.head) this.joints.head = this.head
+    for (const s of ['L', 'R']) {
+      for (const [j, k] of Object.entries(LIMB)) if (this[s][k]) this.joints[j + s] = this[s][k]
+      this[s].foot?.traverse((b) => { if (b.isBone && /toe/i.test(b.name) && !this.joints[`toes${s}`]) this.joints[`toes${s}`] = b })
+      this[s].hand?.traverse((b) => {
+        const m = b.isBone && /(?:finger(\d)-?|(thumb)|(index)|(middle)|(ring)|(pinky|little))_?0?(\d)/i.exec(b.name)
+        if (m && !/metacarpal/i.test(b.name) && +m[7] <= 3) this.joints[(m[1] ? FINGERS[m[1] - 1] : FINGERS[m.slice(2, 7).findIndex(Boolean)]) + m[7] + s] ||= b
+      })
+    }
+    this.frames = {}
 
     this.rest = new Map(bones.map((b) => [b, { q: rot(b), p: at(b), lq: b.quaternion.clone(), lp: b.position.clone() }]))
     for (const s of ['L', 'R']) {
@@ -161,7 +184,45 @@ export class Body {
     if (this.head) this.turn(this.head, e(p.hdP / nn, p.hdY / nn, p.hdR / nn))
 
     for (const s of ['L', 'R']) { this.arm(s, p, reach[s]); this.leg(s, p) }
+    this.bent = false
+    for (const k in p) if (k.includes('.') && p[k]) { this.bent = true; break }
+    if (this.bent) for (const [j, b] of Object.entries(this.joints)) {
+      const x = p[`${j}.x`] || 0, y = p[`${j}.y`] || 0, z = p[`${j}.z`] || 0
+      if (!x && !y && !z) continue
+      const f = this.frame(j)
+      b.quaternion.multiply(f).multiply(Q().setFromEuler(new THREE.Euler(x, y, z))).multiply(f.clone().invert())
+    }
     this.face(p)
+  }
+
+  /** The axes a joint turns about, as seen from its bone: x bends, y runs along it, z is sideways. */
+  frame(j) {
+    if (this.frames[j]) return this.frames[j].clone()
+    const b = this.joints[j], s = j.at(-1), l = this[s], rest = this.rest.get(b), kind = j.replace(/\d?[LR]$/, '')
+    const axes = (x, y) => { const z = V().crossVectors(x, y).normalize(); return Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V().crossVectors(y, z).normalize(), y, z)) }
+    if (kind === 'elbow' || kind === 'knee') {      // a hinge: it bends the way it is bent right now
+      const h = l[kind], x = V().crossVectors(h[0], h[1])
+      if (x.lengthSq() > 1e-8) return this.d.get(b).clone().multiply(rest.q).invert().multiply(axes(x.normalize(), h[1].clone()))
+    }
+    let f = Q()                                      // the body's own axes
+    if (l && (kind === 'shoulder' || kind === 'elbow')) { const d = V().subVectors(this.pos(kind === 'shoulder' ? l.foreArm : l.hand), rest.p).normalize(); f = axes(V().crossVectors(d, Z).normalize(), d) }
+    else if (l && kind === 'hip') { const d = V().subVectors(this.pos(l.shin), rest.p).normalize(); f = axes(V().crossVectors(d, Z).normalize(), d) }
+    else if (l && kind === 'wrist') f = axes(V().crossVectors(l.palm, this.palmNormal(s)).normalize(), l.palm.clone())
+    else if (l && FINGERS.includes(kind)) {
+      const next = b.children.find((c) => c.isBone), d = next ? V().subVectors(this.pos(next), rest.p).normalize() : V().subVectors(rest.p, this.pos(b.parent)).normalize()
+      f = axes(V().crossVectors(d, this.palmNormal(s)).normalize(), d)
+    }
+    f = rest.q.clone().invert().multiply(f)
+    if (kind !== 'elbow' && kind !== 'knee') this.frames[j] = f
+    return f.clone()
+  }
+
+  /** Where a bone really is, with every joint's own turn: {p, q} in character space, q its turn from rest. */
+  real(b) {
+    b.updateWorldMatrix(true, false); this.root.updateWorldMatrix(true, false)
+    const m = this.root.matrixWorld.clone().invert().multiply(b.matrixWorld), p = V(), q = Q(), s = V()
+    m.decompose(p, q, s)
+    return { p, q: q.multiply(this.rest.get(b).q.clone().invert()) }
   }
   scaleOver(b) { let s = 1; for (let q = b.parent; q && q !== this.root; q = q.parent) s *= q.scale.x; return s || 1 }
 
@@ -180,6 +241,7 @@ export class Body {
     }
     const out = V().set(sx * p[`e${s}`], -0.55, -0.8 + p[`e${s}`] * 0.5).normalize().applyQuaternion(chest)
     const [mid, end] = this.solve(from, to, l.a1, l.a2, out)
+    l.elbow = [V().subVectors(mid, from).normalize(), V().subVectors(end, mid).normalize()]
     this.aim(l.upperArm, this.pos(l.upperArm), this.pos(l.foreArm), from, mid)
     this.aim(l.foreArm, this.pos(l.foreArm), this.pos(l.hand), mid, end)
     const along = V().subVectors(end, mid).normalize()
@@ -221,6 +283,7 @@ export class Body {
     if (p.pitch || p.roll) { const o = this.pos(this.hips); to.sub(o).applyQuaternion(this.whole).add(this.hipsAt) }
     const front = V().set(sx * p[`k${s}`], 0.05, 1).normalize().applyQuaternion(this.whole)
     const [mid, end] = this.solve(from, to, l.l1, l.l2, front)
+    l.knee = [V().subVectors(mid, from).normalize(), V().subVectors(end, mid).normalize()]
     this.aim(l.thigh, this.pos(l.thigh), this.pos(l.shin), from, mid)
     this.aim(l.shin, this.pos(l.shin), this.pos(l.foot), mid, end)
     const want = this.whole.clone().multiply(Q().setFromEuler(new THREE.Euler(p[`p${s}`], p[`y${s}`] - 0.12 * sx, 0, 'YXZ')))
